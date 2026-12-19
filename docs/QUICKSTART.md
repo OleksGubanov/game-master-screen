@@ -1,6 +1,6 @@
 # First session
 
-1. Install the Windows x64 setup or extract the complete Portable ZIP. Launch Ширма мастера.exe. Ctrl+O opens a .gmadv file. Импорт ZIP creates a separate draft. Outside the editor Ctrl+S writes a document, Ctrl+Shift+S saves a copy.
+1. Install the Windows x64 setup or extract the complete Portable ZIP. Launch Ширма мастера.exe. Ctrl+O opens a .gmadv file. Импорт ZIP creates a separate draft. Close the draft editor and press Ctrl+S to save a .gmadv file. For an open .gmadv, Ctrl+Shift+S saves your changes under a new name and switches to that file, including in both editors.
 2. Choose **Из шаблона** (use the example), then **Сохранить** (save). Open the top-left menu and choose **Партия** to select the party. Use **Весь отряд** to place them on the map.
 3. Double-click a numbered point to open the linked cards or move to another scene. Use **Сценарий** for read-aloud text, questions and private notes. Select a recipient before copying an individual handout. Any handout, including a private one, can be shared publicly with **На экран**. For private delivery send it yourself using your preferred messenger.
 4. Click **Показать карту** to show the current map. Move the player window to a second monitor or share only that window in your video call. Do not share the GM desktop or project ZIP. **Alt+H** shows the cover or blanks the display. **Alt+M** returns to the pinned map.
