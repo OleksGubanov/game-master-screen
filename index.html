@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма мастера · 26.8.0</title>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма мастера · 26.9.0</title>
 <link rel="stylesheet" href="src/styles.css">
 <header id="bar" hidden>
 <button id="mainMenu" aria-label="Меню ширмы" data-tip="Проекты, партия и настройки приложения" onclick="appMenu(event)"></button><strong id="brand"></strong>
@@ -10,10 +10,10 @@
 <button id="eventBtn" data-tip="Записать событие" onclick="eventBox()"></button>
 <button id="editBtn" onclick="toggleEdit()">Правка</button>
 <span hidden id="refresh"></span></div></header>
-<dialog id="prefs"></dialog><dialog id="give"></dialog><dialog id="noteBox"></dialog>
+<dialog id="storageBox"></dialog><dialog id="prefs"></dialog><dialog id="give"></dialog><dialog id="noteBox"></dialog>
 <dialog id="propertiesDialog"></dialog>
 <main id="home"><section class="welcome">
-<div class="frontart"><div class="mark"></div><div class="k">Windows · Electron &nbsp; / &nbsp; 26.8.0</div><h1>Ширма мастера</h1><p>Карты &nbsp; · &nbsp; Сценарий &nbsp; · &nbsp; Герои</p></div>
+<div class="frontart"><div class="mark"></div><div class="k">Windows · Electron &nbsp; / &nbsp; 26.9.0</div><h1>Ширма мастера</h1><p>Карты &nbsp; · &nbsp; Сценарий &nbsp; · &nbsp; Герои</p></div>
 <div class="paper"><h2>Приключения</h2><p>Создай проект с нуля, попробуй пустой шаблон или подключи готовый пакет.</p><div class="bar gap" id="picks"></div><div class="feedback gap" role="status"></div><hr><div id="projects"></div></div></section></main><main id="main" hidden></main><div id="studio" hidden></div>
 <dialog id="quick"></dialog><input hidden type="file" accept="image/*" id="artFile" onchange="pasteFile(this.files[0]);this.value=''"><input hidden id="bring" type="file" accept=".json" onchange="importPerson(this.files[0]);this.value=''">
 <dialog id="loader"></dialog><input hidden id="archive" type="file" accept=".zip" onchange="inputFiles(this)"><input id="directory" hidden type="file" webkitdirectory multiple onchange="inputFiles(this)"><div class="status" id="toast" role="status"></div>

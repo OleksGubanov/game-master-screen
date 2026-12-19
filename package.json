@@ -1,6 +1,6 @@
 {
   "name": "game-master-screen",
-  "version": "26.8.0",
+  "version": "26.9.0",
   "description": "Ширма мастера для настольных ролевых игр",
   "license": "GPL-3.0-only",
   "author": "OleksGubanov",
@@ -16,6 +16,7 @@
     "electron-builder": "26.18.0"
   },
   "build": {
+    "afterAllArtifactBuild": "./portable.cjs",
     "appId": "io.github.oleksgubanov.gamemasterscreen",
     "productName": "Ширма мастера",
     "files": [
