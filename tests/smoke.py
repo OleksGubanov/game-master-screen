@@ -23,6 +23,7 @@ def check(browser, tmp):
 
     page = open_app()
     page.get_by_text("Из шаблона", exact=True).click()
+    assert page.locator("#studio").get_by_text("Сохранить как…", exact=True).count() == 0
     page.get_by_text("Сохранить", exact=True).click()
     page.wait_for_selector("#board")
     counts = "[d.maps.length,d.people.length,d.pages.length,Object.keys(d.C).length]"
@@ -227,10 +228,60 @@ def check(browser, tmp):
     if fresh.evaluate("typeof pinCurrent === 'function'"):
         assert fresh.evaluate("s.bookmark.block===0 && s.pinned===d.maps[0].id")
         assert fresh.evaluate("s.events.length===2 && s.recent.some(q=>q.kind==='note')")
+    print("OK  Browser persistence, ZIP and save round trip")
+
+    # Stand in for Electron's file picker. Reopen the actual bytes produced by each editor.
+    fresh.evaluate("""async () => {
+      const original = new Uint8Array(await (await makeZip(currentFiles)).arrayBuffer())
+      const files = new Map([['original', original]])
+      window.destination = null
+      window.desktop = {
+        storage: async () => ({recent: [], backups: []}),
+        remember: async () => {},
+        read: async key => ({key, name: key+'.gmadv', bytes: files.get(key)}),
+        write: async (key, bytes) => {
+          if (key === 'original') throw Error('Файл изменён на диске')
+          if (key === null) key = window.destination
+          if (!key) return null
+          files.set(key, bytes)
+          return {key, name: key+'.gmadv'}
+        }
+      }
+      await openDocument('original')
+      editHere()
+    }""")
+    title = fresh.get_by_label("Название приключения")
+    title.fill("Новая версия")
+    fresh.keyboard.press("Control+s")
+    fresh.wait_for_function("$('ederr').textContent.includes('изменён')")
+    fresh.locator("#studio").get_by_text("Сохранить как…", exact=True).click()
+    fresh.wait_for_function("!busyEdit")
+    assert title.input_value() == "Новая версия"
+    assert fresh.evaluate("srcHandle.key === 'original' && d.a.title !== ed.a.title")
+    fresh.evaluate("window.destination = 'copy'")
+    fresh.keyboard.press("Control+Shift+s")
+    fresh.wait_for_function("!ed && srcHandle.key === 'copy'")
+    assert fresh.evaluate("reloadPack()")
+    assert fresh.evaluate("d.a.title") == "Новая версия"
+
+    fresh.evaluate("smallEdit('map', s.map); window.destination = null")
+    name = fresh.locator("#minor").get_by_label("Название", exact=True)
+    name.fill("Переправа")
+    fresh.keyboard.press("Control+Shift+s")
+    fresh.wait_for_function("!saving7")
+    assert name.input_value() == "Переправа"
+    assert fresh.evaluate("srcHandle.key === 'copy' && d.m[s.map].name !== 'Переправа'")
+    fresh.evaluate("window.destination = 'map-copy'")
+    fresh.locator("#minor").get_by_text("Сохранить как…", exact=True).click()
+    fresh.wait_for_function("!$('minor').open && srcHandle.key === 'map-copy'")
+    assert fresh.evaluate("reloadPack()")
+    assert fresh.evaluate("d.m[s.map].name") == "Переправа"
+    assert fresh.evaluate("openDocument('copy')")
+    assert fresh.evaluate("d.m[s.map].name") != "Переправа"
     assert not errors, errors
     assert not network, network
     fresh.context.close()
-    print("OK  Browser persistence, ZIP and save round trip, no HTTP requests")
+    print("OK  Save As and cancel in both document editors, no HTTP requests")
 
 
 if __name__ == "__main__":
