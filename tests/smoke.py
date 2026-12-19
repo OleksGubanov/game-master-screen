@@ -139,8 +139,23 @@ def check(browser, tmp):
             page.mouse.wheel(0, -750)
             page.wait_for_function("areaOf('map').querySelector('.areaBody').scrollTop===0")
         page.evaluate("magnify(0);bookmark(d.pages[0].id,0)")
-        page.evaluate("eventBox()")
-        page.fill("#eventText", "shared note")
+        assert page.evaluate("tipData($('eventBtn'))[2]") == "Alt + E"
+        page.locator("#eventBtn").focus()
+        page.keyboard.press("Control+Alt+e")
+        assert not page.locator("#noteBox").is_visible()
+        page.keyboard.press("Alt+e")
+        note = page.locator("#eventText")
+        note.fill("shared note")
+        page.keyboard.press("Alt+e")
+        assert note.input_value() == "shared note", "Alt+E erased the pending event"
+        page.locator("#invite").focus()
+        page.keyboard.press("Alt+e")
+        assert note.input_value() == "shared note"
+        note.focus()
+        page.keyboard.press("Control+Alt+e")
+        page.keyboard.press("Control+Space")
+        assert page.evaluate("maximized===null && document.activeElement===$('eventText')")
+        assert note.input_value() == "shared note"
         for _ in range(2):
             page.locator("#invite").click()
             page.locator("#pop7 button").first.click()

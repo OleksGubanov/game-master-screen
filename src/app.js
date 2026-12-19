@@ -2654,6 +2654,19 @@ const guideTips={
  'Весь сценарий':'Все страницы подряд с правкой каждого абзаца.',
  'Закрыть':'Закрыть окно и вернуться к предыдущему виду.'
 }
+// Команды и их подсказки используют одну раскладку физических клавиш.
+const altCommands=new Map([
+ ['KeyE',{cmd:'eventBox()',run:eventBox}],
+ ['Digit1',{cmd:'change(0)',run:()=>change(0)}],
+ ['Digit2',{cmd:'change(1)',run:()=>change(1)}],
+ ['Digit3',{cmd:'change(2)',run:()=>change(2)}],
+ ['KeyQ',{cmd:'quickMenu()',run:quickMenu}],
+ ['KeyC',{cmd:'floatCards()',run:()=>floatCards()}],
+ ['KeyM',{cmd:'restoreMap()',run:restoreMap,inDialog:true}],
+ ['KeyB',{cmd:'lastPicture()',run:lastPicture,inDialog:true}],
+ ['KeyH',{cmd:'hidePlayer()',run:hidePlayer,inDialog:true}],
+ ['KeyP',{cmd:'showPlayer()',run:showPlayer,inDialog:true}]
+])
 function tipData(el){
  let label=el.closest('label'),key=el.getAttribute('aria-label')||el.dataset.tip||el.placeholder||(label&&label.innerText.trim().split('\n')[0])||el.innerText||'',cmd=el.getAttribute('onclick')||''
  if(label&&!el.getAttribute('aria-label'))key=Array.from(label.childNodes).filter(t=>t.nodeType===3).map(t=>t.textContent).join(' ').trim()||key
@@ -2663,7 +2676,6 @@ function tipData(el){
  if(el.classList.contains('pickType'))return [key,'Выбери тип. Чтобы закрепить его здесь, нажми ПКМ по пункту меню.','Клик']
  if(el.closest('.pinRow'))return [key,'Открыть в этой области. ПКМ открепляет значок.','Клик · ПКМ']
  if(key==='Меню области')return [key,'Разделить, закрыть или развернуть окно.','Ctrl + Пробел']
- if(el.id==='eventBtn')hot='Alt + E'
  if(cmd.startsWith('openDeck('))msg='Открыть этот набор карточек для выбранного получателя.'
  if(cmd.startsWith('editTab('))msg='Редактировать этот раздел проекта. Изменения останутся в черновике до сохранения.'
  if(cmd.startsWith('setScore(')&&key!=='Снять')msg='Записать столько очков за эту точку вместо прежнего результата.'
@@ -2686,11 +2698,13 @@ function tipData(el){
  if(el.matches('.pick'))msg='Перетащи на карту или выбери персонажа. ПКМ открывает меню.'
  if(el.matches('.still'))msg='Показать игрокам это изображение.'
  if(el.matches('.zoomVal'))msg='Вернуть масштаб карты к 100%.'
- let keys={'eventBox()':'Alt + E','change(0)':'Alt + 1','change(1)':'Alt + 2','change(2)':'Alt + 3','quickMenu()':'Alt + Q','floatCards()':'Alt + C','restoreMap()':'Alt + M','lastPicture()':'Alt + B','hidePlayer()':'Alt + H','showPlayer()':'Alt + P','magnify(-1)':'−','magnify(1)':'+','magnify(0)':'0','commitEditor()':'Ctrl + S'}
+ for(const [code,action] of altCommands){
+  if(action.cmd===cmd&&(action.inDialog||!el.closest('dialog')))hot='Alt + '+code.slice(-1)
+ }
  if(el.id==='save7'||cmd==='commitEditor()')hot='Ctrl + S'
  if(key==='Сохранить как…')hot='Ctrl + Shift + S'
  if(cmd.includes('.close()'))hot='Esc'
- if(keys[cmd]&&(!el.closest('dialog')||/^(restoreMap|lastPicture|hidePlayer|showPlayer)/.test(cmd)))hot=keys[cmd]
+ if(!el.closest('dialog'))hot=({'magnify(-1)':'−','magnify(1)':'+','magnify(0)':'0'})[cmd]||hot
  if(!msg)msg=cmd.startsWith('mapTo')?'Открыть карту у мастера, не меняя эфир.':cmd.startsWith('openDeck')?'Открыть набор карточек для выбранного получателя.':cmd.includes('story(')?'Перейти к странице сценария.':el.matches('summary')?'Развернуть или свернуть раздел.':el.matches('select')?'Выбери значение из списка.':el.matches('input[type=checkbox]')?'Включить или отключить этот параметр.':el.matches('input,textarea')?'Измени значение в этом поле.':el.closest('#studio')?'Изменения останутся в черновике до сохранения.':el.closest('.nav7')?'Открыть раздел здесь, сохранив положение на карте.':el.closest('#pop7')?'Применить к выбранному месту или участнику карты.':el.closest('.liveDock')?'Управлять показом для игроков.':el.closest('.chapters')?'Изменить отображение страниц.':'Открыть или применить выбранное действие.'
  return [key||'Управление',msg,hot]
 }
@@ -2720,17 +2734,21 @@ window.addEventListener('blur',()=>{heldSpace=false;removeTip()})
 document.addEventListener('keyup',e=>{if(e.code==='Space')heldSpace=false})
 document.addEventListener('keydown',e=>{
  keyboard7=true;removeTip()
-if(e.key==='Escape'&&cancelResize){e.preventDefault();cancelResize();return}
- if(d&&!ed&&!document.querySelector('dialog[open]')&&e.ctrlKey&&e.code==='Space'&&!e.target.closest('input,textarea,select,[contenteditable]')){
+ if(e.defaultPrevented||e.isComposing||e.getModifierState('AltGraph')||
+    (e.altKey&&(e.ctrlKey||e.metaKey||e.shiftKey)))return
+ const field=e.target.closest('input,textarea,select,[contenteditable]')
+ const modal=document.querySelector('dialog[open]')
+ if(e.key==='Escape'&&cancelResize){e.preventDefault();cancelResize();return}
+ if(d&&!ed&&!modal&&!field&&e.ctrlKey&&!e.shiftKey&&e.code==='Space'){
   e.preventDefault()
   if(!e.repeat)maximize((hovering?.isConnected?hovering:document.querySelector('.area')).dataset.path)
   return
  }
- if(d&&e.altKey&&e.code==='KeyE'&&!ed){e.preventDefault();if(!e.repeat)eventBox();return}
  if(e.key==='F1'){e.preventDefault();if(!e.repeat)help7Open();return}
  if(e.key==='Escape'&&!contextPopup.hidden){e.preventDefault();contextPopup.hidden=true;return}
  if($('helpPane').open)return
- if(window.desktop && e.ctrlKey && e.code==='KeyO'){
+ if(modal&&!ed&&!$('minor').open&&e.ctrlKey)return
+ if(window.desktop && e.ctrlKey && !e.shiftKey && e.code==='KeyO'){
    e.preventDefault()
    if(!e.repeat)openDocument()
    return
@@ -2749,11 +2767,14 @@ if(e.key==='Escape'&&cancelResize){e.preventDefault();cancelResize();return}
    }else commitEditor(e.shiftKey)
    return
  }
- if(ed||!d||e.target.closest('input,textarea,select,[contenteditable]')||e.ctrlKey||e.metaKey)return
- let modal=document.querySelector('dialog[open]')
+ if(ed||!d||field||e.ctrlKey||e.metaKey)return
  if(e.altKey){
- let f=({KeyM:restoreMap,KeyB:lastPicture,KeyH:hidePlayer,KeyP:showPlayer})[e.code]||(!modal&&({Digit1:()=>change(0),Digit2:()=>change(1),Digit3:()=>change(2),KeyQ:quickMenu,KeyC:()=>floatCards()})[e.code])
- if(f){e.preventDefault();if(!e.repeat)f()}return}
+  const action=altCommands.get(e.code)
+  if(!action||(modal&&!action.inDialog))return
+  e.preventDefault()
+  if(!e.repeat)action.run()
+  return
+ }
  if(modal||!$('viewport'))return
  if(e.code==='Space'&&dock.hand==='space'&&!e.target.closest('button,summary')){heldSpace=true;e.preventDefault()}
  if(['Equal','NumpadAdd','Minus','NumpadSubtract','Digit0','Numpad0'].includes(e.code)){e.preventDefault();magnify(e.code.endsWith('0')?0:e.key==='-'?-1:1)}
