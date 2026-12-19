@@ -337,3 +337,33 @@ dialog .inner{margin:4px 4px 6px;padding:16px}
 #main .paneTitle:hover{color:#0d775f}
 .areaHead .pinRow .icBtn{flex-shrink:0}
 #pop7 .ic7,.icBtn .ic7{display:block}
+
+/* Документы на диске и перенос профиля */
+#storageBox{width:min(670px,94vw)}
+#storageBox .inner{padding:15px 20px 22px}
+#storageBox .toggle{white-space:normal;margin:12px 0 5px}
+#storageBox .toggle input{flex-shrink:0}
+#storageMessage:empty{display:none}
+#storageMessage{padding:11px;background:var(--soft);border-radius:8px;overflow-wrap:anywhere}
+.diskList{max-height:245px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 6px 0 0}
+.diskRow{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.diskRow:last-child{border:0}
+.diskRow>:first-child{min-width:0;flex:1;overflow-wrap:anywhere}
+.diskRow>button:last-child{flex:none}
+.diskRow small,.diskPath{display:block;font-weight:400;font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.diskOpen{text-align:left;padding:6px 9px;background:transparent;border:1px solid transparent}
+.diskOpen b{color:var(--green)}
+.diskOpen small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left}
+#storageBox .toggle{display:flex;white-space:normal}
+@media(max-height:850px){
+ #home .welcome{margin:3vh auto}
+ .welcome .frontart{display:grid;grid-template-columns:auto 1fr;align-items:center;padding:18px 25px;gap:2px 16px;text-align:left}
+ .frontart .mark{grid-row:1/3}
+ .frontart .k{margin:0}
+ .frontart h1{font-size:32px}
+ .frontart p{display:none}
+ .welcome .paper{padding:18px 24px}
+ #storageBox .inner{padding:8px 15px;font-size:14px}
+ #storageBox .hint{padding:10px 14px}
+ #storageBox .gap{margin-top:8px}
+}

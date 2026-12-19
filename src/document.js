@@ -5,7 +5,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 
-const limit = 512 * 1024 * 1024
+const { maxSize: limit } = require('./storage')
 function checkName(file) {
   if (path.extname(file).toLowerCase() !== '.gmadv' || !path.isAbsolute(file))
     throw Error('Выберите файл .gmadv')
@@ -31,7 +31,7 @@ async function readDocument(file) {
   return { bytes, version }
 }
 
-async function saveDocument(file, bytes, expected) {
+async function saveDocument(file, bytes, expected, backup) {
   checkName(file)
   if (!(bytes instanceof Uint8Array) || bytes.length < 22 || bytes.length >= limit ||
       Buffer.from(bytes.buffer, bytes.byteOffset, 4).readUInt32LE() !== 0x04034b50)
@@ -48,6 +48,13 @@ async function saveDocument(file, bytes, expected) {
     if (!(await fs.readFile(tmp)).equals(bytes)) throw Error('Ошибка проверки записи')
     if (await revision(file) !== expected)
       throw Error('Файл изменён на диске. Выберите «Сохранить как…»')
+    if (expected && backup) {
+      const previous = await readDocument(file)
+      if (previous.version !== expected) throw Error('Файл изменён на диске')
+      if (previous.bytes.equals(bytes)) return expected
+      await backup(file, previous.bytes)
+      if (await revision(file) !== expected) throw Error('Файл изменён во время сохранения')
+    }
     await fs.rename(tmp, file)
     return await revision(file)
   } finally {
