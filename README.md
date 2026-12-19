@@ -2,7 +2,7 @@
 
 Автономное приложение Windows x64 на Electron для настольных ролевых игр. На одном экране мастер готовит карту, читает сценарий и раздаёт карточки. На втором игроки видят выбранное изображение.
 
-**26.8.0 · Начало переноса** · [Сборки Windows](https://github.com/OleksGubanov/game-master-screen/actions) · [Выпуски](https://github.com/OleksGubanov/game-master-screen/releases) · [План](docs/ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Версии](VERSIONING.md)
+**26.8.0 · Начало переноса** · [Скачать последнюю версию для Windows](https://github.com/OleksGubanov/game-master-screen/releases/latest) · [Все выпуски](https://github.com/OleksGubanov/game-master-screen/releases) · [Тестовые сборки](https://github.com/OleksGubanov/game-master-screen/actions) · [План](docs/ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Версии](VERSIONING.md)
 
 ## Первый запуск
 
