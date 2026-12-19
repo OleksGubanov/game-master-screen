@@ -154,6 +154,11 @@ jobs:
           set -euo pipefail
           sed -i 's/\r$//' SHA256.txt
           sha256sum --check SHA256.txt
+          # GitHub меняет кириллицу в URL вложений. Имена в SHA256.txt должны совпадать со скачанными файлами.
+          for asset in *_Setup.exe *_Portable.zip; do
+            mv "$asset" "GameMasterScreen_${asset#Ширма_мастера_}"
+          done
+          sha256sum *_Setup.exe *_Portable.zip > SHA256.txt
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Ширма мастера ${TAG#v}" --generate-notes \
             --notes 'Windows x64. Для установки скачайте Setup.exe. Для запуска без установки распакуйте Portable.zip целиком и откройте «Ширма мастера.exe». Файлы приключений имеют расширение .gmadv.' \
