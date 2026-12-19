@@ -21,3 +21,6 @@ Thumbs.db
 __pycache__/
 node_modules/
 test-results/
+
+dist/
+*.gmadv

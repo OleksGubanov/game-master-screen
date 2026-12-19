@@ -1,0 +1,46 @@
+{
+  "name": "game-master-screen",
+  "version": "26.8.0",
+  "description": "Ширма мастера для настольных ролевых игр",
+  "license": "GPL-3.0-only",
+  "author": "OleksGubanov",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.js",
+    "build": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.oleksgubanov.gamemasterscreen",
+    "productName": "Ширма мастера",
+    "files": [
+      "index.html",
+      "src/**/*",
+      "LICENSE"
+    ],
+    "artifactName": "Ширма_мастера_${version}_Portable.${ext}",
+    "fileAssociations": [
+      {
+        "ext": "gmadv",
+        "name": "Game Master Adventure",
+        "description": "Приключение для ширмы мастера"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Ширма_мастера_${version}_Setup.${ext}"
+    }
+  }
+}
