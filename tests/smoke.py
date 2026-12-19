@@ -16,6 +16,7 @@ def check(browser, tmp):
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.on("request", lambda req: network.append(req.url)
                 if req.url.startswith(("http:", "https:")) else None)
+        page.set_default_timeout(12000)
         page.goto(APP)
         page.wait_for_selector("#projects h3")
         return page
@@ -30,8 +31,31 @@ def check(browser, tmp):
         "assign", "list", "personal", "roll", "score"]
     page.evaluate("d.pcs.forEach(p=>active(p.id)); addParty(); hp(s.target,-2)")
     assert page.evaluate("board().tokens.length") == 2
-    assert page.evaluate("s.roles[s.target].hp") == 8
+    assert page.evaluate("s.roles[d.pcs[0].id].hp") == 8
     print("OK  Template, five card mechanics, tokens and HP")
+
+    # Test both ends of the map viewport. Regular wheel drives the pane.
+    if page.evaluate("typeof splitArea === 'function'"):
+        page.evaluate("pinCurrent(); splitArea('a','y'); closeArea('ab')")
+        assert page.locator(".area").count() == 3
+        for zoom in (1, 1.25):
+            page.evaluate("z=>{magnify(0,null,z);$('viewport').scrollTop=9999}", zoom)
+            pane = page.locator('[data-view="map"] .areaBody')
+            pane.evaluate("el=>el.scrollTop=0")
+            page.locator("#viewport").hover()
+            page.mouse.wheel(0, 320)
+            page.wait_for_function("areaOf('map').querySelector('.areaBody').scrollTop>0")
+            assert page.evaluate("window.scrollY === 0")
+            page.mouse.wheel(0, -750)
+            page.wait_for_function("areaOf('map').querySelector('.areaBody').scrollTop===0")
+        page.evaluate("magnify(0);bookmark(d.pages[0].id,0)")
+        page.evaluate("eventBox()")
+        page.fill("#eventText", "shared note")
+        for item in page.locator("#noteBox input").all()[:2]:
+            item.check()
+        page.get_by_text("В журнал", exact=True).click()
+        assert page.evaluate("s.events.length===1 && d.pcs.every(p=>journal(p.id).includes('shared note'))")
+        print("OK  Layout, wheel at 100% and 125%, one shared event")
 
     with page.expect_popup() as popup:
         page.evaluate("showPlayer()")
@@ -41,14 +65,37 @@ def check(browser, tmp):
     before = page.evaluate("stage.live.id")
     page.evaluate("mapTo(d.maps[1].id)")
     assert page.evaluate("s.map !== stage.live.id && stage.live.id") == before
-    assert page.evaluate("showNote(d.groups['личное'].cards[0].id)") is False
-    assert page.evaluate("stage.live.id") == before
+    if page.evaluate("typeof pinCurrent === 'function'"):
+        page.evaluate("showPlayer()")
+        page.wait_for_function("stage.live.id===s.map && !stage.busy")
+        page.evaluate("restoreMap()")
+        page.wait_for_function("stage.live.id===s.pinned && !stage.busy")
+        assert page.evaluate("stage.live.id") == before
+        page.evaluate("floatCards('личное')")
+        page.locator("#drawer .card img").first.click()
+        assert page.evaluate("stage.live.id") == before
+        page.locator("#detail").get_by_text("На экран", exact=True).click()
+        page.wait_for_function("stage.live.kind==='note' && !stage.busy")
+        page.evaluate("$('detail').close()")
+        page.locator("#drawer .card").first.click(button="right")
+        page.locator("#pop7").get_by_text("Выдать…", exact=True).click()
+        page.locator("#give .tile").nth(1).click()
+        page.locator("#detail").get_by_text("Выдать…", exact=True).click()
+        page.locator("#give .tile").first.click()
+        assert page.evaluate("s.events.at(-1).who===d.pcs[1].id && d.C[s.events.at(-1).card].for===d.pcs[1].id")
+        page.evaluate("$('drawer').close()")
+        page.evaluate("reloadPack()")
+        page.wait_for_function("!loading && !stage.busy && stage.live?.kind==='note'")
+        assert page.evaluate("stage.live.id===d.groups['личное'].cards[0].id")
+        print("OK  Pinned map, explicit private display, correct recipient, reload")
+    else:
+        assert page.evaluate("showNote(d.groups['личное'].cards[0].id)") is False
     page.evaluate("showNote(d.groups['улика'].cards[0].id)")
     page.wait_for_function("stage.live?.kind === 'note'")
     page.evaluate("hidePlayer()")
     assert not player.locator("#slot").is_visible()
     page.evaluate("closeScreen()")
-    print("OK  Separate player window, private card blocked, public card shown, blackout")
+    print("OK  Separate player window, public card shown, blackout")
 
     def export(script, dest):
         with page.expect_download() as download:
@@ -60,19 +107,22 @@ def check(browser, tmp):
     page.reload()
     page.locator("#projects").get_by_text("Играть", exact=True).click()
     page.wait_for_selector("#board")
-    assert page.evaluate("s.roles[s.target].hp") == 8
+    assert page.evaluate("s.roles[d.pcs[0].id].hp") == 8
     page.context.close()
 
     fresh = open_app()
     fresh.set_input_files("#archive", tmp / "example.zip")
     fresh.wait_for_selector("#board")
     assert fresh.evaluate(counts) == [2, 3, 2, 14]
-    assert fresh.evaluate("s.roles[s.target].hp") == 10
+    assert fresh.evaluate("s.roles[d.pcs[0].id].hp") == 10
     fresh.once("dialog", lambda dialog: dialog.accept())
     fresh.set_input_files("#restore", tmp / "session.json")
-    fresh.wait_for_function("s.roles[s.target].hp === 8")
+    fresh.wait_for_function("s.roles[d.pcs[0].id].hp === 8")
     assert fresh.evaluate("s.boards[d.maps[0].id].tokens.length") == 2
     assert fresh.evaluate("s.map === d.maps[1].id")
+    if fresh.evaluate("typeof pinCurrent === 'function'"):
+        assert fresh.evaluate("s.bookmark.block===0 && s.pinned===d.maps[0].id")
+        assert fresh.evaluate("s.events.length===2 && s.recent.some(q=>q.kind==='note')")
     assert not errors, errors
     assert not network, network
     fresh.context.close()
