@@ -1,0 +1,23 @@
+# Private adventure packages, save files and playtest recordings
+*.zip
+*.bundle
+Партия_*.json
+Приключение.json
+Карты/
+Карточки/
+Портреты/
+Правила/
+Сценарий/
+Совместимость/
+private/
+*.mp4
+*.webm
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+.venv/
+__pycache__/
+node_modules/
+test-results/
