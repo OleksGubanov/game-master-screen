@@ -181,7 +181,37 @@ def check(browser, tmp):
     page.wait_for_selector("#board")
     assert page.evaluate("s.roles[d.pcs[0].id].hp") == 8
     assert page.locator('[data-path=a] .pinRow button').count() == 1
+    export("packProfile().then(b => saveFile(b,'profile.zip'))", "profile.zip")
     page.context.close()
+
+    transfer = open_app()
+    transfer.evaluate("""() => {
+      const input = document.createElement('input')
+      input.type='file'
+      input.id='testProfile'
+      input.onchange=()=>unpackProfile(input.files[0]).then(value=>window.result=value)
+      document.body.append(input)
+      const opt = document.createElement('input')
+      opt.id='profileLayout'
+      opt.type='checkbox'
+      opt.checked=true
+      document.body.append(opt)
+    }""")
+    transfer.set_input_files("#testProfile", tmp / "profile.zip")
+    transfer.locator(".confirmLocal .primary").click()
+    transfer.wait_for_function("window.result?.includes('Добавлено')")
+    assert transfer.evaluate("library.length") == 1
+    transfer.locator("#projects").get_by_text("Играть", exact=True).click()
+    transfer.wait_for_selector("#board")
+    assert transfer.evaluate("s.roles[d.pcs[0].id].hp") == 8
+    assert transfer.evaluate("s.events.length") == 2
+    assert transfer.locator('[data-path=a] .pinRow button').count() == 1
+    transfer.evaluate("hp(s.target,-1); $('testProfile').value=''; $('profileLayout').checked=false; result=''")
+    transfer.set_input_files("#testProfile", tmp / "profile.zip")
+    transfer.wait_for_function("window.result?.includes('Новых данных нет')")
+    assert transfer.evaluate("library.length") == 1
+    transfer.context.close()
+    print("OK  Transfer drafts, sessions and workspace without replacing existing progress")
 
     fresh = open_app()
     fresh.set_input_files("#archive", tmp / "example.zip")
