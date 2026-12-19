@@ -1,22 +1,95 @@
-name: Offline app
-on: [push, pull_request]
+name: Windows · Проверка и сборка
+on:
+  pull_request:
+  push:
+    branches: [main, 'feature/**', 'fix/**']
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Формат сборки Windows x64
+        type: choice
+        options: [both, nsis, zip, tests]
+        default: both
 permissions:
   contents: read
+concurrency:
+  group: gms-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
 jobs:
-  smoke:
+  check:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm test
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python -m pip install -r tests/requirements.txt
-      - name: Locate the runner browser
+      - name: Проверить интерфейс и совместимость данных
+        run: CHROMIUM_PATH="$(command -v google-chrome)" python tests/smoke.py
+
+  build:
+    needs: check
+    if: github.event_name != 'pull_request' && inputs.target != 'tests'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Установщик и переносимая папка
+        env:
+          TARGET: ${{ inputs.target }}
         run: |
-          chrome="$(command -v google-chrome)"
-          "$chrome" --version
-          echo "CHROMIUM_PATH=$chrome" >> "$GITHUB_ENV"
-      - run: python tests/smoke.py
+          if ($env:TARGET -in @('nsis','zip')) {
+            npx electron-builder --win $env:TARGET --x64 --publish never
+          } else {
+            npm run build
+          }
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem dist/*.exe,dist/*.zip | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash)  $($_.Name)"
+          } | Set-Content -Encoding utf8 dist/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64
+          retention-days: 5
+          compression-level: 0
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/SHA256.txt
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-x64
+          path: dist
+      - name: Опубликовать выпуск по тегу версии
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          test "$GITHUB_REF_NAME" = "v$version"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*.zip dist/*.exe dist/SHA256.txt
