@@ -98,7 +98,6 @@ header{padding:7px 1.4%;gap:6px}header button{font-size:13px;padding:8px}header 
 #bar .signal{max-width:170px}#bar .signalText{max-width:96px}
 #bar .signalText b,#bar .signalText small{max-width:96px;text-overflow:ellipsis;overflow:hidden}
 #bar .liveDock button:not(.signal),.dhead .liveDock button:not(.signal){padding:4px;width:30px;height:30px}
-#bar #refresh .ic7{margin-right:4px}
 #help7,#hint7,#pop7{position:fixed;z-index:20000}
 #help7{right:17px;bottom:16px;border-radius:50%;width:47px;height:47px;padding:0;display:flex;align-items:center;justify-content:center;color:#fff8e2;background:#174d45;border:2px solid #eed6a6;box-shadow:0 4px 18px #0f322d42}
 #help7:hover{background:#246b5e}#help7 .ic7{width:26px;height:26px;stroke-width:2.3}

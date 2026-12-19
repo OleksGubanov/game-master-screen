@@ -35,6 +35,24 @@ def check(browser, tmp):
     assert page.evaluate("s.roles[d.pcs[0].id].hp") == 8
     print("OK  Template, five card mechanics, tokens and HP")
 
+    # Keep the pending token placement and reading position across a real menu reload.
+    page.evaluate("choose(d.pcs[0].id)")
+    style = page.add_style_tag(content=".areaBody {max-height: 65px !important; overflow:auto !important}")
+    scroll_key = page.evaluate("""() => {
+        const el = [...document.querySelectorAll('.areaBody')].find(a => a.scrollHeight > a.clientHeight + 30)
+        el.scrollTop = 30
+        return el.dataset.scroll
+    }""")
+    page.evaluate("window.previousProject=d")
+    page.locator("#mainMenu").click()
+    page.locator("#pop7").get_by_text("Обновить данные", exact=True).click()
+    page.wait_for_function("d!==previousProject && !loading")
+    assert page.evaluate("selected===d.pcs[0].id && s.roles[selected].hp===8 && board().tokens.length===2")
+    assert page.locator(f'[data-scroll="{scroll_key}"]').evaluate("el=>el.scrollTop") == 30
+    style.evaluate("el=>el.remove()")
+    page.evaluate("choose(selected); delete window.previousProject")
+    print("OK  Menu reload retains selection, party and pane scroll")
+
     # Default panels also need stable IDs before the first layout change.
     page.evaluate("magnify(1)")
     page.reload()

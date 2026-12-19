@@ -461,9 +461,11 @@ function activate(next,game,files,h,kind,keep=false){
  if(!keep){
   maximized=null;pinIndex=-1;under='people';bookAll=false;editing=false;filters={};strokes=[];tool='cursor';ping=null
  }
+ if(keep)rememberScroll()
+ if(!keep||!next.h[selected]||s.map!==game.map)selected=null
  if(d){stage.seq++;stage.busy=false;dispose(d)}
  zoomCache=game.views
- currentFiles=files;d=next;s=game;srcHandle=h;mode=kind;selected=null;drag=null;tabGroup=keep&&d.groups[tabGroup]?tabGroup:d.sections[0].id
+ currentFiles=files;d=next;s=game;srcHandle=h;mode=kind;drag=null;tabGroup=keep&&d.groups[tabGroup]?tabGroup:d.sections[0].id
  document.title=d.a.title+' · Ширма 26.9.1';$('brand').textContent=d.a.title
  for(let el of document.querySelectorAll('dialog')){if(el.open)el.close();if(el.id!=='propertiesDialog')el.innerHTML=''}
  $('home').hidden=true;$('bar').hidden=false;$('main').hidden=false;$('studio').hidden=true
@@ -473,7 +475,7 @@ async function loadPack(source,handle=null,same=false,boot=false,kind='zip',edit
  if(loading||savingDocument||transferring)return false
  loading=true;let next,warning=''
  try{
- message('Проверяю содержимое…');$('refresh').textContent='Чтение…'
+ message('Проверяю содержимое…')
  let files=await source();next=await parsePack(files)
  if(same)must(d&&next.a.id===d.a.id,'Это другое приключение. Открой его через «Проекты».')
  if(kind!=='document'&&!editing&&!boot&&!same&&library.some(t=>t.id===next.a.id)&&!await ask('Такой проект уже открыт ранее. Заменить его локальные материалы? Журнал партии останется.')){dispose(next);message('');return false}
@@ -507,7 +509,7 @@ async function loadPack(source,handle=null,same=false,boot=false,kind='zip',edit
  $('projects').innerHTML=projectList();message('')
  toast(warning||(same?'Данные обновлены':editing?'Проект применён · '+d.a.title:'Открыто · '+d.a.title));return true
  }catch(e){if(next!==d)dispose(next);notifyError(e);return false}
- finally{loading=false;$('refresh').innerHTML=svg('reload')+'Обновить'}
+ finally{loading=false}
 }
 function saveFile(blob,name){
  let a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
@@ -2561,7 +2563,6 @@ const helpEl=$('help7'),tipEl=$('hint7'),guide7="<!doctype html><html lang=\"ru\
 const manualURL=URL.createObjectURL(new Blob([guide7],{type:'text/html;charset=utf-8'}))
 helpEl.innerHTML=svg('help')
 $('eventBtn').innerHTML=svg('event')
-$('refresh').innerHTML=svg('reload')+'Обновить'
 $('mainMenu').innerHTML=svg('menu')
 document.querySelector('.mark').innerHTML=svg('book')
 function help7Open(e={}){
@@ -2611,7 +2612,6 @@ const guideTips={
  'Карты':'Открыть карту, расставить фигуры и выделить точки.',
  'Сценарий':'Открыть текущую сцену или читать все главы подряд.',
  'Герои':'Открыть характеристики, навыки и записи выбранного героя.',
- 'Обновить':'Перечитать активный источник. Для .gmadv это файл на диске.',
  'Проекты':'Создать, открыть, скопировать или выгрузить приключение.',
  'Редактор':'Редактировать структуру проекта, карты, героев и механики.',
  'Сохранить':'Сохранить правки в текущем проекте.',
@@ -2855,7 +2855,7 @@ Object.assign(guideTips,{
  'Снять все фигурки':'Сохранить состав и снять жетоны с открытой карты.',
  'Добавить из проекта':'Выбрать одного героя или NPC для этой карты.',
  'Добавить игрока':'Добавить ещё одну связь с персонажем к записи.',
- 'Обновить данные':'Заново прочитать текущий источник проекта.',
+ 'Обновить данные':'Перечитать материалы из текущего источника, сохранив партию и положение областей.',
  'Мы здесь':'Нажми в сценарии для отметки, в шапке для возврата.'
 })
 window.addEventListener('pagehide',closeScreen);setInterval(liveCheck,850)
