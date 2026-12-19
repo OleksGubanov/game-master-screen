@@ -63,7 +63,41 @@ jobs:
           Get-ChildItem dist/*.exe,dist/*.zip | ForEach-Object {
             "$((Get-FileHash $_ -Algorithm SHA256).Hash)  $($_.Name)"
           } | Set-Content -Encoding utf8 dist/SHA256.txt
-      - uses: actions/upload-artifact@v4
+      - name: Открыть пример из Adventure API в собранной ширме
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $doc = Get-Content docs/ADVENTURE_API.md -Raw -Encoding utf8
+          $sample = Join-Path $env:RUNNER_TEMP 'example'
+          $file = Join-Path $env:RUNNER_TEMP 'Переправа.gmadv'
+          New-Item -ItemType Directory -Path $sample | Out-Null
+          $manifest = ($doc -split '### Приключение.json')[1].Split('#')[0].Trim()
+          $manifest | Set-Content "$sample/Приключение.json" -Encoding utf8
+          foreach ($row in [regex]::Matches($doc, '(?m)^\| (.+?\.json) \| `(.+?)`')) {
+            $path = Join-Path $sample $row.Groups[1].Value
+            New-Item -ItemType File -Path $path -Force | Out-Null
+            $row.Groups[2].Value | Set-Content $path -Encoding utf8
+          }
+          $image = [System.Drawing.Bitmap]::new(64,64)
+          $image.Save("$sample/Карты/Берег.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
+          $image.Save("$sample/Герои/Следопыт.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $image.Save("$sample/Карточки/След.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $image.Dispose()
+          [IO.Compression.ZipFile]::CreateFromDirectory($sample, $file)
+          $title = ($manifest | ConvertFrom-Json).title
+          $app = Start-Process 'dist/win-unpacked/Ширма мастера.exe' -ArgumentList ('"' + $file + '"') -PassThru
+          try {
+            foreach ($i in 1..60) {
+              Start-Sleep -Milliseconds 500
+              $app.Refresh()
+              if ($app.HasExited) { throw 'Приложение закрылось' }
+              if ($app.MainWindowTitle -like "$title · *") { Write-Host $app.MainWindowTitle; return }
+            }
+            throw "Пример не открылся. Заголовок окна — $($app.MainWindowTitle)"
+          } finally {
+            if (!$app.HasExited) { $app.Kill($true) }
+          }
+      - uses: actions/upload-artifact@v7
         with:
           name: Windows-x64
           retention-days: 5
@@ -82,7 +116,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Windows-x64
           path: dist
