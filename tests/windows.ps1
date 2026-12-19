@@ -22,8 +22,13 @@ $image.Save("$sample/Карточки/След.png", [System.Drawing.Imaging.Ima
 $image.Dispose()
 [IO.Compression.ZipFile]::CreateFromDirectory($sample, $file)
 $title = ($manifest | ConvertFrom-Json).title
-function Test-AdventureWindow($exe, $expectedIndex = $null) {
-  $app = Start-Process -FilePath $exe -ArgumentList ('"' + $file + '"') -PassThru
+function Test-AdventureWindow($exe, $expectedIndex = $null, [switch]$ViaShell) {
+  if ($ViaShell) {
+    $app = Start-Process -FilePath $file -Verb Open -PassThru
+    if (!$app -or $app.Path -ne $exe) { throw 'Windows открыла другой обработчик .gmadv' }
+  } else {
+    $app = Start-Process -FilePath $exe -ArgumentList ('"' + $file + '"') -PassThru
+  }
   try {
     foreach ($i in 1..60) {
       Start-Sleep -Milliseconds 500
@@ -60,13 +65,15 @@ if ($setup) {
   $folder = Join-Path $env:RUNNER_TEMP 'Installed'
   $install = Start-Process -FilePath $setup.FullName -ArgumentList "/S /D=$folder" -PassThru -Wait
   if ($install.ExitCode) { throw 'Ошибка установки' }
-  $exe = "$folder/Ширма мастера.exe"
+  $exe = Join-Path $folder 'Ширма мастера.exe'
   if (Test-Path "$folder/portable.ini") { throw 'Переносимый режим в установщике' }
   $classes = 'Registry::HKEY_CURRENT_USER\Software\Classes'
   $type = (Get-Item "$classes\.gmadv").GetValue('')
   $command = (Get-Item "$classes\$type\shell\open\command").GetValue('')
-  if (!$command.Contains($exe) -or !$command.Contains('%1')) { throw "Обработчик .gmadv — $command" }
-  Test-AdventureWindow $exe
+  if (!$command.Contains($exe, [StringComparison]::OrdinalIgnoreCase) -or !$command.Contains('"%1"')) {
+    throw "Обработчик .gmadv — $command"
+  }
+  Test-AdventureWindow $exe -ViaShell
   $remove = Get-ChildItem "$folder/Uninstall*.exe" -ErrorAction Stop
   $uninstall = Start-Process $remove.FullName -ArgumentList '/S' -Wait -PassThru
   if ($uninstall.ExitCode -or (Test-Path $exe) -or !(Test-Path $file)) { throw 'Ошибка удаления' }
