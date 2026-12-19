@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма мастера · 0.8.0-beta.1</title>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма мастера · 0.8.0-beta.2</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4efe3;color:#1b3532;font:16px/1.45 "Segoe UI",Arial,sans-serif;--green:#174840;--wine:#802e49;--line:#d8d1bf;--paper:#fffcf4;--soft:#e6ece4}button,input,select,textarea,a{font:inherit;color:inherit}input,select,button,textarea,.button{border:1px solid #c6c6b6;border-radius:7px;padding:9px 12px;background:#fffef8;max-width:100%;font-size:14px}
 button,.button{font-weight:600;cursor:pointer;transition:background .12s;text-decoration:none;line-height:1.35}button:hover,.button:hover{border-color:#5b8176;background:#e3eee3}button:disabled{opacity:.5;cursor:default}
@@ -11,8 +11,8 @@ small,.sub{font-size:14px;color:#586963}p{margin:.55em 0}label{display:block;fon
 .k{font-weight:bold;font-size:11px;letter-spacing:1.3px;color:#8d3b52;text-transform:uppercase;margin-bottom:5px}
 .box,.side,.paper{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px;min-width:0}.paper{padding:clamp(19px,3vw,43px)}.hint{background:var(--soft);padding:12px 15px;border-radius:7px;margin:13px 0;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
 .hint b{color:#21584e}hr{border:0;border-top:1px solid var(--line);margin:15px 0}.gap{margin-top:14px}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(298px,28%);gap:20px;margin-top:14px}.left{grid-template-columns:minmax(225px,22%) minmax(0,1fr)}
-#frame{position:relative;border-radius:10px;box-shadow:0 3px 15px #233c3521;overflow:hidden;background:#244841}
-#frame img{width:100%;display:block}#frame button{position:absolute;transform:translate(-50%,-50%);width:36px;height:36px;padding:0;border-radius:50%;border:2px solid #ffedc8;color:white;background:#772a43;box-shadow:0 2px 6px #12252add;font:600 19px Georgia}#frame button:hover,#frame button.done{background:#1d5149;outline:2px solid #fff}
+:is(#frame,[data-local=frame]){position:relative;border-radius:10px;box-shadow:0 3px 15px #233c3521;overflow:hidden;background:#244841}
+:is(#frame,[data-local=frame]) img{width:100%;display:block}:is(#frame,[data-local=frame]) button{position:absolute;transform:translate(-50%,-50%);width:36px;height:36px;padding:0;border-radius:50%;border:2px solid #ffedc8;color:white;background:#772a43;box-shadow:0 2px 6px #12252add;font:600 19px Georgia}:is(#frame,[data-local=frame]) button:hover,:is(#frame,[data-local=frame]) button.done{background:#1d5149;outline:2px solid #fff}
 .points{display:grid;grid-template-columns:1fr;gap:7px;margin:12px 0}.points button{text-align:left;display:flex;align-items:center;gap:12px}.n{background:#f3e4df;color:#802e49;border-radius:50%;width:25px;height:25px;display:inline-grid;place-items:center;flex-shrink:0;font-size:13px}.side{align-self:start}.tile{flex-wrap:nowrap;text-align:left;width:100%;background:none;margin-top:7px;border:1px solid transparent}.tile img,.thumb{width:44px;height:44px;object-fit:cover;border-radius:6px}.tile small{display:block;font-size:12px}.tile.on small{color:#d4e5db}.portrait{width:126px;border-radius:9px}.mainrole{display:flex;gap:18px;align-items:center}.roster{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
 .read{font:clamp(19px,1.5vw,24px)/1.52 Georgia,serif;white-space:pre-line;margin:18px 0}.ask{color:#872b4b;font-weight:bold}.tall{align-self:start;position:sticky;top:12px}.titleRow{margin-bottom:15px}progress{display:block;width:100%;height:11px;accent-color:#286857;margin:10px 0}.meta{font-variant-numeric:tabular-nums;color:#556b61;font-size:13px}.danger{color:#922b3b}
 dialog{width:1150px;max-width:96%;max-height:94vh;border:none;padding:0;border-radius:12px;color:inherit;background:#f4efe5;box-shadow:0 14px 55px #08191677}dialog::backdrop{background:#0d2326b0}
@@ -21,9 +21,9 @@ dialog{width:1150px;max-width:96%;max-height:94vh;border:none;padding:0;border-r
 #autosave{color:#badccc;font-size:12px}.short{max-width:115px}.tiny{padding:6px 9px;font-size:13px}
 .log{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.log p{white-space:pre-line}.log .line{align-items:flex-start}.log img{width:54px;cursor:zoom-in}#detail{width:630px}.badge{padding:3px 9px;font-size:13px;border-radius:6px;background:#eee6d4}.ability{font-size:14px}a{color:var(--wine)}
 @media(max-width:1070px){header{gap:10px}header strong{font-size:22px}#autosave{display:none}.roster{grid-template-columns:1fr}.box,.side{padding:13px}.grid{gap:12px}}
-@media(max-width:820px){.grid,.left{grid-template-columns:100%}.tall{position:static}.side .tile{width:auto;display:inline-flex}.side .tile img{width:34px;height:34px}.portrait{width:85px}.dhead,.inner{padding:12px}#frame button{width:27px;height:27px;font-size:14px}header nav{order:3;width:100%}header .push{margin-left:0}.bar,nav{gap:5px}.log .bar{flex-wrap:wrap}button{font-size:13px;padding:9px}.side .tile{padding:6px}h2{font-size:24px}}
+@media(max-width:820px){.grid,.left{grid-template-columns:100%}.tall{position:static}.side .tile{width:auto;display:inline-flex}.side .tile img{width:34px;height:34px}.portrait{width:85px}.dhead,.inner{padding:12px}:is(#frame,[data-local=frame]) button{width:27px;height:27px;font-size:14px}header nav{order:3;width:100%}header .push{margin-left:0}.bar,nav{gap:5px}.log .bar{flex-wrap:wrap}button{font-size:13px;padding:9px}.side .tile{padding:6px}h2{font-size:24px}}
 header strong {margin-right:10px}.card .bar{flex-wrap:nowrap}.card .bar button{min-width:110px;padding:9px 4px}.card .bar label{font-size:13px}.card .bar label:hover{background:#f0ebdd;border-radius:6px}.card .bar label input{cursor:pointer}.dialogTitle{display:block}.line>*,.bar>*,.tile img,.portrait{margin-right:4px}
-.tile img{margin-right:7px}.portrait{margin-right:10px}.bar b,.bar strong{margin-right:7px}#drawer .inner>.bar>strong{margin-left:4px}.line>*{margin-bottom:4px}header nav{margin-right:auto}#frame button{margin:0}
+.tile img{margin-right:7px}.portrait{margin-right:10px}.bar b,.bar strong{margin-right:7px}#drawer .inner>.bar>strong{margin-left:4px}.line>*{margin-bottom:4px}header nav{margin-right:auto}:is(#frame,[data-local=frame]) button{margin:0}
 @media(min-width:920px){header{position:sticky;top:0;z-index:5}.tall{top:95px}.tall{max-height:calc(100vh - 111px);overflow:auto}}header .push button+button{margin-left:4px}#autosave{margin-right:6px}button{margin:1px} @supports (gap:4px){body{--gap:9px}}header{padding:9px 2.1%;gap:12px}header strong{font-size:24px}.liveDock{display:flex;align-items:center;gap:4px}.signal{padding:5px 9px 5px 5px;display:flex;align-items:center;gap:8px;line-height:1.25;text-align:left}header .signal{background:#204743}
 .tvIcon{width:78px;height:46px;display:grid;place-items:center;background:#070e0e;border-radius:4px;overflow:hidden;color:#f8deb4;font-size:20px;margin-right:4px}
 .tvIcon img{width:78px;height:46px;object-fit:contain}
@@ -47,7 +47,7 @@ header{padding:7px 1.4%;gap:6px}header button{font-size:13px;padding:8px}header 
 .stageGrid>*{min-width:0}.strip{display:flex;gap:5px;overflow-x:auto;padding:4px 0;scrollbar-color:#608779 #efe9dd}
 .still{flex-shrink:0;width:86px;padding:4px;display:grid;gap:4px;justify-items:center}.still img{height:50px;width:75px;object-fit:contain;border-radius:4px;background:#142a28}.still span{font-size:12px;max-width:74px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tools{font-size:14px;background:var(--paper);padding:7px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;gap:12px}.tools label,.toggle{display:flex;align-items:center;gap:5px;font-weight:500;white-space:nowrap}.tools input{margin:0;accent-color:#205348;width:auto;padding:4px}.tools input[type=number]{width:56px}.tools input[type=range]{width:75px}
-#board{width:100%;display:block;touch-action:none;cursor:crosshair}
+:is(#board,[data-local=board]){width:100%;display:block;touch-action:none;cursor:crosshair}
 .cast{max-height:67vh;overflow:auto}.actor{display:flex;gap:3px;align-items:center;padding:4px 0;border-top:1px solid #e6decb}.actor.in{background:#e1ebe2}.actor .pick{display:flex;flex:1;text-align:left;align-items:center;gap:9px;border:0;padding:5px;min-width:0}.pick img{width:43px;height:43px;border-radius:7px;object-fit:cover}.pick small{display:block;font-size:12px}.pick.on small{color:#fff}.actor .tiny{font-size:12px;padding:6px}
 .grid.arena{grid-template-columns:minmax(0,1fr) minmax(314px,26%)}.card label input{width:auto;margin:0}
 @media(max-width:1420px){#autosave{display:none}header strong{max-width:160px;font-size:21px}header nav{gap:3px}.tvIcon,.tvIcon img{width:57px;height:38px}}
@@ -66,7 +66,7 @@ header{padding:7px 1.4%;gap:6px}header button{font-size:13px;padding:8px}header 
 .sheetface{margin:13px 0;display:flex;align-items:center;gap:10px}.sheetface img{width:68px;height:68px;border-radius:9px;object-fit:cover}.traybody .box{padding:10px;margin-top:10px}.traybody .short{width:80px}
 .scenes{gap:4px;margin:12px 0}.scenes button{margin:2px;font-size:12px}.tools{gap:6px}.tools input[type=range]{width:60px}.tools label{font-size:12px}
 .floater{position:fixed;width:56px;height:56px;border-radius:50%;border:3px solid #d7a14a;transform:translate(-50%,-50%);z-index:12;pointer-events:none;box-shadow:0 5px 20px #153a3777;object-fit:cover}.floater.outside{opacity:.6}
-#frame button.lit{outline:4px solid #ffdb6d;background:#6c4824}#frame.placing button{pointer-events:none}#frame button{touch-action:none}
+:is(#frame,[data-local=frame]) button.lit{outline:4px solid #ffdb6d;background:#6c4824}:is(#frame,[data-local=frame]).placing button{pointer-events:none}:is(#frame,[data-local=frame]) button{touch-action:none}
 .pinrow{display:flex;align-items:center;border-bottom:1px solid #ddd7c7;margin-bottom:5px}.pinrow input{width:22px;height:22px;accent-color:#1b594f;flex-shrink:0;cursor:pointer}.pinrow button{margin:0}.pinrow .n{flex-shrink:0}
 .tv{display:grid;place-items:center;background:#0e1d1b;color:#d5d2c6;border-radius:6px;height:135px;font-size:13px;overflow:hidden;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .tv img{display:block;object-fit:contain;width:100%;height:100%}.tvName{display:block;padding:7px 0;font-size:14px}
@@ -120,9 +120,9 @@ dialog .dhead .flow>.bar>button:last-child{position:absolute;top:0;right:0;paddi
 dialog .dhead .flow>.bar{flex-wrap:wrap}
 #quick>.flow h3{margin-right:auto}
 
-#viewport{overflow:auto;position:relative;overscroll-behavior:contain;max-height:calc(100vh - var(--top7) - 80px);border-radius:10px;background:#1d3b37}
-#frame{border-radius:0}
-#frame button.focused,.focus7{outline:3px solid #bd933e;outline-offset:-1px}
+:is(#viewport,[data-local=viewport]){overflow:auto;position:relative;overscroll-behavior:contain;max-height:calc(100vh - var(--top7) - 80px);border-radius:10px;background:#1d3b37}
+:is(#frame,[data-local=frame]){border-radius:0}
+:is(#frame,[data-local=frame]) button.focused,.focus7{outline:3px solid #bd933e;outline-offset:-1px}
 .pinrow{gap:2px;padding:3px 2px;border-radius:6px}.pinrow button.tile{flex:1;min-width:0;overflow-wrap:anywhere;padding:5px;font-size:13px}
 .mini7{position:relative;margin:9px 0}.miniMap{width:100%;display:block;cursor:pointer}
 .mini7 button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:0;width:18px;height:18px;font:11px Arial}
@@ -130,8 +130,8 @@ dialog .dhead .flow>.bar{flex-wrap:wrap}
 .zoom7 .icBtn{background:#fffdf5;border-color:#d0caba}
 .nav7{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0;padding:0 0 10px;border-bottom:1px solid #d8d3bf}
 .nav7 button{font-size:13px;padding:7px 10px}
-#under,.story7{scroll-margin-top:calc(var(--top7) + 12px)}
-#under{margin-top:15px;background:#fffdf6;border:1px solid #d9d4c1;padding:1px 17px 18px;border-radius:12px}
+:is(#under,[data-local=under]),.story7{scroll-margin-top:calc(var(--top7) + 12px)}
+:is(#under,[data-local=under]){margin-top:15px;background:#fffdf6;border:1px solid #d9d4c1;padding:1px 17px 18px;border-radius:12px}
 .body7>.liveSide .tv{max-width:450px}.body7>.liveSide .thumbgrid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
 .groups7,.skillgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));align-items:start;gap:10px}
 .group7{min-width:0;border-top:1px solid #e6e1d2;padding-top:6px}.group7 summary{font-weight:bold;color:#34564b;font-size:13px;cursor:pointer;margin:3px 0 8px}
@@ -208,11 +208,11 @@ body:has(#main:not([hidden])){height:100dvh;overflow:hidden}
 @media(max-width:1240px){#pinSlot span,#bar .signalText{display:none}#bar .push button{font-size:12px;padding:5px}}
 #help7{width:36px;height:36px;right:20px;bottom:19px}
 #help7 .ic7{width:21px;height:21px}
-#viewport{max-height:max(170px,calc(100cqh - 155px));overflow:hidden;overscroll-behavior:auto;border-radius:6px;min-width:0}
-#frame{margin:auto}
-#frame.panning #board{cursor:grab}
-#frame.panning #board:active{cursor:grabbing}
-#frame:is(.panning,.marking) button{pointer-events:none}
+:is(#viewport,[data-local=viewport]){max-height:max(170px,calc(100cqh - 155px));overflow:hidden;overscroll-behavior:auto;border-radius:6px;min-width:0}
+:is(#frame,[data-local=frame]){margin:auto}
+:is(#frame,[data-local=frame]).panning :is(#board,[data-local=board]){cursor:grab}
+:is(#frame,[data-local=frame]).panning :is(#board,[data-local=board]):active{cursor:grabbing}
+:is(#frame,[data-local=frame]):is(.panning,.marking) button{pointer-events:none}
 .mapActions,.toolShelf{gap:4px}
 .mapActions{margin-bottom:7px}
 .mapShell,.mapZone,.toolShelf{display:flex;min-width:0}
@@ -220,7 +220,7 @@ body:has(#main:not([hidden])){height:100dvh;overflow:hidden}
 .mapZone[data-edge=right]{flex-direction:row-reverse}
 .mapZone[data-edge=top]{flex-direction:column}
 .mapZone[data-edge=bottom]{flex-direction:column-reverse}
-.mapZone:is([data-edge=left],[data-edge=right]) #viewport{flex:1;align-self:start}
+.mapZone:is([data-edge=left],[data-edge=right]) :is(#viewport,[data-local=viewport]){flex:1;align-self:start}
 .mapZone:is([data-edge=left],[data-edge=right]) .toolShelf{flex-direction:column}
 .toolShelf{padding:3px;border-radius:7px;background:#eef1e6;align-items:center;align-self:flex-start;flex-wrap:wrap}
 .grip{cursor:move;color:#6f8c80}
@@ -269,30 +269,98 @@ dialog .liveDock{display:flex;align-items:center;gap:2px}
  .areaBody .atlas{width:40%}
 }
 
+/* Рабочие области и их меню */
+#bar{gap:10px;padding:6px 15px;background:#113f39;box-shadow:0 1px 5px #172e2330}
+#bar #mainMenu,#bar #eventBtn{display:grid;place-items:center;width:34px;height:34px;padding:0}
+#bar .liveDock{gap:4px}
+#bar .ic7{width:19px;height:19px;display:block}
+#bar #editBtn .ic7{display:inline-block;margin-right:5px}
+@media(min-width:1100px){#bar #brand{display:block;max-width:16vw;font-size:19px}#bar #moment{max-width:13vw}}
+.areaHead{height:42px;padding:4px 9px;gap:4px;color:#244b43;background:#f1f1e8}
+.areaHead .icBtn,.actor .icBtn{flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;width:27px;height:27px;border:0;background:transparent;color:#38635a;margin:0}
+.areaHead .icBtn:hover,.actor .icBtn:hover{background:#d7e4d8}
+.areaHead .icBtn.picked,.actor .icBtn.picked{background:#195347;color:#fff}
+.areaHead .pickType{width:37px;background:#fffdf6;border:1px solid #cdd5c9;gap:4px}
+.pickType:after{content:'';width:4px;height:4px;transform:rotate(45deg);border:solid currentColor;border-width:0 1px 1px 0;margin-top:-2px}
+.paneTitle{margin-left:3px;white-space:nowrap;font:600 13px system-ui;overflow:hidden;text-overflow:ellipsis;user-select:none;flex:0 1 auto;min-width:40px}
+.pinRow{min-width:25px;flex:0 6 auto;display:flex;align-items:center;gap:2px;border-left:1px solid #c3cec2;padding-left:7px;margin-left:7px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.areaHead .push{margin-left:auto}
+.mapName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:36%;font:18px Georgia}
+.corner{width:10px;height:10px;opacity:.65;z-index:2}
+.corner:hover{opacity:1;background:#278367}
+.corner.tl{inset:0 auto auto 0;transform:rotate(180deg)}
+.corner.tr{inset:0 0 auto auto;transform:rotate(-90deg);cursor:nesw-resize}
+.corner.bl{inset:auto auto 0 0;transform:rotate(90deg);cursor:nesw-resize}
+.splitPreview{position:absolute;z-index:10;background:#145548c9;color:white;display:grid;place-items:center;pointer-events:none}
+#pop7,.confirmLocal{border:1px solid #cfd4c3;background:#fffef7;box-shadow:0 9px 34px #0a302d38;border-radius:12px;padding:6px;width:min(256px,94vw);max-height:min(82vh,560px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#pop7 button{display:flex;align-items:center;gap:10px;padding:8px 10px;color:#204c41;font-size:13px;margin:0;overflow-wrap:anywhere}
+#pop7 button .ic7:nth-child(2){margin-left:auto}
+#pop7 button.selected{color:#fff;background:#195347}
+#pop7 .menuCaption{padding:7px 10px 10px;margin:0 0 5px;border-bottom:1px solid #dce2d5;color:#547068;font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.confirmLocal{position:fixed;z-index:31000;padding:14px;width:min(300px,93vw)}
+.confirmLocal p{margin:0 0 12px;font-size:14px}
+.confirmLocal .bar{justify-content:end}
+.confirmLocal button{min-width:64px}
+.dense .areaHead{height:34px;padding:2px 8px}
+.dense .areaBody{padding:6px 7px 44px}
+.dense .actor .pick img{width:30px;height:30px}
+@container(max-width:255px){.areaHead{gap:2px;padding-inline:5px}.areaHead .icBtn:not(.pickType){width:22px}.pinRow{padding-left:2px;margin-left:1px}.paneTitle{font-size:12px}}
+/* Полоса прокрутки находится внутри рамки. */
+dialog{border:6px solid #fffdf6;border-radius:16px;background:#fffdf6}
+dialog:has(>.inner)[open]{display:flex;flex-direction:column;overflow:hidden}
+dialog .dhead{flex:none;padding:14px 18px}
+dialog .inner,#studio{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#94afa1 transparent}
+dialog .inner{margin:4px 4px 6px;padding:16px}
+#propertiesDialog{overflow:hidden}
+#studio{max-height:calc(90dvh - 24px);margin:5px;border-radius:7px}
+#propertiesDialog .editbar{padding:9px 16px;gap:12px;border-radius:6px;z-index:5}
+#propertiesDialog .editwrap .paper{min-height:0}
+#propertiesDialog .editwrap{padding:0}
+#propertiesDialog .editwrap aside{padding:12px}
+#noteBox{width:min(870px,94vw)}
+#eventText{width:100%;min-height:180px;resize:vertical;font-size:16px;padding:16px;margin:12px 0}
+#eventPeople .personChip{background:#e1ede3;color:#17483e;border:0;border-radius:18px;font-size:13px;padding:7px 10px}
+.prefs{gap:14px}
+.prefs label{display:flex;align-items:center;gap:10px}
+.prefs label:not(.toggle){justify-content:space-between}
+.prefs select,.prefs input:not([type=checkbox]){max-width:52%;width:240px}
+.prefs output{margin-right:auto}
+#propertiesDialog .editbar .icBtn{border:1px solid #ffffff54;color:white}
+#propertiesDialog .editbar .icBtn:hover{background:#356257}
+#propertiesDialog #itemList{flex:1;min-width:100px}
+#propertiesDialog .editwrap aside{padding:7px 11px}
+#propertiesDialog .editwrap aside .bar{flex-wrap:nowrap}
+#propertiesDialog #itemList .tile{margin:0}
+#studio .editbar{background:#123f39}
+#bar .signal{gap:6px}
+@media(min-width:1120px){#bar .signalText{display:block}#bar .signalText b,#bar .signalText small,#bar .signalText{max-width:128px}#bar .signal{max-width:210px}#bar #pinSlot{max-width:188px}}
+@media(min-width:1300px){#autosave{display:inline-block}}
+#bar button:hover{background:#2e6054}
+#main .paneTitle:hover{color:#0d775f}
+.areaHead .pinRow .icBtn{flex-shrink:0}
+#pop7 .ic7,.icBtn .ic7{display:block}
 
 </style>
 <header id="bar" hidden>
-<strong id="brand"></strong><nav id="tabs"></nav>
+<button id="mainMenu" aria-label="Меню ширмы" data-tip="Проекты, партия и настройки приложения" onclick="appMenu(event)"></button><strong id="brand"></strong>
 <button id="moment" data-tip="Вернуться к отметке «Мы здесь»" onclick="goBookmark()"></button>
 <button id="pinSlot" data-tip="Вернуть закреплённую карту игрокам" onclick="restoreMap()"></button>
 <div class="liveDock"></div>
 <div class="bar push"><span id="autosave"></span>
 <button id="eventBtn" data-tip="Записать событие" onclick="eventBox()"></button>
 <button id="editBtn" onclick="toggleEdit()">Правка</button>
-<button id="properties" hidden onclick="editHere()">Проект</button>
-<button onclick="dataMenu()">Проекты</button><button id="refresh" title="Обновить данные" onclick="reloadPack()">Обновить</button>
-<button onclick="settings()">Партия</button><button class="gold" onclick="floatCards()">Карточки →</button></div></header>
+<span hidden id="refresh"></span></div></header>
 <dialog id="prefs"></dialog><dialog id="give"></dialog><dialog id="noteBox"></dialog>
 <dialog id="propertiesDialog"></dialog>
 <main id="home"><section class="welcome">
-<div class="frontart"><div class="mark"></div><div class="k">Локальная версия &nbsp; / &nbsp; 0.8.0-beta.1</div><h1>Ширма мастера</h1><p>Карты &nbsp; · &nbsp; Сценарий &nbsp; · &nbsp; Герои</p></div>
+<div class="frontart"><div class="mark"></div><div class="k">Локальная версия &nbsp; / &nbsp; 0.8.0-beta.2</div><h1>Ширма мастера</h1><p>Карты &nbsp; · &nbsp; Сценарий &nbsp; · &nbsp; Герои</p></div>
 <div class="paper"><h2>Приключения</h2><p>Создай проект с нуля, попробуй пустой шаблон или подключи готовый пакет.</p><div class="bar gap" id="picks"></div><div class="feedback gap" role="status"></div><hr><div id="projects"></div></div></section></main><main id="main" hidden></main><div id="studio" hidden></div>
 <dialog id="quick"></dialog><input hidden type="file" accept="image/*" id="artFile" onchange="pasteFile(this.files[0]);this.value=''"><input hidden id="bring" type="file" accept=".json" onchange="importPerson(this.files[0]);this.value=''">
 <dialog id="loader"></dialog><input hidden id="archive" type="file" accept=".zip" onchange="inputFiles(this)"><input id="directory" hidden type="file" webkitdirectory multiple onchange="inputFiles(this)"><div class="status" id="toast" role="status"></div>
 <dialog id="screenBox"></dialog><dialog id="drawer"></dialog><dialog id="detail"></dialog>
 <input hidden type="file" id="restore" accept=".json" onchange="restore(this)">
 <dialog id="minor"></dialog><dialog id="helpPane"></dialog><button id="help7" aria-label="Руководство" onclick="help7Open(event)"></button><div id="hint7" role="tooltip" hidden></div><div id="pop7" hidden></div><script>'use strict'
-const $=id=>document.getElementById(id), A=n=>Array.from({length:n},(_,i)=>i)
+const $=id=>localPart(id)||document.getElementById(id), A=n=>Array.from({length:n},(_,i)=>i)
 let d,s,win=null,timer,canSave=true,db,srcHandle,mode,loading=false,bootEpoch=0
 const rootFile='Приключение.json', utf=a=>new TextDecoder().decode(a), dict=()=>Object.create(null)
 function must(ok,msg){if(!ok)throw Error(msg)}
@@ -422,7 +490,7 @@ const options=(names,at)=>names.map((s,n)=>`<option value="${n}" ${+at===n?'sele
 const select=(a,k,action,label)=>`<select aria-label="${esc(label)}" onchange="${esc(action)}">${options(a,k)}</select>`
 function toast(t){let a=[$('toast'),$('msg'),$('msg2')].filter(Boolean);a.forEach(v=>v.textContent=t);clearTimeout(timer);timer=setTimeout(()=>a.forEach(v=>v.textContent=''),4500)}
 function modal(which,title,html,top=''){
-let el=$(which);el.innerHTML=`<div class="dhead"><div class="flow"><h3>${esc(title)}</h3><div class="liveDock"></div><div class="bar">${top}${btn('Закрыть ×',"$('"+which+"').close()")}</div></div></div><div class="inner">${html}</div><div class="status" id="${which==='detail'?'msg2':'msg'}" role="status"></div>`
+let el=$(which);el.innerHTML=`<div class="dhead"><div class="flow"><h3>${esc(title)}</h3><div class="bar">${top}${btn('Закрыть ×',"$('"+which+"').close()")}</div></div></div><div class="inner">${html}</div><div class="status" id="${which==='detail'?'msg2':'msg'}" role="status"></div>`
 if(!el.open)el.showModal();sync7();screenView()
 }
 function clipTest(){return `<details class="gap"><summary>Проверить вставку картинки</summary><small>Скопируй карточку, щёлкни поле и нажми Ctrl+V. Проверка происходит здесь, без отправки. Для macOS используй ⌘V.</small><div id="pasted" tabindex="0" role="textbox" contenteditable="true" onpaste="pasteHere(event)">Вставь сюда</div></details>`}
@@ -456,13 +524,13 @@ function projectList(){
 }
 function dataMenu(){
  let a=$('loader')
- a.innerHTML=`<div class="flow"><h2>Проекты</h2>${d?'<div class="liveDock"></div>':''}${btn('Закрыть ×',"$('loader').close()",'tiny')}</div><div class="bar gap">${pickers()}</div><p class="feedback" role="status"></p><hr>${projectList()}
+ a.innerHTML=`<div class="flow"><h2>Проекты</h2>${btn('Закрыть ×',"$('loader').close()",'tiny')}</div><div class="bar gap">${pickers()}</div><p class="feedback" role="status"></p><hr>${projectList()}
  ${d&&!ed?'<hr><b>Открыто · '+esc(d.a.title)+'</b><div class="bar gap">'+btn('Копия проекта','forkProject()')+btn('Скачать ZIP','exportPackage(false)')+btn('В папку…','exportPackage(true)')+'</div>':''}<p class="sub">Сохранение меняет копию в браузере. Исходный ZIP остаётся прежним. Чтобы получить правки файлом, скачай новый ZIP. Записи игроков и выданные карточки сохраняй отдельно через «Партия».</p>`
  if(!a.open)a.showModal();if(d)screenView()
 }
 function pickers(){return btn('＋ Новый проект','newProject(false)','primary')+btn('Из шаблона','newProject(true)')+btn('Открыть ZIP','pickZip(false)')+btn('Открыть папку','folder(false)')}
 async function forget(id){
- if(!confirm('Убрать локальную копию из списка? Файлы на диске и партия останутся.'))return
+ if(!await ask('Убрать локальную копию из списка? Файлы на диске и партия останутся.'))return
  let all=library.filter(p=>p.id!==id)
  try{await writeData([['список',all],['игра/'+id,null]]);library=all;$('projects').innerHTML=projectList();dataMenu()}catch(e){notifyError(e)}
 }
@@ -512,12 +580,12 @@ async function reloadPack(){
 function dispose(x){if(x)x.urls.forEach(url=>URL.revokeObjectURL(url))}
 function activate(next,game,files,h,kind,keep=false){
  if(!keep){
-  pinIndex=-1;under='people';bookAll=false;editing=false;filters={};strokes=[];tool='cursor';ping=null
+  maximized=null;pinIndex=-1;under='people';bookAll=false;editing=false;filters={};strokes=[];tool='cursor';ping=null
  }
  if(d){stage.seq++;stage.busy=false;dispose(d)}
  zoomCache=game.views
  currentFiles=files;d=next;s=game;srcHandle=h;mode=kind;selected=null;drag=null;tabGroup=keep&&d.groups[tabGroup]?tabGroup:d.sections[0].id
- document.title=d.a.title+' · Ширма 0.8.0-beta.1';$('brand').textContent=d.a.title
+ document.title=d.a.title+' · Ширма 0.8.0-beta.2';$('brand').textContent=d.a.title
  for(let el of document.querySelectorAll('dialog')){if(el.open)el.close();if(el.id!=='propertiesDialog')el.innerHTML=''}
  $('home').hidden=true;$('bar').hidden=false;$('main').hidden=false;$('studio').hidden=true
  paint();screenView()
@@ -529,7 +597,7 @@ async function loadPack(source,handle=null,same=false,boot=false,kind='zip',edit
  message('Проверяю содержимое…');$('refresh').textContent='Чтение…'
  let files=await source();next=await parsePack(files)
  if(same)must(d&&next.a.id===d.a.id,'Это другое приключение. Открой его через «Проекты».')
- if(!editing&&!boot&&!same&&library.some(t=>t.id===next.a.id)&&!confirm('Такой проект уже открыт ранее. Заменить его локальные материалы? Журнал партии останется.')){dispose(next);message('');return false}
+ if(!editing&&!boot&&!same&&library.some(t=>t.id===next.a.id)&&!await ask('Такой проект уже открыт ранее. Заменить его локальные материалы? Журнал партии останется.')){dispose(next);message('');return false}
  let data=d&&d.a.id===next.a.id?s:null
  if(!data)try{data=JSON.parse(localStorage.getItem(keyFor(next)))}catch(e){}
  let game=normalize(next,data)
@@ -617,6 +685,7 @@ function normalize(D,x){
  let b=(x.boards||{})[t.id]||{},o={cols:24,snap:true,visible:false,opacity:38,rail:true,...t.grid,...b}
  o.cols=Math.round(clamp(o.cols,4,80));o.opacity=clamp(o.opacity,5,90)
  o.shown=Array.isArray(b.shown)?b.shown:[];o.tokens=(b.tokens||[]).filter(z=>D.h[z.id]).map(z=>({id:z.id,x:coord(z.x),y:coord(z.y)}))
+ o.roster=[...new Set([...(Array.isArray(b.roster)?b.roster:[]),...o.tokens.map(z=>z.id)].filter(id=>D.h[id]))]
  y.boards[t.id]=o
  }
  for(let p of D.pages)y.notes[p.id]=(x.notes||{})[p.id]||''
@@ -638,7 +707,7 @@ const stamp=e=>new Date(e.time).toLocaleString('ru-RU',{day:'2-digit',month:'2-d
 const option=(items,id,fun,label)=>`<select aria-label="${esc(label)}" onchange="${esc(fun)}">${items.map(([k,t])=>`<option value="${esc(k)}" ${k===id?'selected':''}>${esc(t)}</option>`).join('')}</select>`
 function mapTo(id){
  pinIndex=-1;s.map=id;s.page=d.m[id].page;selected=null;tool='cursor';change(0)
- areaOf('map').querySelector('.areaBody').scrollTop=0
+ for(const a of document.querySelectorAll('[data-view=map] .areaBody'))a.scrollTop=0
 }
 function story(id){
  s.page=id;selected=null;change(1)
@@ -650,16 +719,16 @@ function scores(){return d.counters.map(c=>{
  let v=d.sections.filter(g=>g.rule.counter===c.id).reduce((n,g)=>n+(s.score[g.id]||0),0),goal=+c.thresholds[s.party]
  return `<div class="flow"><b>${esc(c.name)} · ${v} / ${goal}</b>${option(A(d.max-d.min+1).map(i=>[i+d.min,'Игроков · '+(i+d.min)]),s.party,'s.party=+this.value;paint()','Игроков')}</div><progress value="${v}" max="${goal}"></progress><div class="flow"><small>${esc(v>=goal?c.success:c.fail)}</small>${btn('Сбросить',"resetCount('"+c.id+"')",'tiny')}</div>`
 }).join('')}
-function resetCount(k){if(confirm('Сбросить очки? Журнал останется.')){for(let g of d.sections)if(g.rule.counter===k)delete s.score[g.id];paint()}}
+async function resetCount(k){if(await ask('Сбросить очки? Журнал останется.')){for(let g of d.sections)if(g.rule.counter===k)delete s.score[g.id];paint()}}
 const activeIds=()=>d.pcs.map(p=>p.id).filter(i=>s.roles[i].active)
 function active(i){
  let r=s.roles[i]
  if(!r.active&&activeIds().length>=d.max)return toast('В отряде максимум '+d.max)
  r.active=!r.active;s.party=clamp(activeIds().length,d.min,d.max);paint()
 }
-function learn(i,k){
+async function learn(i,k){
  let r=s.roles[i]
- if(k&&activeIds().some(x=>x!==i&&s.roles[x].ability===k)&&!confirm('Умение выбрано другим игроком. Оставить обоим?'))return paint()
+ if(k&&activeIds().some(x=>x!==i&&s.roles[x].ability===k)&&!await ask('Умение выбрано другим игроком. Оставить обоим?'))return paint()
  r.ability=k;r.used.fill(0);paint()
 }
 function roleField(i,k,t,num=false){
@@ -672,7 +741,7 @@ function record(i,form){
  let t=form.elements.evt.value.trim()
  if(t){s.events.push({...contextInfo(),kind:'Мастер',time:Date.now(),who:i,text:t,place:d.m[form.elements.at.value].name});paint()}
 }
-function undo(i){if(confirm('Убрать запись? Очки остаются.')){s.events.splice(i,1);paint()}}
+async function undo(i){if(await ask('Убрать запись? Очки остаются.')){s.events.splice(i,1);paint()}}
 const placeSelect=id=>option(d.maps.map(a=>[a.id,a.name]),s.map,'','Место').replace('<select','<select id="'+id+'"')
 function allEvent(){
  const heroes=activeIds().filter(i=>!s.events.some(e=>eventHeroes(e).includes(i)&&e.visit===s.map))
@@ -697,11 +766,11 @@ function download(){
  let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'})),a=document.createElement('a')
  a.href=u;a.download='Партия_'+d.a.id+'_'+new Date().toISOString().slice(0,16).replace(/T|:/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)
 }
-function resetAll(){if(confirm('Очистить партию, журнал и расстановку?'))install(normalize(d,null))}
+async function resetAll(){if(await ask('Очистить партию, журнал и расстановку?'))install(normalize(d,null))}
 function install(x){under='people';pinIndex=-1;s=x;zoomCache=s.views;strokes=[];ping=null;filters={};selected=null;hidePlayer();$('drawer').close();paint()}
 async function restore(el){
  let f=el.files[0];el.value='';if(!f)return
- try{let x=normalize(d,JSON.parse(await f.text()));if(confirm('Восстановить партию из файла вместо текущей?'))install(x)}catch(e){toast('Проверь файл партии · '+e.message)}
+ try{let x=normalize(d,JSON.parse(await f.text()));if(await ask('Восстановить партию из файла вместо текущей?'))install(x)}catch(e){toast('Проверь файл партии · '+e.message)}
 }
 
 let tabGroup,lastCopy
@@ -721,15 +790,16 @@ function calc(){
  s.rolls[g.id][s.target]=val;save()
  if(r.flip&&v===1)n=r.die+1-n
  let band=(r.flip&&v==null)||val===''||!Number.isInteger(+val)?-1:r.bands.findIndex(b=>n<=b)
- $('answer').textContent=band<0?'':'Итог '+n+' → '+((r.bands[band-1]||0)+1)+'–'+r.bands[band]
- for(let c of g.cards)if($('tile'+c.id))$('tile'+c.id).classList.toggle('active',band>=0&&c.band===band)
+ for(const input of document.querySelectorAll('#roll,[data-local=roll]'))if(input.value!==val)input.value=val
+ for(const answer of document.querySelectorAll('#answer,[data-local=answer]'))answer.textContent=band<0?'':'Итог '+n+' → '+((r.bands[band-1]||0)+1)+'–'+r.bands[band]
+ for(const c of g.cards)for(const el of document.querySelectorAll('#tile'+c.id+',[data-local="tile'+c.id+'"]'))el.classList.toggle('active',band>=0&&c.band===band)
 }
 function setScore(v){if(v==null)delete s.score[tabGroup];else s.score[tabGroup]=v;paint();openDeck()}
 function assignCard(c){if(c.ability&&!s.roles[s.target].ability)s.roles[s.target].ability=c.ability}
-function scoreCard(c){
+async function scoreCard(c){
  if(c.score==null)return
  let old=s.score[c.group]
- if(old!=null&&old!==c.score&&!confirm('Заменить ранее записанные очки за эту точку?'))return false
+ if(old!=null&&old!==c.score&&!await ask('Заменить ранее записанные очки за эту точку?'))return false
  s.score[c.group]=c.score
 }
 // Реестр механик. Все обработчики определены в приложении, пакет содержит только данные.
@@ -743,23 +813,23 @@ const Mechanics={
 }
 function setTarget(i){s.target=i;if(s.roles[s.current])s.current=i;paint();openDeck()}
 function issued(c){return s.events.find(e=>e.card===c.id&&e.who===s.target)}
-function mark(k){
+async function mark(k){
  let c=d.C[k],g=d.groups[c.group],m=Mechanics[g.rule.type],e=issued(c)
  if(c.for&&c.for!==s.target)return
- if(e){if(!confirm('Убрать отметку? Очки и умения останутся.'))return openDeck()
+ if(e){if(!await ask('Убрать отметку? Очки и умения останутся.'))return openDeck()
  s.events.splice(s.events.indexOf(e),1)}
  else{
- if(m.grant&&m.grant(c,g)===false)return openDeck()
+ if(m.grant&&await m.grant(c,g)===false)return openDeck()
  s.events.push({...contextInfo(),time:Date.now(),who:s.target,place:d.m[g.map||contextInfo().map].name,card:k,label:c.title})
  }
  paint();openDeck();toast(e?'Отметка снята':'Выдано · '+who(s.target))
 }
 function openDeck(id,inline=false,force=false){
  if(!force&&$('belowCards')&&!$('drawer').open)inline=true
- if(!inline&&$('belowCards'))$('belowCards').innerHTML=''
+ if(!inline&&$('belowCards'))for(const el of document.querySelectorAll('[data-local=belowCards]'))el.innerHTML=''
  if(inline&&(!$('belowCards')||$('drawer').open))return
 
- let old=id?0:$('drawer').scrollTop
+ let old=id?0:$('drawer').querySelector('.inner')?.scrollTop
  if(id)tabGroup=id
  let g=d.groups[tabGroup],deck=d.decks[g.batch],m=Mechanics[g.rule.type],cards=g.cards.filter(c=>!c.for||c.for===s.target)
  let nav=d.decks.map(b=>jump(b.sections[0].id,b.title,b===deck?'on':'')).join('')
@@ -774,8 +844,9 @@ function openDeck(id,inline=false,force=false){
  <div class="rack" ${cards.length===1?'style="max-width:420px"':''}>${cards.map(card).join('')||'Для этого героя нет карточек.'}</div>
  <p class="sub">Вставь изображение в чат через Ctrl+V. После отправки нажми «Выдать» и выбери героя.</p>${clipTest()}`
  let receiver='<b>Получатель</b>'+option(d.pcs.map(p=>[p.id,(s.roles[p.id].active?'● ':'')+who(p.id)]),s.target,'setTarget(this.value)','Получатель')
- if(inline)$('belowCards').innerHTML='<div class="bar gap">'+receiver+btn('В окне','floatCards()','tiny')+'</div><hr>'+html
- else {modal('drawer','Карточки',html,receiver);$('drawer').scrollTop=old}
+ if(inline)for(const el of document.querySelectorAll('[data-local=belowCards]'))el.innerHTML='<div class="bar gap">'+receiver+btn('В окне','floatCards()','tiny')+'</div><hr>'+html
+ else {modal('drawer','Карточки',html,receiver);$('drawer').querySelector('.inner').scrollTop=old}
+ if(inline)bindAreas($('main'))
  if(m.after)m.after(g)
 }
 // Дополнительные поля JSON партии v2. Загрузка старых сохранений.
@@ -789,6 +860,17 @@ function extendSession(D,x,y){
  y.recent=(Array.isArray(x.recent)?x.recent:[]).filter(t=>validAsset(D,t)).slice(0,32)
  y.scrolls=x.scrolls||{}
  y.views=dict()
+
+ y.paneZoom=dict()
+ for(const n of leaves(layout)){
+  const saved=x.paneZoom?.[n.id]
+  if(!saved)continue
+  const group=y.paneZoom[n.id]=dict()
+  for(const id of Object.keys(D.m)){
+   const v=saved[id]
+   if(v)group[id]={zoom:clamp(v.zoom||1,.1,5),x:clamp(v.x,0,1e6),y:clamp(v.y,0,1e6)}
+  }
+ }
  for(const id of Object.keys(D.m)){
   const v=x.views?.[id]
   y.views[id]={zoom:clamp(v?.zoom||1,.1,5),x:clamp(v?.x,0,1e6),y:clamp(v?.y,0,1e6)}
@@ -917,23 +999,35 @@ function contextInfo(){
 }
 function eventBox(){
  const a=contextInfo()
- modal('noteBox','Записать событие',`<p>${esc(d.book[a.page].title)} · ${esc(d.m[a.map].name)}</p>
- <textarea id="eventText" rows="5" placeholder="Что произошло?"></textarea><div class="bar gap">
- ${d.people.map(p=>`<label class="toggle"><input type="checkbox" name="linkHero" value="${p.id}">${esc(who(p.id))}</label>`).join('')}</div>
- <button class="primary gap" onclick="writeEvent()">В журнал</button>`)
+ modal('noteBox','Записать событие',`<div class="k">${esc(d.book[a.page].title)}</div>
+ <textarea id="eventText" rows="6" placeholder="Что произошло?"></textarea>
+ <div class="bar" id="eventPeople"></div>
+ <div class="flow gap"><button id="invite" onclick="eventPicker(event)">Добавить игрока</button>
+ <button class="primary" onclick="writeEvent()">В журнал</button></div>`)
  $('eventText').focus()
+}
+function eventPicker(e){
+ const list=d.people.filter(p=>!$('eventPeople').querySelector('[value="'+p.id+'"]'))
+ list.sort((p,q)=>Number(!!s.roles[q.id]?.active)-Number(!!s.roles[p.id]?.active)||who(p.id).localeCompare(who(q.id),'ru'))
+ if(!list.length)return
+ dockPopup(e,list.map(p=>[who(p.id),()=>{
+  $('eventPeople').insertAdjacentHTML('beforeend',`<button class="personChip" name="linkHero" value="${p.id}" onclick="this.remove();$('invite').disabled=false" data-tip="Убрать из события">${esc(who(p.id))} ${svg('x')}</button>`)
+  $('invite').disabled=list.length===1
+ },s.roles[p.id]?'people':'paw']),'Связать с событием')
 }
 function writeEvent(){
  const text=$('eventText').value.trim()
  if(!text)return
- const heroes=[...$('noteBox').querySelectorAll(':checked')].map(el=>el.value),a=contextInfo()
+ const heroes=[...$('noteBox').querySelectorAll('[name=linkHero]')].map(el=>el.value),a=contextInfo()
  s.events.push({...a,who:heroes[0]||'мастер',heroes,text,kind:'Мастер',place:d.m[a.map].name,time:Date.now()})
  $('noteBox').close();paint();toast('Событие записано')
 }
+function paneFilters(){return filters[rendering||pane?.dataset.uid]??={}}
 function logUI(){
- const options=(key,title,vals)=>option([['',title],...vals],filters[key]||'',"filters."+key+"=this.value;paint()",title)
+ const filters=paneFilters()
+ const options=(key,title,vals)=>option([['',title],...vals],filters[key]||'',"paneFilters()."+key+"=this.value;paint()",title)
  const uniq=values=>[...new Set(values.filter(Boolean))].map(v=>[String(v),String(v)])
- return scores()+`<hr><div class="flow">${btn('Событие','eventBox()','tiny primary')}${btn('Снять фильтры','filters={};paint()','tiny')}</div>
+ return scores()+`<hr><div class="flow">${btn('Событие','eventBox()','tiny primary')}${btn('Снять фильтры','filters[pane.dataset.uid]={};paint()','tiny')}</div>
  <details class="gap" ${Object.values(filters).some(Boolean)?'open':''}><summary>Фильтры журнала</summary>
  ${options('hero','Персонаж',d.people.map(p=>[p.id,p.name]))}${options('player','Игрок',uniq(d.pcs.map(p=>s.roles[p.id].name)))}
  ${options('chapter','Глава',uniq(d.pages.map(p=>chapterOf(p.id))))}
@@ -947,9 +1041,11 @@ function logUI(){
   return `<div class="logRow"><small>${esc(stamp(e))} · ${esc(e.place)}</small><br><b>${esc(label)}</b><p>${esc(logTitle(e))}</p>${e.card&&d.C[e.card]?btn('Открыть',"viewCard('"+e.card+"')",'tiny'):''}</div>`
  }).join('')||'<small>Нет записей</small>'}`
 }
-function searchLog(value=''){
- filters.q=value
- for(const el of document.querySelectorAll('.logRow'))el.hidden=!el.textContent.toLowerCase().includes(value.toLowerCase())
+function searchLog(value='',root=pane){
+ if(!root)return
+ const id=root.dataset.uid
+ ;(filters[id]??={}).q=value
+ for(const el of root.querySelectorAll('.logRow'))el.hidden=!el.textContent.toLowerCase().includes(value.toLowerCase())
 }
 
 
@@ -976,7 +1072,25 @@ function gridEdit(k,v){
 }
 function choose(i){s.current=i;if(s.roles[i])s.target=i;selected=i===selected?null:i;paint()}
 function removeActor(id){board().tokens=board().tokens.filter(z=>z.id!==id);selected=null;commit()}
-function emptyBoard(){if(confirm('Убрать всех только с этой карты?')){board().tokens=[];selected=null;commit()}}
+function removeMember(id){
+ const b=board()
+ b.roster=b.roster.filter(k=>k!==id)
+ removeActor(id)
+}
+async function emptyBoard(){
+ if(!await ask('Убрать все фигурки только с этой карты? Список участников сохранится.'))return
+ board().tokens=[];selected=null;commit()
+}
+function includeActor(id){
+ if(!board().roster.includes(id))board().roster.push(id)
+ selected=null;paint()
+}
+function pickRoster(){
+ const list=d.people.filter(p=>!board().roster.includes(p.id))
+ if(!list.length)return toast('Все существа проекта уже в составе карты')
+ modal('give','Добавить из проекта',`<input type="search" placeholder="Найти по имени" oninput="findMap(this)">
+ <div>${list.map(p=>`<button class="tile gap" onclick="$('give').close();includeActor('${p.id}')"><img class="thumb" src="${p.pic.url}" alt="">${esc(who(p.id))}<small class="push">${s.roles[p.id]?'Герой':'NPC'}</small></button>`).join('')}</div>`)
+}
 function position(z,x,y){
  let b=board(),p=d.m[s.map].pic,n=b.cols,l=rows(b,p)
  let fix=(a,v)=>b.snap?(clamp(Math.floor(a*v),0,v-1)+.5)/v:clamp(a,.5/v,1-.5/v)
@@ -994,6 +1108,10 @@ function addParty(){
  selected=null;commit()
 }
 function cursor(e){
+ if(e.target.closest?.('.pick')){
+  const a=document.elementFromPoint(e.clientX,e.clientY)?.closest('.area[data-view=map]')
+  if(a)pane=a
+ }
  let r=$('board').getBoundingClientRect()
  return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]
 }
@@ -1022,10 +1140,11 @@ function cancelDrag(){
  drag=null;drawGM()
 }
 function commit(){
+ for(const {id} of board().tokens)if(!board().roster.includes(id))board().roster.push(id)
  let live=stage.busy?stage.pending:stage.live,refresh=panelState()&&live&&live.kind==='map'&&live.id===s.map
  paint();if(refresh)present('map',s.map)
 }
-function drawGM(){let cv=$('board');if(cv)compose(cv,s.map,false)}
+function drawGM(){for(const cv of document.querySelectorAll('canvas[data-local=board]'))compose(cv,s.map,false)}
 function compose(cv,id,show){
  let b=s.boards[id],p=d.m[id].pic,w=1800,h=Math.round(w*p.h/p.w),n=b.tokens.length,col=n>7?2:1
  let rail=show&&b.rail&&n?Math.round(w*(col===1 ? .21 : .29)):0
@@ -1100,17 +1219,32 @@ function storeDock(){try{localStorage.setItem('мастер.вид.6',JSON.strin
 // Управление картой. Масштаб и сдвиг принадлежат только мастеру.
 const handOptions=[['side','Кнопка мыши 4'],['middle','Средняя кнопка'],['space','Пробел + ЛКМ'],['alt','Alt + ЛКМ'],['left','ЛКМ по фону']]
 const edges=[['top','Сверху'],['left','Слева'],['right','Справа'],['bottom','Снизу']]
+function appSettings(){
+ modal('prefs','Настройки приложения',`<div class="prefs">
+ <div class="k">Рабочее пространство</div>
+ <label>Плотность интерфейса${option([['normal','Обычная'],['dense','Компактная']],dock.dense?'dense':'normal',"dock.dense=this.value==='dense';storeDock();paint()",'Плотность')}</label>
+ <label>Перемещение карты${option(handOptions,dock.hand||'side','dock.hand=this.value;storeDock()','Жест перемещения')}</label>
+ <label>Панель инструментов${option(edges,dock.edge||'top','dock.edge=this.value;storeDock();paint()','Край карты')}</label>
+ <label class="toggle"><input type="checkbox" ${dock.labels!==false?'checked':''} onchange="dock.labels=this.checked;storeDock();paint()">Имена на жетонах мастера</label>
+ <div class="sub">Настройки действуют для всех проектов в этом браузере. Колесо прокручивает область, Alt + колесо меняет масштаб карты.</div>
+ <div>${btn('Сбросить раскладку окон','resetLayout()','tiny')}</div></div>`)
+}
+async function resetLayout(){
+ if(await ask('Вернуть исходные три окна и убрать локальные закрепления?')){
+  maximized=null;replaceNode('',initialLayout());$('prefs').close()
+ }
+}
 function mapPreferences(){
  const b=board()
- const toggle=(key,title)=>`<label class="toggle"><input type="checkbox" ${b[key]?'checked':''} onchange="gridEdit('${key}',this.checked)">${title}</label>`
- modal('prefs','Управление картой',`<div class="prefs">
- <label>Перемещение карты${option(handOptions,dock.hand||'side','dock.hand=this.value;storeDock()','Жест перемещения')}</label>
- <small>Если боковую кнопку забирает браузер, выбери другой жест. Рука и средняя кнопка доступны всегда. Масштаб — Alt + колесо.</small>
- <label>Инструменты${option(edges,dock.edge||'top','dock.edge=this.value;storeDock();paint()','Край карты')}</label>
- <label>Клеток по ширине <input type="number" min="4" max="80" value="${b.cols}" onchange="gridEdit('cols',Math.round(clamp(this.value,4,80)))"></label>
- <label>Яркость сетки <input type="range" min="5" max="90" value="${b.opacity}" onchange="gridEdit('opacity',+this.value)"></label>
- ${toggle('snap','Привязка к сетке')}${toggle('rail','Портреты на экране игроков')}${toggle('noPins','Скрыть номера точек')}
- <label class="toggle"><input type="checkbox" ${dock.labels!==false?'checked':''} onchange="dock.labels=this.checked;storeDock();paint()">Имена на жетонах мастера</label>
+ const toggle=(key,title)=>`<label class="toggle"><input type="checkbox" ${b[key]?'checked':''} onchange="gridEdit('${key}',this.checked);mapPreferences()">${title}</label>`
+ modal('prefs','Настройки карты',`<div class="prefs">
+ <div class="k">${esc(d.m[s.map].name)} · Сетка</div>
+ ${toggle('visible','Показывать сетку')}
+ <label>Клеток по ширине <input type="number" min="4" max="80" value="${b.cols}" onchange="gridEdit('cols',Math.round(clamp(this.value,4,80)));mapPreferences()"></label>
+ <label>Яркость · <output>${b.opacity}%</output><input type="range" min="5" max="90" value="${b.opacity}" oninput="this.previousElementSibling.value=this.value+'%'" onchange="gridEdit('opacity',+this.value)"></label>
+ ${toggle('snap','Привязать фигурки к клеткам')}
+ <div class="k gap">Отображение</div>
+ ${toggle('rail','Портреты на экране игроков')}${toggle('noPins','Скрыть номера точек у мастера')}
  </div>`)
 }
 function toolShelf(){
@@ -1130,13 +1264,14 @@ function moveShelf(e){
  el.onlostpointercapture=()=>{dock.edge=zone.dataset.edge;storeDock();el.onpointermove=null}
 }
 function maps(){
+ const mapList=!!leaves(layout).find(n=>n.id===rendering)?.atlas
  const t=d.m[s.map], b=board()
  return `<div class="bar mapActions">
- ${iconBtn('layers','Список карт с поиском','mapList=!mapList;paint()',mapList?'picked':'')}
+ ${iconBtn('layers','Список карт с поиском','toggleAtlas()',mapList?'picked':'')}
  ${iconBtn('pin',s.pinned===s.map?'Карта закреплена':'Закрепить для возврата','pinCurrent()',s.pinned===s.map?'picked':'')}
  ${iconBtn('minus','Отдалить карту','magnify(-1)')}${btn(Math.round(view().zoom*100)+'%','magnify(0)','tiny zoomVal')}${iconBtn('plus','Приблизить карту','magnify(1)')}
  ${iconBtn('fit','Вписать в область','fitMap()')}${iconBtn('grid','Сетка',"gridEdit('visible',!board().visible)",b.visible?'picked':'')}
- ${iconBtn('gear','Настройки карты','mapPreferences()')}${pencil('map',s.map)}
+  ${pencil('map',s.map)}<strong class="mapName">${esc(t.name)}</strong>
  <span class="push"></span>${btn('На сцену',"story('"+t.page+"')",'tiny')}${btn('Показать карту','showPlayer()','tiny primary')}</div>
  <div class="mapShell">
  ${mapList?'<aside class="atlas">'+placesUI()+'</aside>':''}
@@ -1148,6 +1283,10 @@ function maps(){
  </div></div></div></div>
  <div class="flow gap"><small id="broadcast"></small><div class="bar">${btn('Точки · '+t.points.length,"lower('pins')",'tiny')}${btn('Здесь были','allEvent(true)','tiny')}${btn('Карточки сцены',"floatCards('"+(d.book[t.page].open||tabGroup)+"')",'tiny')}</div></div>
  ${bottomTabs()}`
+}
+function toggleAtlas(){
+ const node=nodeAt(pane.dataset.path)
+ node.atlas=!node.atlas;persistLayout();paint()
 }
 function placesUI(){
  return '<input type="search" placeholder="Найти карту" oninput="findMap(this)"><div>'+d.maps.map(x=>`<button class="tile mapItem ${s.map===x.id?'on':''}" onclick="mapTo('${x.id}')"><img src="${x.pic.url}" alt="">${esc(x.name)}${s.pinned===x.id?svg('pin'):''}</button>`).join('')+'</div>'
@@ -1173,7 +1312,7 @@ function magnify(n,e,fit){
  const r=a.getBoundingClientRect(),v=view(),x=e?e.clientX-r.left:a.clientWidth/2,y=e?e.clientY-r.top:a.clientHeight/2,z=v.zoom
  const left=a.scrollLeft,top=a.scrollTop
  v.zoom=fit|| (n?clamp(z*(n>0?1.25:.8),.2,5):1)
- $('frame').style.width=v.zoom*100+'%';document.querySelector('.zoomVal').textContent=Math.round(v.zoom*100)+'%'
+ $('frame').style.width=v.zoom*100+'%';a.closest('.area').querySelector('.zoomVal').textContent=Math.round(v.zoom*100)+'%'
  a.scrollLeft=(left+x)*v.zoom/z-x;a.scrollTop=(top+y)*v.zoom/z-y
  v.x=a.scrollLeft;v.y=a.scrollTop;save()
 }
@@ -1470,22 +1609,20 @@ function startEditor(e,tab='project'){
 function endEditor(){
  artURLs.forEach(u=>URL.revokeObjectURL(u));artURLs=[];focusArt=null;ed=null;dirty=false;$('propertiesDialog').close();$('studio').innerHTML='';$('studio').hidden=true
 }
-function abandon(){
- if(busyEdit||loading||dirty&&!confirm('Закрыть редактор без сохранения изменений?'))return
+async function abandon(){
+ if(busyEdit||loading||dirty&&!await ask('Закрыть редактор без сохранения изменений?'))return
  endEditor();$('home').hidden=!!d;if(d){$('bar').hidden=$('main').hidden=false;paint()}scrollTo(0,0)
 }
-async function commitEditor(play){
+async function commitEditor(){
  if(loading||busyEdit)return
  if(pendingEdit)return toast('Дождись загрузки изображения')
- busyEdit=true;$('studio').setAttribute('inert','');let at={section,ix,gx,cx}
+ busyEdit=true;$('studio').setAttribute('inert','')
  try{
  $('ederr').textContent='Проверяю и сохраняю…'
- let x=await loadPack(()=>compile(ed),null,false,false,'local',true)
- if(x&&!play){startEditor(draft(d),at.section);ix=at.ix;gx=at.gx;cx=at.cx;redraw()}
+ await loadPack(()=>compile(ed),null,false,false,'local',true)
  }finally{busyEdit=false;$('studio').removeAttribute('inert')}
 }
 window.addEventListener('beforeunload',ev=>{if(ed&&dirty){ev.preventDefault();ev.returnValue=''}})
-function editTab(t){section=t;ix=gx=cx=0;redraw();scrollTo(0,0)}
 function collection(){return section==='rules'?Object.entries(ed.rules.mechanics).map(([id,r])=>({id,name:r.label||id})):ed[section]||ed.rules[section]||[]}
 function addItem(){
  let col=collection(),n=col.length+1,id=uid('объект'),first=groupsOf(ed)[0].id
@@ -1508,11 +1645,11 @@ function freshGroup(){
  return {id:uid('раздел'),title:'Новый раздел',mechanic:name,cards:[blankCard()]}
 }
 function moveIn(col,j,k){let dest=j+k;if(dest<0||dest>=col.length)return j;col.splice(dest,0,col.splice(j,1)[0]);return dest}
-function removeItem(){
+async function removeItem(){
  let a=collection(),t=a[ix],id=t.id
  if(section==='people'&&t.player&&heroes().length<=1||a.length<=1&&!['abilities','counters'].includes(section))return toast('Оставь хотя бы один элемент')
  if(section==='rules'&&groupsOf(ed).some(g=>g.mechanic===id)||section==='counters'&&Object.values(ed.rules.mechanics).some(g=>g.counter===id))return toast('Сначала переключи связанные механики')
- if(!confirm('Убрать элемент из проекта? Вместе с персонажем удаляются и его личные карточки.'))return
+ if(!await ask('Убрать элемент из проекта? Вместе с персонажем удаляются и его личные карточки.'))return
  if(section==='rules')delete ed.rules.mechanics[id];else a.splice(ix,1)
  if(section==='maps'){
  for(let p of ed.pages)if(p.map===id)p.map=a[0].id
@@ -1536,27 +1673,27 @@ function unlink(id){
  for(let p of ed.pages){if(p.open===id)delete p.open;p.blocks=p.blocks.filter(b=>b.type!=='button'||b.open!==id);for(let b of p.blocks)if(b.open===id)delete b.open}
 }
 function redraw(keep=false){
- let old=keep?$('propertiesDialog').scrollTop:0,nav=$('itemList')?$('itemList').scrollTop:0
+ let old=keep?$('studio').scrollTop:0,nav=$('itemList')?$('itemList').scrollTop:0
  ops=[];focusArt=null
  let list=collection(),current=list[ix],has=section!=='project'
  let title=has&&current?(current.title||current.name):menuNames[section]
  let body=section==='project'?projectForm():current?({maps:mapForm,people:personForm,pages:pageForm,decks:deckForm,rules:ruleForm,abilities:abilityForm,counters:counterForm})[section](current):note('Нажми «Добавить», чтобы создать первую запись.')
- let aside=has?`<hr><div class="flow"><b>${esc(menuNames[section])}</b>${btn('＋ Добавить','addItem()','tiny primary')}</div><div id="itemList">${list.map((v,i)=>btn((i+1)+'. '+(v.name||v.title||'Без названия'),'ix='+i+';gx=cx=0;redraw()','tile '+(ix===i?'on':''))).join('')}</div>`:''
- $('studio').innerHTML=`<header class="editbar"><strong>Свойства</strong><div class="liveDock"></div><span id="draftState">${dirty?'Есть изменения':'Черновик'}</span><div class="bar push">${btn('Закрыть','abandon()')}${btn('В папку…','exportPackage(true)')}${btn('Скачать ZIP','exportPackage(false)')}${btn('Сохранить','commitEditor(false)')}${btn('Сохранить и играть →','commitEditor(true)','gold')}</div></header>
- <div class="editwrap"><aside class="side tall"><div class="k">Разделы проекта</div><div class="bar">${Object.entries(menuNames).map(([k,v])=>btn(v,"editTab('"+k+"')",(section===k?'on ':'')+'tiny')).join('')}</div>${aside}</aside>
- <article class="paper"><div class="flow titleRow"><h2>${esc(title)}</h2><div class="bar">${has&&current?(section==='rules'?'':action('↑',()=>{ix=moveIn(list,ix,-1);redo()})+action('↓',()=>{ix=moveIn(list,ix,1);redo()}))+btn('Удалить','removeItem()','tiny danger'):''}</div></div>
+ let aside=has?`<div class="bar">${btn('＋ Добавить','addItem()','tiny primary')}<div id="itemList">${list.map((v,i)=>btn((i+1)+'. '+(v.name||v.title||'Без названия'),'ix='+i+';gx=cx=0;redraw()','tile '+(ix===i?'on':''))).join('')}</div></div>`:''
+ $('studio').innerHTML=`<header class="editbar"><strong>${esc(menuNames[section])}</strong><span id="draftState">${dirty?'Есть изменения':'Черновик'}</span><div class="bar push">${btn('Сохранить','commitEditor()','gold')}${iconBtn('x','Закрыть','abandon()')}</div></header>
+ <div class="editwrap">${has?'<aside class="side tall">'+aside+'</aside>':''}
+ <article class="paper"><div class="flow titleRow"><h2>${has?esc(title):'Свойства приключения'}</h2><div class="bar">${has&&current?(section==='rules'?'':action('↑',()=>{ix=moveIn(list,ix,-1);redo()})+action('↓',()=>{ix=moveIn(list,ix,1);redo()}))+btn('Удалить','removeItem()','tiny danger'):''}</div></div>
  <div id="ederr" role="status"></div>${body}</article></div>`
  if($('itemList'))$('itemList').scrollTop=nav
  if($('cardCanvas'))previewCard()
- $('propertiesDialog').scrollTop=old;screenView()
+ $('studio').scrollTop=old;screenView()
 }
 function projectForm(){
  let a=ed.a,r=ed.rules
  ed.splash??={}
- return form(field(a,'title','Название приключения','text','wide')+number(a.players,0,'Минимум игроков')+number(a.players,1,'Максимум игроков')+number(a,'chapters','Количество глав')+pick(a,'personal','Раздел личных карточек',groupOpts()))+
- `<h3>Заставка экрана игроков</h3>${artBox(ed.splash,'cover')}<div class="hint">${ed.maps.length} карт · ${ed.people.length} персонажей · ${ed.pages.length} стр. · ${groupsOf(ed).reduce((n,g)=>n+g.cards.length,0)} карточек<br>«Сохранить» записывает проект в этом браузере. Чтобы передать игру, скачай ZIP или сохрани копию в папку. История партии хранится отдельно.</div>
- <h3>Отношение к героям</h3>${r.relation?form(field(r.relation,'title','Название поля')+field({opts:r.relation.options.join(', ')},'opts','Варианты через запятую','text','',v=>r.relation.options=v.split(',').map(t=>t.trim()).filter(Boolean)))+action('Убрать поле',()=>{delete r.relation;redo()}):action('Добавить отношение',()=>{r.relation={title:'Доверие',options:['Нет','Да']};redo()})}
- <hr><div class="bar">${action('Проверить проект',checkDraft,'primary')}${action('Сделать независимую копию',()=>{ed.a.id=uid('копия');ed.a.title+=' · копия';delete ed.legacy;redo()})}</div>`
+ return form(field(a,'title','Название приключения','text','wide')+number(a.players,0,'Минимум игроков')+number(a.players,1,'Максимум игроков')+number(a,'chapters','Количество глав'))+
+ `<h3>Заставка экрана игроков</h3>${artBox(ed.splash,'cover')}<p class="sub">Сохрани проект в браузере. Экспорт в ZIP или папку доступен в меню «Проекты».</p>
+
+ `
 }
 async function checkDraft(){try{let q=await parsePack(await compile(ed));dispose(q);$('ederr').textContent='';toast('Материалы и связи проверены')}catch(e){notifyError(e)}}
 function mapForm(t){
@@ -1583,7 +1720,8 @@ function pairs(p,k,title){
  return `<div class="flow gap"><h3>${title}</h3>${action('＋ Поле',()=>{let key='Поле';while(key in data)key+='+';data[key]='';redo()})}</div>${Object.keys(data).filter(key=>k!=='sheet'||key!=='Навыки').map(key=>`<div class="kv"><input aria-label="Имя поля" value="${esc(key)}" onchange="${on(v=>{if(!v||v in data)return redraw(true);let entries=Object.entries(data).map(([a,b])=>[a===key?v:a,b]);p[k]=Object.fromEntries(entries);redo()})}(this.value)"><textarea rows="2" aria-label="Содержание" oninput="${on(v=>{data[key]=v;touch()})}(this.value)">${esc(data[key])}</textarea>${action('×',()=>{delete data[key];redo()})}</div>`).join('')}`
 }
 function personForm(p){
- return `<div class="personedit">${artBox(p,'person')}<div>${form(field(p,'name','Имя и роль','text','wide')+field(p,'tag','Класс или занятие')+field(p,'group','Группа в списке')+flag(p,'player','Игровой герой',v=>{
+ const r=ed.rules
+ return `<details><summary>Отношение к героям</summary>${r.relation?form(field(r.relation,'title','Название поля')+field({opts:r.relation.options.join(', ')},'opts','Варианты через запятую','text','',v=>r.relation.options=v.split(',').map(t=>t.trim()).filter(Boolean)))+action('Убрать поле',()=>{delete r.relation;redo()}):action('Добавить отношение',()=>{r.relation={title:'Доверие',options:['Нет','Да']};redo()})}</details><div class="personedit">${artBox(p,'person')}<div>${form(field(p,'name','Имя и роль','text','wide')+field(p,'tag','Класс или занятие')+field(p,'group','Группа в списке')+flag(p,'player','Игровой герой',v=>{
  if(!v&&(!heroes().length||groupsOf(ed).some(g=>ed.rules.mechanics[g.mechanic].type!=='roll'&&g.cards.some(c=>c.for===p.id)))){p.player=true;toast('Оставь хотя бы одного героя. Личные карточки нужно переназначить.')}else if(!v)removePC(p.id);else {syncBands();ed.a.players[1]=heroes().length;for(let c of ed.rules.counters)c.thresholds[heroes().length]=c.thresholds[heroes().length]||heroes().length}
  redraw(true)
  })+wide(p,'about','Открытое описание')+wide(p,'secret','Только для ведущего')+number(p,'hp','Хиты')+number(p,'ac','Класс доспеха')+field(p,'stats','Сила / Ловкость / Телосложение / Интеллект / Мудрость / Харизма','text','wide'))}</div></div>
@@ -1622,8 +1760,8 @@ function configure(g){
 function deckForm(deck){
  let gs=deck.sections,g=gs[gx],c=g.cards[cx],r=ed.rules.mechanics[g.mechanic],types=Object.entries(ed.rules.mechanics).map(([id,v])=>[id,(v.label||id)+' · '+ruleTypes[v.type]])
  let own=r.type==='personal'||(r.type==='roll'&&r.personal)
- return form(field(deck,'title','Название набора')+pick({v:String(gx)},'v','Раздел',gs.map((q,j)=>[String(j),q.title]),v=>{gx=+v;cx=0;redraw(true)}))+
- `<div class="bar">${action('＋ Раздел',()=>{gs.push(freshGroup());gx=gs.length-1;cx=0;redo()})}${action('Убрать раздел',()=>{if(gs.length<2)return toast('Оставь один раздел');if(confirm('Удалить раздел и его карточки?')){unlink(g.id);gs.splice(gx,1);gx=cx=0;redo()}})}</div>
+ return form(pick(ed.a,'personal','Раздел личных карточек',groupOpts())+field(deck,'title','Название набора')+pick({v:String(gx)},'v','Раздел',gs.map((q,j)=>[String(j),q.title]),v=>{gx=+v;cx=0;redraw(true)}))+
+ `<div class="bar">${action('＋ Раздел',()=>{gs.push(freshGroup());gx=gs.length-1;cx=0;redo()})}${action('Убрать раздел',async()=>{if(gs.length<2)return toast('Оставь один раздел');if(await ask('Удалить раздел и его карточки?')){unlink(g.id);gs.splice(gx,1);gx=cx=0;redo()}})}</div>
  <div class="part">${form(field(g,'title','Название раздела')+pick(g,'map','Привязка к карте',[...none,...names(ed.maps)])+pick(g,'mechanic','Механика',types,()=>{configure(g);cx=0;redraw(true)})+field(g,'help','Подсказка ведущему')+wide(g,'prompt','Общая фраза или проверка'))}</div>
  <div class="flow"><h3>Карточки · ${g.cards.length}</h3><div class="bar">${r.type==='roll'?action('Заполнить пропуски',()=>{syncBands();redo()}):action('＋ Карточка',()=>{g.cards.push(blankCard('Новая карточка',own?{for:heroes()[0].id}:{}));cx=g.cards.length-1;redo()},'primary')}${action('Убрать карточку',()=>{if(g.cards.length<2)return toast('Оставь хотя бы одну карточку');g.cards.splice(cx,1);cx=0;redo()})}</div></div>
  <div class="bar gap">${g.cards.map((o,j)=>action(o.title,()=>{cx=j;redraw(true)},'tiny '+(j===cx?'on':''))).join('')}</div>
@@ -1717,7 +1855,7 @@ return (obj.label||'Дисплей '+n)+' · '+obj.width+'×'+obj.height+(obj===
 function screenView(){
  if(!d)return
  refreshQuick()
- if($('broadcast'))$('broadcast').textContent=panelState()&&stage.live&&stage.live.kind==='map'&&stage.live.id===s.map?'В эфире · перемещения видны игрокам':'Расстановка сохраняется для этой карты'
+ for(const el of document.querySelectorAll('[data-local=broadcast]'))el.textContent=panelState()&&stage.live&&stage.live.kind==='map'&&stage.live.id===s.map?'В эфире · перемещения видны игрокам':'Расстановка сохраняется для этой карты'
  
  let ok=panelState(),a=ok&&stage.live,seat=identifySeat(),warn=false,detail=''
  let label=ok?(a?a.title:stage.button?'Настройка показа':'Чёрный экран'):(stage.opened?'Окно закрыто':'Экран игроков')
@@ -1843,25 +1981,134 @@ function sendAsset(item){
 }
 
 
-let pinIndex=-1,under='people',zoomCache={},bookAll=false,sheetTab='stats',pinMap='',heldSpace=false
+let pinIndex=-1,under='people',zoomCache={},bookAll=false,pinMap='',heldSpace=false
 
-const view=()=>zoomCache[s.map]||(zoomCache[s.map]={zoom:1,x:0,y:0})
+// Локальные элементы могут повторяться. Старые id оставляем первому экземпляру.
+var pane, rendering, hovering
+function localPart(id){
+ if(pane?.isConnected && safe(id))return pane.querySelector('[data-local="'+id+'"]')
+}
+function inPane(a,run){
+ const old=pane;pane=a
+ try{return run()}finally{pane=old}
+}
+function bindAreas(main){
+ const seen=new Set()
+ for(const el of main.querySelectorAll('.areaBody [id]')){
+  el.dataset.local=el.id
+  if(seen.has(el.id))el.removeAttribute('id')
+  seen.add(el.dataset.local)
+ }
+}
+for(const kind of ['click','pointerdown','wheel','change','focusin','contextmenu','input']){
+ document.addEventListener(kind,e=>{
+  const root=e.target.closest?.('.area')
+  if(root)pane=root
+ },true)
+}
+document.addEventListener('pointerover',e=>{hovering=e.target.closest?.('.area')})
+function view(){
+ const id=rendering || (pane?.isConnected && pane.dataset.view==='map'?pane.dataset.uid:areaOf('map')?.dataset.uid)
+ if(!id)return zoomCache[s.map]
+ const area=s.paneZoom[id]??=dict()
+ return area[s.map]??={...zoomCache[s.map]}
+}
+// Общие команды, меню типа окна и локальные закрепления.
+function dockPopup(e,items,caption){
+ const pos=e.currentTarget.getBoundingClientRect()
+ ctx7(e,items)
+ const box=contextPopup
+ box.className='selectorMenu'
+ if(caption){
+  const title=document.createElement('div');title.className='menuCaption';title.textContent=caption;box.prepend(title)
+ }
+ box.style.left=clamp(pos.left,6,innerWidth-box.offsetWidth-8)+'px'
+ box.style.top=(pos.bottom+box.offsetHeight+8<innerHeight?pos.bottom+4:Math.max(6,innerHeight-box.offsetHeight-7))+'px'
+}
+function appMenu(e){
+ dockPopup(e,[
+  ['Проекты',dataMenu,'folder'],['Обновить данные',reloadPack,'reload'],['Партия',settings,'people'],
+  ...(editing?[['Свойства проекта',()=>editHere(),'pen']]:[]),
+  ['Настройки приложения',appSettings,'gear'],['Руководство',()=>help7Open(),'book']
+ ],d.a.title)
+}
+const typeIcon={map:'map',scene:'layers',book:'book',toc:'list',people:'people',sheet:'sheet',pins:'marker',cards:'cards',log:'log',show:'tv',mini:'mini',creatures:'paw'}
+function viewPicker(e,path){
+ const n=nodeAt(path)
+ dockPopup(e,views.map(([k,label])=>[label,()=>setView(path,k),typeIcon[k]]),'Тип окна  ·  ПКМ для закрепления')
+ for(const [i,b] of [...contextPopup.querySelectorAll('button')].entries()){
+  const k=views[i][0]
+  b.classList.toggle('selected',k===n.type)
+  if(n.pins.includes(k))b.insertAdjacentHTML('beforeend',svg('pin'))
+  b.oncontextmenu=ev=>panePinMenu(ev,path,k)
+ }
+}
+function panePinMenu(e,path,k){
+ const n=nodeAt(path),pinned=n.pins.includes(k)
+ ctx7(e,[[pinned?'Открепить от окна':'Закрепить в этом окне',()=>{
+  n.pins=pinned?n.pins.filter(v=>v!==k):[...n.pins,k]
+  persistLayout();paint()
+ },'pin']])
+}
+let anchorBox, cancelAsk
+document.addEventListener('click',e=>{
+ const a=e.target.closest('button,select,label')
+ if(a)anchorBox=a.getBoundingClientRect()
+},true)
+function ask(text){
+ cancelAsk?.()
+ return new Promise(resolve=>{
+  const el=document.createElement('div')
+  el.className='confirmLocal';el.setAttribute('role','alertdialog')
+  el.innerHTML=`<p>${esc(text)}</p><div class="bar"><button class="primary">Да</button><button>Нет</button></div>`
+  const host=document.querySelectorAll('dialog[open]')
+  const parent=stack7.filter(z=>z.open).at(-1)||host[host.length-1]||document.body
+  parent.append(el)
+  const r=anchorBox||{left:innerWidth/2,width:0,top:innerHeight/2,bottom:innerHeight/2}
+  el.style.left=clamp(r.left+(r.width-el.offsetWidth)/2,8,innerWidth-el.offsetWidth-8)+'px'
+  el.style.top=clamp(r.top>el.offsetHeight+14?r.top-el.offsetHeight-6:r.bottom+6,8,innerHeight-el.offsetHeight-8)+'px'
+  const events=new AbortController(),capture={capture:true,signal:events.signal}
+  function done(ok){events.abort();el.remove();cancelAsk=null;resolve(ok)}
+  cancelAsk=()=>done(false)
+  el.querySelector('.primary').onclick=()=>done(true)
+  el.lastElementChild.lastElementChild.onclick=cancelAsk
+  el.lastElementChild.lastElementChild.focus({preventScroll:true})
+  document.addEventListener('pointerdown',ev=>{if(!el.contains(ev.target))cancelAsk()},capture)
+  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();cancelAsk()}},capture)
+  parent.addEventListener('close',cancelAsk,capture)
+ })
+}
 // Рабочее пространство. Каждая область выбирает инструмент из одного списка.
-// Карта, сценарий и колода используют общий выбор. При переносе меняем области местами.
+// Тип, закрепления и масштаб принадлежат области. Игровые данные общие.
 const views = [['map','Карта'],['scene','Список карт'],['book','Сценарий'],['toc','Оглавление'],
- ['people','Участники'],['sheet','Лист героя'],['pins','Точки'],['cards','Карточки'],['log','Журнал'],['show','Экран игроков'],['mini','Мини-карта']]
-const leaf = type => ({type})
+ ['people','Участники'],['creatures','Существа'],['sheet','Лист героя'],['pins','Точки'],['cards','Карточки'],['log','Журнал'],['show','Экран игроков'],['mini','Мини-карта']]
+const leaf = type => ({type,id:uid('pane'),pins:[]})
 function initialLayout(){
  return {axis:'x',ratio:.21,a:leaf(dock.left||'show'),b:{axis:'x',ratio:.73,a:leaf('map'),b:leaf(dock.right||'people')}}
 }
-let layout, editing=false, tool='cursor', mapList=false, filters={}, strokes=[], ping=null
+let layout, editing=false, tool='cursor', filters={}, strokes=[], ping=null
 const leaves = node => node.axis ? [...leaves(node.a),...leaves(node.b)] : [node]
 function loadLayout(){
+ const types=new Set(views.map(([key])=>key)), ids=new Set()
+ function restore(n){
+  if(n.axis){
+   if(!['x','y'].includes(n.axis)||!Number.isFinite(n.ratio))throw Error('Некорректная граница')
+   n.ratio=clamp(n.ratio,.05,.95)
+   restore(n.a);restore(n.b)
+   return
+  }
+  if(!types.has(n.type))throw Error('Неизвестный тип окна')
+  if(!safe(n.id)||ids.has(n.id))n.id=uid('pane')
+  ids.add(n.id)
+  n.pins=Array.isArray(n.pins)?[...new Set(n.pins.filter(k=>types.has(k)))]:[]
+ }
  try{
   layout=JSON.parse(localStorage.getItem('мастер.стол.8'))
-  if(leaves(layout).every(v=>views.some(([k])=>k===v.type)))return
- }catch{}
- layout=initialLayout()
+  if(layout)restore(layout)
+ }catch{layout=null}
+ if(!layout)layout=initialLayout()
+ // Даже у стандартной раскладки масштаб карты привязан к постоянному id окна.
+ persistLayout()
 }
 loadLayout()
 function persistLayout(){
@@ -1869,13 +2116,13 @@ function persistLayout(){
 }
 const nodeAt = path => [...path].reduce((n,side)=>n[side],layout)
 function replaceNode(path,node){
+ maximized=null
  if(path)nodeAt(path.slice(0,-1))[path.slice(-1)]=node
  else layout=node
  persistLayout();paint()
 }
 function setView(path,type){
- const node=nodeAt(path), other=leaves(layout).find(n=>n.type===type)
- if(other)other.type=node.type
+ const node=nodeAt(path)
  node.type=type
  persistLayout();paint()
 }
@@ -1884,18 +2131,20 @@ function closeArea(path){
  const parent=path.slice(0,-1)
  replaceNode(parent,nodeAt(parent)[path.endsWith('a')?'b':'a'])
 }
-function splitArea(path,axis,ratio=.5){
- const node=nodeAt(path), unused=views.find(([k])=>!hasView(k))
- if(!unused)return toast('Все инструменты уже открыты')
- replaceNode(path,{axis,ratio:clamp(ratio,.2,.8),a:node,b:leaf(unused[0])})
+function splitArea(path,axis,ratio=.5,reverse=false){
+ const node=nodeAt(path),copy={...leaf(node.type),pins:[...node.pins]}
+ const [a,b]=reverse?[copy,node]:[node,copy]
+ replaceNode(path,{axis,ratio:clamp(ratio,.15,.85),a,b})
 }
-const hasView = type => leaves(layout).some(n=>n.type===type)
-function areaOf(type){return document.querySelector('[data-view="'+type+'"]')}
+const hasView = type => maximized!==null?nodeAt(maximized).type===type:leaves(layout).some(n=>n.type===type)
+function areaOf(type){return pane?.isConnected&&pane.dataset.view===type?pane:document.querySelector('[data-view="'+type+'"]')}
 function revealView(type,beside=false){
+ if(maximized!==null&&nodeAt(maximized).type!==type)maximized=null
  if(hasView(type))return
  const list=leaves(layout)
  let dest=beside?list.slice().reverse().find(n=>!['map','show','book'].includes(n.type)):list.find(n=>['map','book','sheet'].includes(n.type))
  if(!dest&&beside&&hasView('map')){
+  if(!areaOf('map'))paint()
   const path=areaOf('map').dataset.path
   replaceNode(path,{axis:'x',ratio:.7,a:nodeAt(path),b:leaf(type)})
   return
@@ -1908,49 +2157,106 @@ function change(i){
  const el=areaOf(kind);el.classList.add('focusArea')
  setTimeout(()=>el.classList.remove('focusArea'),600)
 }
+let maximized=null, cancelResize
+function maximize(path){
+ maximized=maximized===null?path:null
+ paint()
+}
 function splitStart(e,path){
  if(e.button)return
  e.preventDefault()
- const item=e.currentTarget.parentNode,r=item.getBoundingClientRect(),n=nodeAt(path)
- if(!n.axis){
-  const x=e.clientX,y=e.clientY
-  const stop=ev=>{
-   let dx=Math.abs(ev.clientX-x),dy=Math.abs(ev.clientY-y)
-   if(Math.max(dx,dy)<8)return ctx7(ev,[['Разделить по ширине',()=>splitArea(path,'x')],['Разделить по высоте',()=>splitArea(path,'y')]])
-   splitArea(path,dx>dy?'x':'y',dx>dy?(ev.clientX-r.left)/r.width:(ev.clientY-r.top)/r.height)
+ const handle=e.currentTarget,item=handle.parentNode,r=item.getBoundingClientRect(),node=nodeAt(path)
+ const old=node.ratio, x=e.clientX,y=e.clientY
+ const guide=document.createElement('div')
+ guide.className='splitPreview'
+ let finish=null
+ handle.setPointerCapture(e.pointerId)
+ handle.onpointermove=ev=>{
+  const dx=ev.clientX-x,dy=ev.clientY-y
+  const axis=node.axis||(Math.abs(dx)>Math.abs(dy)?'x':'y'),h=axis==='x'
+  const size=h?r.width:r.height,min=Math.min(.45,(h?174:115)/size)
+  const ratio=clamp((h?ev.clientX-r.left:ev.clientY-r.top)/size,min,1-min)
+  if(node.axis){
+   node.ratio=ratio;item.style.setProperty('--ratio',ratio*100+'%');return
   }
-  window.addEventListener('pointerup',stop,{once:true});return
+  finish=null;guide.remove()
+  if(Math.max(Math.abs(dx),Math.abs(dy))<9)return
+  const hit=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.area')
+  if(!hit)return
+  if(hit!==item){
+   // Объединять можно только соседей с общей границей во всю длину.
+   const other=hit.dataset.path
+   if(!path||other.slice(0,-1)!==path.slice(0,-1))return
+   guide.style.cssText='inset:0';guide.textContent='Объединить';hit.append(guide)
+   finish=()=>closeArea(other);return
+  }
+  const reverse=(h?x<r.left+r.width/2:y<r.top+r.height/2)
+  guide.textContent=''
+  guide.style.cssText='inset:0;'+(h?'left:':'top:')+(ratio*100)+'%;'+(h?'width':'height')+':3px'
+  item.append(guide)
+  finish=()=>splitArea(path,axis,ratio,reverse)
  }
- const h=n.axis==='x',lim=Math.min(.44,h?215/r.width:145/r.height)
- function move(ev){
-  n.ratio=clamp(h?(ev.clientX-r.left)/r.width:(ev.clientY-r.top)/r.height,lim,1-lim)
-  item.style.setProperty('--ratio',n.ratio*100+'%')
+ function done(ev){
+  handle.onpointermove=handle.onpointerup=handle.onlostpointercapture=null
+  cancelResize=null;guide.remove()
+  if(handle.hasPointerCapture(e.pointerId))handle.releasePointerCapture(e.pointerId)
+  if(node.axis){
+   if(!ev){node.ratio=old;item.style.setProperty('--ratio',old*100+'%')}
+   persistLayout()
+  }else if(ev&&finish)finish()
+  else if(ev&&Math.hypot(ev.clientX-x,ev.clientY-y)<9)areaMenu(ev,path)
  }
- const grip=e.currentTarget
- grip.setPointerCapture(e.pointerId);grip.onpointermove=move
- grip.onlostpointercapture=()=>{grip.onpointermove=null;persistLayout()}
+ handle.onpointerup=done;handle.onlostpointercapture=cancelResize=()=>done(null)
+}
+function borderMenu(e,path){
+ const n=nodeAt(path)
+ const items=[['Выровнять размеры',()=>{n.ratio=.5;persistLayout();paint()},'split']]
+ for(const side of ['a','b']){
+  if(n[side].axis)continue
+  const p=path+side,where=n.axis==='x'?(side==='a'?'слева':'справа'):(side==='a'?'сверху':'снизу')
+  items.push(['Разделить '+where+' по ширине',()=>splitArea(p,'x'),'split'],['Разделить '+where+' по высоте',()=>splitArea(p,'y'),'split'],['Закрыть окно '+where,()=>closeArea(p),'x'])
+ }
+ ctx7(e,items)
 }
 function renderNode(n,path=''){
  if(n.axis)return `<div class="branch axis-${n.axis}" style="--ratio:${100*n.ratio}%">
-  ${renderNode(n.a,path+'a')}<div class="gutter" onpointerdown="splitStart(event,'${path}')" title="Потяни границу для изменения размера"></div>${renderNode(n.b,path+'b')}</div>`
- const type=n.type
+  ${renderNode(n.a,path+'a')}<div class="gutter" oncontextmenu="borderMenu(event,'${path}')" onpointerdown="splitStart(event,'${path}')" title="Потяни границу. ПКМ открывает меню"></div>${renderNode(n.b,path+'b')}</div>`
+ const type=n.type, title=views.find(([k])=>k===type)[1]
  const render={map:maps,book:script,sheet:hero,cards:()=>'<div id="belowCards"></div>'}
- return `<section class="area" data-view="${type}" data-path="${path}">
- <div class="areaHead">${option(views,type,"setView('"+path+"',this.value)",'Содержимое области')}
- ${type==='map'?'<b>'+esc(d.m[s.map].name)+'</b>':''}
+ const actions={map:['gear','Настройки карты','mapPreferences()'],scene:['map','К карте','change(0)'],
+  log:['event','Записать событие','eventBox()'],book:['flag','К отметке','goBookmark()'],toc:['book','Открыть сценарий','change(1)'],
+  cards:['open','Карточки в окне','floatCards()'],show:['gear','Настройки экрана','screenMenu()'],
+  people:['plus','Добавить из проекта','pickRoster()'],creatures:['people','Состав карты',"setView('"+path+"','people')"],
+  sheet:['tv','Показать портрет','showFace(s.current)'],pins:['map','Открыть карту','change(0)'],mini:['fit','Открыть карту','change(0)']}
+ const pins=n.pins.map(k=>iconBtn(typeIcon[k],views.find(([v])=>v===k)[1],"setView('"+path+"','"+k+"')",type===k?'picked':'')
+  .replace('<button ',`<button oncontextmenu="panePinMenu(event,'${path}','${k}')" `)).join('')
+ rendering=n.id
+ const body=render[type]?render[type]():panelContents(type)
+ rendering=null
+ return `<section class="area" data-view="${type}" data-uid="${n.id}" data-path="${path}">
+ <div class="areaHead" oncontextmenu="if(!event.target.closest('button'))areaMenu(event,'${path}')">
+ ${iconBtn(typeIcon[type],'Сменить тип окна',"viewPicker(event,'"+path+"')",'pickType')}
+ <span class="paneTitle" ondblclick="maximize('${path}')">${title}</span>
+ ${pins?'<div class="pinRow">'+pins+'</div>':''}
  <span class="push"></span>
- ${editing?editActions(type):''}
- ${iconBtn('split','Разделить область',"areaMenu(event,'"+path+"')")}
- ${path?iconBtn('x','Закрыть область',"closeArea('"+path+"')"):''}</div>
- <div class="areaBody" data-scroll="${type}">${render[type]?render[type]():panelContents(type)}</div>
- <div class="corner" title="Потяни внутрь для разделения" onpointerdown="splitStart(event,'${path}')"></div></section>`
+ ${editing?editActions(type):''}${iconBtn(...actions[type])}
+ ${iconBtn(maximized!==null?'fit':'dots','Меню области',"areaMenu(event,'"+path+"')")}
+ </div>
+ <div class="areaBody" data-scroll="${n.id}-${type}">${body}</div>
+ ${maximized!==null?'':['tl','tr','bl','br'].map(pos=>`<div class="corner ${pos}" title="Потяни внутрь для разделения или на соседнее окно для объединения" onpointerdown="splitStart(event,'${path}')"></div>`).join('')}</section>`
 }
 function areaMenu(e,path){
- ctx7(e,[['Разделить по ширине',()=>splitArea(path,'x')],['Разделить по высоте',()=>splitArea(path,'y')],['Оставить одну область',()=>replaceNode('',nodeAt(path))],['Стандартная раскладка',()=>replaceNode('',initialLayout())]])
+ const list=[[maximized===null?'Развернуть · Ctrl + Пробел':'Вернуть раскладку',()=>maximize(path),'fit']]
+ if(maximized===null){
+  list.push(['Разделить по ширине',()=>splitArea(path,'x'),'split'],['Разделить по высоте',()=>splitArea(path,'y'),'split'])
+  if(path)list.push(['Закрыть область',()=>closeArea(path),'x'])
+ }
+ ctx7(e,list)
 }
 function editActions(type){
- const tab=({map:'maps',scene:'maps',pins:'maps',book:'pages',toc:'pages',cards:'decks',sheet:'people',people:'people'})[type]
- return tab?iconBtn('pen','Свойства раздела',"editHere('"+tab+"')")+iconBtn('plus','Добавить в проект',"editHere('"+tab+"',true)"):''
+ const tab=({map:'maps',scene:'maps',pins:'maps',book:'pages',toc:'pages',cards:'decks',sheet:'people',creatures:'people',mini:'maps'})[type]
+ const more=type==='sheet'?'abilities':type==='cards'?'rules':type==='log'?'counters':''
+ return (more?iconBtn('die',menuNames[more],"editHere('"+more+"')"):'')+(tab?iconBtn('pen','Свойства раздела',"editHere('"+tab+"')")+iconBtn('plus','Добавить в проект',"editHere('"+tab+"',true)"):'')
 }
 function toggleEdit(){
  editing=!editing;tool='cursor';paint()
@@ -1969,18 +2275,20 @@ function paint(){
  document.body.classList.toggle('editing',editing)
  $('editBtn').classList.toggle('goldMode',editing)
  $('editBtn').innerHTML=svg(editing?'play':'pen')+(editing?' Играть':' Правка')
- $('properties').hidden=!editing
- $('tabs').innerHTML=['Карты','Сценарий','Герои'].map((name,i)=>iconBtn(['map','book','people'][i],name,'change('+i+')',i===s.tab?'current':'')).join('')
+ document.body.classList.toggle('dense',!!dock.dense)
  const mark=s.bookmark
  $('moment').textContent=mark?'§ '+chapterOf(mark.page)+' · '+d.book[mark.page].title+(mark.block>=0?' ¶'+(mark.block+1):''):'Мы здесь'
  $('pinSlot').innerHTML='<img alt="" src="'+d.m[s.pinned].pic.url+'"><span>Закреплено<b>'+esc(d.m[s.pinned].name)+'</b></span>'
- main.innerHTML=renderNode(layout)
+ main.innerHTML=maximized===null?renderNode(layout):renderNode(nodeAt(maximized),maximized)
+ bindAreas(main)
+ if(pane)pane=Array.from(main.querySelectorAll('.area')).find(a=>a.dataset.uid===pane.dataset.uid)
  document.querySelectorAll('.group7').forEach(t=>{if(folded.has(t.dataset.grp)&&!t.querySelector('.chosen7'))t.open=false})
  drawGM()
  for(const el of document.querySelectorAll('canvas.miniMap'))compose(el,s.map,false)
- if($('viewport'))mountView()
+ for(const a of main.querySelectorAll('.area[data-view=map]'))inPane(a,mountView)
  if($('belowCards'))openDeck(null,true)
- searchLog(filters.q);screenView();barHeight()
+ for(const a of main.querySelectorAll('.area'))searchLog(filters[a.dataset.uid]?.q,a)
+ screenView();barHeight()
  for(const el of main.querySelectorAll('[data-scroll]')){
   el.scrollTop=s.scrolls[el.dataset.scroll]||0
   el.onscroll=()=>{s.scrolls[el.dataset.scroll]=el.scrollTop;queueSave()}
@@ -1997,7 +2305,7 @@ $('drawer').addEventListener('close',()=>{if(!$('drawer').open){$('drawer').inne
 
 
 function panelContents(v){
- let ui={people:castUI,sheet:sheetUI,pins:pointsUI,log:logUI,scene:placesUI,show:()=>'<div class="liveSide"></div>',toc:()=>d.pages.map((q,i)=>btn((i+1)+'. '+q.title,"openPage('"+q.id+"')",'tile '+(s.page===q.id?'on':''))).join(''),mini:()=>`<b>${esc(d.m[s.map].name)}</b><div class="mini7"><canvas class="miniMap" onclick="change(0)" data-tip="Открыть эту карту в центре"></canvas>${board().noPins?'':d.m[s.map].points.map((p,j)=>`<button data-pin="${j}" title="${esc(p.title)}" class="${pinIndex===j?'on':''}" style="top:${p.y}%;left:${p.x}%" onclick="point(${j})">${j+1}</button>`).join('')}</div>${btn('Показать карту','showPlayer()','tiny primary')}<hr>${placesUI()}`}
+ let ui={people:castUI,creatures:()=>castUI(true),sheet:sheetUI,pins:pointsUI,log:logUI,scene:placesUI,show:()=>'<div class="liveSide"></div>',toc:()=>d.pages.map((q,i)=>btn((i+1)+'. '+q.title,"openPage('"+q.id+"')",'tile '+(s.page===q.id?'on':''))).join(''),mini:()=>`<b>${esc(d.m[s.map].name)}</b><div class="mini7"><canvas class="miniMap" onclick="change(0)" data-tip="Открыть эту карту в центре"></canvas>${board().noPins?'':d.m[s.map].points.map((p,j)=>`<button data-pin="${j}" title="${esc(p.title)}" class="${pinIndex===j?'on':''}" style="top:${p.y}%;left:${p.x}%" onclick="point(${j})">${j+1}</button>`).join('')}</div>${btn('Показать карту','showPlayer()','tiny primary')}<hr>${placesUI()}`}
  return (ui[v]||castUI)()
 }
 
@@ -2035,12 +2343,12 @@ function pinMenu(e,j){
  let p=d.m[s.map].points[j];ctx7(e,[['Выбрать',()=>focusPin(j)],['Править точку',()=>smallEdit('pin',s.map,j)],[revealed(p,j)?'Скрыть круг':'Показать круг',()=>reveal(j,!revealed(p,j))],...(p.open?[['Карточки в окне',()=>{focusPin(j);floatCards(p.open)}],['Карточки снизу',()=>{focusPin(j);tabGroup=p.open;lower('cards')}]]:p.go?[['Перейти на карту',()=>mapTo(p.go)]]:[])])
 }
 function ctx7(e,items){
- e.preventDefault();let el=contextPopup;el.innerHTML='';el.hidden=false
+ e.preventDefault();let el=contextPopup;el.scrollTop=0;el.className="";el.innerHTML='';el.hidden=false
  if(!editing)items=items.filter(([k])=>!/^Править|^Добавить точку|^Изменить/.test(k))
  const owner=e.target.closest('dialog')||document.body
  if(el.parentNode!==owner)owner.append(el)
- for(let [k,f] of items){let b=document.createElement('button');b.textContent=k;b.onclick=()=>{el.hidden=true;el.replaceChildren();f()};el.append(b)}
- el.style.left=clamp(e.clientX,4,innerWidth-el.offsetWidth-8)+'px';el.style.top=clamp(e.clientY,4,innerHeight-el.offsetHeight-8)+'px';el.firstChild.focus({preventScroll:true})
+ for(let [k,f,icon] of items){let b=document.createElement('button');b.textContent=k;if(icon)b.insertAdjacentHTML('afterbegin',svg(icon));b.onclick=()=>{el.hidden=true;el.replaceChildren();f()};el.append(b)}
+ el.style.left=clamp(e.clientX,4,innerWidth-el.offsetWidth-8)+'px';el.style.top=clamp(e.clientY,4,innerHeight-el.offsetHeight-8)+'px';el.firstChild?.focus({preventScroll:true})
 }
 
 function lastPicture(){let t=s.recent.find(q=>!stage.live||stage.live.kind!==q.kind||stage.live.id!==q.id);if(t)present(t.kind,t.id);else toast('Нет предыдущего изображения')}
@@ -2055,14 +2363,28 @@ function categories(){
  }
  return [...a].sort(([n],[m])=>Number(n.startsWith('NPC'))-Number(m.startsWith('NPC'))||Number(m==='Отряд')-Number(n==='Отряд'))
 }
-function castUI(){
- let b=board(),t=d.m[s.map]
- return `<div class="flow"><b>На карте · ${b.tokens.length}</b>${btn('Весь отряд','addParty()','tiny')}</div>
- <p class="sub">${!hasView('map')?'Выбери персонажа, чтобы открыть лист.':selected?'Выбран '+esc(who(selected))+'. Укажи место.':'Перетащи портрет на карту. ПКМ открывает меню.'}</p>
- <div class="groups7">${categories().map(([k,people],idx)=>`<details open class="group7" data-grp="${esc(k)}"><summary>${esc(k)} · ${people.length}</summary>${people.map(p=>{
- let id=p.id,r=s.roles[id],n=b.tokens.findIndex(z=>z.id===id)
- return `<div class="actor ${n>=0?'in':''} ${s.current===id?'chosen7':''}" oncontextmenu="actorMenu(event,'${id}')"><button class="pick ${selected===id?'on':''}" onpointerdown="carry(event,'${id}')" onclick="if(!event.detail)${!hasView('map')?'inspectActor':'choose'}('${id}')"><img draggable="false" alt="" src="${p.pic.url}"><span>${n>=0?n+1+' · ':''}${esc(p.name)}<small>${r?esc(r.name||'Игрок')+' · '+esc(r.hp)+' ХП':'NPC'}${n>=0?' · '+cell(b.tokens[n],b,t.pic):t.suggested.includes(id)?' · В сцене':''}</small></span></button>${iconBtn('sheet','Открыть лист героя',"inspectActor('"+id+"')")}${n>=0?iconBtn('x','Убрать с карты',"removeActor('"+id+"')"):''}</div>`}).join('')}</details>`).join('')}</div>
- <div class="bar gap">${!editing?'':btn('Добавить героя','editHere("people",true)','tiny')}${btn('Очистить сцену','emptyBoard()','tiny danger')}</div>`
+function castUI(catalog=false){
+ const b=board(),t=d.m[s.map],has=id=>b.roster.includes(id)
+ const groups=categories().map(([group,people])=>[group,people.filter(p=>catalog||has(p.id))]).filter(([,items])=>items.length)
+ const heading=catalog?`<div class="flow"><b>Все существа · ${d.people.length}</b></div><p class="sub">Кнопка «+» добавит в состав карты «${esc(t.name)}».</p>`:
+ `<div class="flow"><b>${esc(t.name)}</b><small>На поле · ${b.tokens.length} / ${b.roster.length}</small></div>
+ <div class="bar gap">${btn('Добавить из проекта','pickRoster()','tiny primary')}${btn('Весь отряд','addParty()','tiny')}</div>
+ <p class="sub">${!groups.length?'На этой карте ещё нет участников.':!hasView('map')?'Выбери участника, чтобы открыть лист.':selected?'Укажи место для '+esc(who(selected))+'.':'Перетащи портрет на карту или выбери клетку после клика.'}</p>`
+ function row(p){
+  const id=p.id,r=s.roles[id],n=b.tokens.findIndex(z=>z.id===id)
+  const action=catalog?(has(id)?iconBtn('check','В составе · убрать из участников',"removeMember('"+id+"')",'picked'):iconBtn('plus','Добавить в участники',"includeActor('"+id+"')")):
+   iconBtn('x','Убрать из участников карты',"removeMember('"+id+"')")
+  return `<div class="actor ${n>=0?'in':''} ${s.current===id?'chosen7':''}" oncontextmenu="actorMenu(event,'${id}')">
+  <button class="pick ${selected===id?'on':''}" onpointerdown="carry(event,'${id}')" onclick="if(!event.detail)${!hasView('map')?'inspectActor':'choose'}('${id}')">
+  <img draggable="false" alt="" src="${p.pic.url}"><span>${n>=0?n+1+' · ':''}${esc(p.name)}<small>${r?esc(r.name||'Игрок')+' · '+esc(r.hp)+' ХП':'NPC'}${n>=0?' · '+cell(b.tokens[n],b,t.pic):''}</small></span></button>
+  ${iconBtn('sheet','Открыть лист героя',"inspectActor('"+id+"')")}${action}</div>`
+ }
+ function section(title,items){
+  if(!items.length)return ''
+  return (catalog?'<div class="k gap">'+title+'</div>':'')+'<div class="groups7">'+items.map(([k,people])=>`<details open class="group7" data-grp="${catalog?'all':s.map}-${esc(k)}"><summary>${esc(k)} · ${people.length}</summary>${people.map(row).join('')}</details>`).join('')+'</div>'
+ }
+ return heading+section('Игровые персонажи',groups.filter(([k])=>!k.startsWith('NPC')))+section('Бестиарий · NPC',groups.filter(([k])=>k.startsWith('NPC')))+
+ (!catalog&&b.tokens.length?btn('Снять все фигурки','emptyBoard()','tiny danger gap'):'')
 }
 function inspectActor(id){
  s.current=id;if(s.roles[id])s.target=id;selected=null
@@ -2082,12 +2404,13 @@ function roll7(i,j,skill=false){
  s.events.push({...contextInfo(),kind:'Проверка',time:Date.now(),who:i,text,place:d.m[s.map].name});paint();toast(who(i)+' · '+text)
 }
 function sheetUI(full=false){
+ const sheetTab=leaves(layout).find(n=>n.id===rendering)?.tab||'stats'
  let i=s.current,p=d.h[i],r=s.roles[i],a=r&&d.skills[r.ability],rel=d.rules.relation,sh=p.sheet||{},stats=String((r||p).stats||'').match(/\d+/g)||[]
  let tabs=[['stats','Характеристики'],['desc','Описание'],['skills','Навыки'],['gear','Снаряжение'],['events','Журнал'],['cards','Карточки']]
  let line=(label,body,kind,idx=-1)=>`<div class="edit7"><b>${esc(label)}</b>${pencil(kind,i,idx)}<p>${esc(body||'—')}</p></div>`
  let txt=`<div class="sheet7"><div class="sheetface"><img src="${p.pic.url}" alt=""><div><h3>${esc(p.name)}</h3><small>${esc(p.tag||'')} ${r?esc(r.name||'Игрок'):'NPC'}</small></div>${pencil('person',i)}</div>
  <div class="bar">${btn('Показать портрет','showFace()','tiny primary')}${full?'':btn('Весь лист','change(2)','tiny')}${r?btn(r.active?'В отряде':'Включить в отряд',"active('"+i+"')",r.active?'tiny on':'tiny'):''}</div>
- <nav class="nav7">${tabs.map(([k,t])=>btn(t,"sheetTab='"+k+"';paint()",sheetTab===k?'tiny on':'tiny')).join('')}</nav>`
+ <nav class="nav7">${tabs.map(([k,t])=>btn(t,"nodeAt(pane.dataset.path).tab='"+k+"';persistLayout();paint()",sheetTab===k?'tiny on':'tiny')).join('')}</nav>`
  if(sheetTab==='stats'){
  txt+=`<div class="flow"><b>${r?'В этой партии':'Параметры'}</b>${pencil('stats',i)}</div>`
  txt+=r?`<div class="vital7">${[['hp','Хиты'],['max','Макс.'],['ac','КД']].map(([k,t])=>roleField(i,k,t,true)).join('')}</div><div class="bar gap">${btn('−1 хит','hp(s.current,-1)','tiny')}${btn('+1 хит','hp(s.current,1)','tiny')}</div>`:`<p>Хиты ${esc(p.hp??'—')} · КД ${esc(p.ac??'—')}</p>`
@@ -2191,7 +2514,7 @@ function smallEdit(kind,id,n=-1,x=50,y=50){
  let next=copyObject(a)
  try{
  if(remove){
- if(!confirm('Удалить этот элемент из проекта?'))return
+ if(!await ask('Удалить этот элемент из проекта?'))return
  next[kind==='pin'?'points':'blocks'].splice(n,1)
  }else{
  for(let f of checks)f()
@@ -2239,7 +2562,7 @@ function smallEdit(kind,id,n=-1,x=50,y=50){
  }
  $('save7').onclick=()=>accept(false)
  if(removable)el.querySelector('.rem7').onclick=()=>accept(true)
- el.querySelector('.flow').insertAdjacentHTML('beforeend','<div class="liveDock"></div>')
+
  el.showModal();screenView();el.scrollTop=0;let first=el.querySelector('input,textarea');if(first)first.focus()
 }
 
@@ -2253,10 +2576,22 @@ function skillBuilder(p){
 
 
 const shapes7={
+menu:'M3 6h18M3 12h18M3 18h18',check:'m4 12 5 5L20 6',
+ folder:'M3 6Q3 4 5 4h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z',
+ layers:'M2 7 12 2.5 22 7 12 11.5ZM2 12l10 4.5L22 12M2 17l10 4.5L22 17',
+ list:'M4 5h1M4 12h1M4 19h1M9 5h11M9 12h11M9 19h11',
+ marker:'M12 22S4.5 14.5 4.5 10a7.5 7.5 0 1 1 15 0c0 4.5-7.5 12-7.5 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ paw:'M12 11c-3 0-8 5-7 8s5 1 7 1 6 2 7-1-4-8-7-8ZM11 5.5a2 2.7 0 1 1-4 0 2 2.7 0 1 1 4 0M17 5.5a2 2.7 0 1 1-4 0 2 2.7 0 1 1 4 0M6 10a1.8 2.4 0 1 1-3.6 0 1.8 2.4 0 1 1 3.6 0M21.6 10a1.8 2.4 0 1 1-3.6 0 1.8 2.4 0 1 1 3.6 0',
+ cards:'M9 3h12v16H9zM5 6l-3 14 10 2M12 8h6M12 12h4',
+ log:'M5 3h15v18H5ZM3 8h4M3 16h4M10 8h6M10 12h6M10 16h4',
+ mini:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 16l2-6 6-2-2 6Z',
+ tv:'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 17v4M7.5 21h9',
+ hide:'M3 3l18 18M9 5.6C14 4 19 7 22 12q-1.1 2-3.1 3.6M15.3 18.4C10 20 5 17 2 12q1.3-2.4 3.7-4.1M9.5 9.5a3.5 3.5 0 0 0 5 5',
+ gear:'M9.6 4.1 10.4 2h3.2l.8 2.1 2.1.9 2.1-.9 2.3 2.3-.9 2.1.9 2.1 2.1.8v3.2l-2.1.8-.9 2.1.9 2.1-2.3 2.3-2.1-.9-2.1.9-.8 2.1h-3.2l-.8-2.1-2.1-.9-2.1.9-2.3-2.3.9-2.1-.9-2.1-2.1-.8v-3.2l2.1-.8.9-2.1-.9-2.1 2.3-2.3 2.1.9ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
  grip:'M9 5h.3M9 12h.3M9 19h.3M15 5h.3M15 12h.3M15 19h.3',
  cursor:'M4 3l16 9-8 1  -4 8z',
  hand:'M6 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v6-4a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1q-3 0-5-3l-4-6q1-3 4 0z',
- layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+
  flag:'M5 22V4q4-3 8 0t7 0v10q-4 3-8 0t-7 0',
  ping:'M2 12h5m10 0h5M12 2v5m0 10v5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 12h.1',
  draw:'M15 5l3-3 4 4-11 11-5 1 1-5zM14 6l4 4M2 22q4-2 10-1t10-1',
@@ -2273,13 +2608,13 @@ const shapes7={
  x:'M6 6l12 12M6 18L18 6',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',up:'M5 13l7-7 7 7M12 6v14',down:'M5 11l7 7 7-7M12 18V4',
  pen:'M4 16L16 4q1.4-1.4 2.8 0L20 5.2q1.4 1.4 0 2.8L8 20l-5 1zM14 6l4 4M13 21h8',
  split:'M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1M3 12h18',
- plus:'M5 12h14M12 5v14',minus:'M5 12h14',back:'M4 12h16M11 5l-7 7 7 7',next:'M4 12h16M13 5l7 7-7 7',return:'M3 9h12a6 6 0 0 1 0 12h-4M9 3L3 9l6 6',
+ plus:'M5 12h14M12 5v14',minus:'M5 12h14',back:'M21 12H3m8-8-8 8 8 8',next:'M4 12h16M13 5l7 7-7 7',return:'M3 9h12a6 6 0 0 1 0 12h-4M9 3L3 9l6 6',
  map:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15M15 6v15',
- tv:'M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M8 21h8M12 18v3',
- hide:'M3 3l18 18M9 5.5Q16 3 22 12l-3 4M15 18.5Q8 21 2 12l3-4M9 9a4 4 0 0 0 6 6',
+
+
  help:'M7.5 8a4.5 4.5 0 1 1 7.2 3.6Q12 13 12 15M12 19v.5',
  info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5M12 7.6V8',
- gear:'M10 2h4l.6 2.4 2 .9 2.2-1.1 2 3.5-1.7 1.8.3 2.5 2.1 1.4-1.3 3.8-2.5-.2-1.7 1.6-.1 2.3-3.9 1.1-1.4-2-2.1-.7-2.1 1.1-2.8-3 1-2.3-.8-2-2.1-1 .5-4 2.4-.5 1.3-1.8-.2-2 3-1.4L10 4z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+
  sheet:'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6',
  die:'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M12 7h.1M7.5 14h.1M16.5 14h.1',
  reload:'M20 10a8.3 8.3 0 1 0-.8 6M20 4v6h-6',
@@ -2287,7 +2622,7 @@ const shapes7={
  people:'M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4q5 3 0 6M17 14q5 1 4 7',
  copy:'M9 8h11v13H9zM5 16H3V3h11v2',open:'M14 3h7v7M21 3L11 13M10 5H4v15h15v-6'
 }
-function svg(k){return `<svg aria-hidden="true" class="ic7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${shapes7[k]}"/></svg>`}
+function svg(k){return `<svg aria-hidden="true" class="ic7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path ${k==='gear'?'transform="translate(1.2 .3) scale(.9)"':''} d="${shapes7[k]}"/></svg>`}
 function iconBtn(k,t,cmd,cl=''){return `<button type="button" class="icBtn ${cl}" aria-label="${esc(t)}" data-tip="${esc(t)}" onclick="${esc(cmd)}">${svg(k)}</button>`}
 function buttonText(t,call){
  let k=({'×':'x','↑':'up','↓':'down','Закрыть ×':'x','Готово':'x','«':'left','»':'right'})[t]
@@ -2295,19 +2630,19 @@ function buttonText(t,call){
  if(typeof k==='string')return svg(k)+'<span class="sr7">'+esc(t==='×'?'Удалить':t==='↑'?'Выше':t==='↓'?'Ниже':'Закрыть')+'</span>'
  return (typeof i==='string'?svg(i)+' ':String(t).startsWith('＋')?svg('plus'):String(t).startsWith('←')?svg('back'):'')+esc(String(t).replace(/^[ⓘ＋←] | →$/g,''))+(String(t).endsWith('→')?svg('next'):'')
 }
-const helpEl=$('help7'),tipEl=$('hint7'),guide7="<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><title>Ширма мастера · 0.8.0-beta.1</title>\n<style>body{font:16px/1.6 system-ui;color:#143832;background:#fffcf2;max-width:760px;padding:3vw;margin:auto}h1,h2{font:normal 28px Georgia;color:#194f45}h1{font-size:36px}p{margin:10px 0 20px}b,a{color:#842f48}nav{display:flex;gap:18px;flex-wrap:wrap}kbd{background:#e1ebe3;padding:4px}</style>\n<h1>Ширма мастера</h1><p>0.8.0-beta.1 · F1 открывает и скрывает справку. Ctrl + клик по вопросу открывает её в новой вкладке.</p>\n<nav><a href=\"#desk\">Стол</a><a href=\"#map\">Карта</a><a href=\"#tv\">Показ</a><a href=\"#cards\">Карточки</a><a href=\"#party\">Партия</a><a href=\"#project\">Правка и перенос</a></nav>\n<h2 id=\"desk\">Стол под твою руку</h2>\n<p>Начни с «Из шаблона» и сохрани проект или открой ZIP приключения. Меню вверху каждой области выбирает её содержимое. Если оно уже открыто в другом месте, области обменяются инструментами. Удерживай границу, чтобы изменить размер. Потяни нижний правый угол влево или вверх для разделения. Кнопка разделения даёт те же команды и сброс раскладки. Крестик убирает область. Данные остаются в проекте.</p>\n<p>Карта, сценарий и лист героя доступны по <kbd>Alt + 1 / 2 / 3</kbd>. Внизу карты есть вкладки для инструментов, которые ещё не открыты отдельно. Колесо прокручивает область под курсором. Листай сценарий свободно. В нём кнопка «Мы здесь» и флажок у абзаца меняют единственную закладку партии. Нажми название отмеченной сцены вверху, чтобы вернуться.</p>\n<h2 id=\"map\">Карта</h2>\n<p>Слои открывают список карт с поиском. Булавка выбирает карту возврата. «На сцену» ведёт к связанному тексту. Масштаб меняют плюс, минус и Alt + колесо. Процент возвращает 100%. Рамка вписывает всю карту. Удерживай среднюю кнопку, выбери руку или назначь жест через шестерёнку. Боковая кнопка может быть занята браузером.</p>\n<p>Потяни за шесть точек на полосе инструментов. Ближайший край примет полосу. Стрелка выбирает и двигает жетоны. Перетяни портрет участника на карту. Клик по жетону откроет лист. Клик по точке выделит её, двойной откроет материал. ПКМ открывает дополнительные команды. Галочка рядом с точкой показывает игрокам обводку без номера.</p>\n<p>Указка ненадолго подсвечивает место. Для линейки или рисунка зажми левую кнопку. Длина измеряется по прямой в клетках. Игроки увидят результат на этой карте после отпускания кнопки. Ластик убирает все временные линии с открытой карты. Рисунки не входят в сохранение.</p>\n<h2 id=\"tv\">Два экрана</h2>\n<p>В Windows выбери Win + P → Расширить. Вверху у миниатюры игроков нажми шестерёнку. Найди дисплей или открой окно здесь и перенеси его на нужный монитор. Если появилась кнопка «Начать показ», нажми её. Двойной клик переключает полный экран. Для переноса окна можно использовать Win + Shift + стрелку, затем F11.</p>\n<p>Нажми на миниатюру показа для быстрого доступа к истории, портретам и слоям. Каждая карта помнит, видны ли игрокам жетоны, список портретов и кольца. «Закреплять по “Мы здесь”» меняет карту возврата только при установке закладки. Ручная булавка отключает эту связь. При просмотре других локаций у мастера эфир остаётся прежним.</p>\n<p><kbd>Alt + P</kbd> показать открытую карту · <kbd>Alt + M</kbd> вернуть закреплённую · <kbd>Alt + B</kbd> предыдущее изображение · <kbd>Alt + H</kbd> заставка · <kbd>Alt + Q</kbd> быстрый показ. Второй слот хранит последний дополнительный материал. При новом подключении начинай с заставки. Без изображения фон будет чёрным.</p>\n<h2 id=\"cards\">Раздача</h2>\n<p>Открой «Карточки» или нажми Alt + C. Выбери получателя для просмотра личных вариантов. Клик увеличивает картинку, ПКМ и многоточие открывают действия. <b>Команда «На экран» сразу показывает карточку всей группе, даже если она личная.</b> Для личного сообщения нажми «Скопировать», вставь картинку в чат и отправь сам. Через «Выдать» отметь получателя в журнале. Другому герою сначала проверь его вариант. Повторная выдача позволяет снять отметку.</p>\n<p>Общие карточки доступны каждому. Личные зависят от получателя. Карточка умения заполняет свободное поле героя. Для результата за точку учитывается одно значение, замена требует подтверждения. Проверка броска подсвечивает диапазон суммы. При включённой инверсии нечётный тайный бросок меняет порядок результатов.</p>\n<h2 id=\"party\">Партия и записи</h2>\n<p>В «Партии» назови игроков, собери отряд. В листе героя меняй хиты и состояние, на вкладке «Навыки» назначай умения. Нажатие характеристики или навыка выполняет проверку. Кнопка события или Alt + E открывает заметку. Выбери героев, которым нужна копия в их журнале. Для общей записи достаточно текста. Используй фильтры и поиск в «Журнале».</p>\n<h2 id=\"project\">Правка, обновление и перенос</h2>\n<p>Включи «Правка». Карандаш открывает поля блока, плюс добавляет материалы. Свойства раздела дают доступ к иллюстрациям, порядку и связям. В «Проекте» задаются название, заставка и правила. Если в сценарии не заданы главы, выбери номер над текстом. Он действует с этой сцены до следующей границы главы в партии. В свойствах страницы можно сохранить номер для всего проекта. «Играть» скрывает инструменты правки. Заметки и состояние героев остаются доступны.</p>\n<p>«Обновить» перечитывает источник текущего проекта. Правки сохраняются в браузере. Исходный ZIP не переписывается. Перед переносом или сменой HTML сохрани два файла. В «Проектах» скачай ZIP материалов, в «Партии» выгрузи JSON прогресса. На новом месте открой ZIP, затем загрузи партию с тем же идентификатором. Личные данные и секреты оставляй у мастера.</p></html>\n"
+const helpEl=$('help7'),tipEl=$('hint7'),guide7="<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><title>Ширма мастера · 0.8.0-beta.2</title>\n<style>body{font:16px/1.6 system-ui;color:#143832;background:#fffcf2;max-width:760px;padding:3vw;margin:auto}h1,h2{font:normal 28px Georgia;color:#194f45}h1{font-size:36px}p{margin:10px 0 20px}b,a{color:#842f48}nav{display:flex;gap:18px;flex-wrap:wrap}kbd{background:#e1ebe3;padding:4px}</style>\n<h1>Ширма мастера</h1><p>0.8.0-beta.2 · F1 открывает и скрывает справку. Ctrl + клик по вопросу открывает её в новой вкладке.</p>\n<nav><a href=\"#desk\">Стол</a><a href=\"#map\">Карта</a><a href=\"#tv\">Показ</a><a href=\"#cards\">Карточки</a><a href=\"#party\">Партия</a><a href=\"#project\">Правка и перенос</a></nav>\n<h2 id=\"desk\">Стол под твою руку</h2>\n<p>Начни с «Из шаблона» и сохрани проект или открой ZIP приключения. Меню вверху каждой области выбирает её содержимое. Выбирай один тип в нескольких окнах. ПКМ по пункту закрепляет значок только в этом окне. ПКМ по значку позволяет его убрать. Удерживай границу, чтобы изменить размер. Потяни любой угол внутрь для разделения или на соседнюю область с общей стороной для объединения. Esc отменяет жест. Ctrl + пробел разворачивает и возвращает окно. Меню «⋯» позволяет закрыть окно. В главном меню слева доступны проекты, партия, обновление и настройки приложения. В них можно сбросить раскладку. Данные остаются в проекте.</p>\n<p>«Существа» показывает весь проект. В «Участниках» добавляй героев и NPC в состав текущей карты. Снятие всех фигурок сохраняет состав, крестик убирает отдельного участника. Карта, сценарий и лист героя доступны по <kbd>Alt + 1 / 2 / 3</kbd>. Внизу карты есть вкладки для инструментов, которые ещё не открыты отдельно. Колесо прокручивает область под курсором. Листай сценарий свободно. В нём кнопка «Мы здесь» и флажок у абзаца меняют единственную закладку партии. Нажми название отмеченной сцены вверху, чтобы вернуться.</p>\n<h2 id=\"map\">Карта</h2>\n<p>Слои открывают список карт с поиском. Булавка выбирает карту возврата. «На сцену» ведёт к связанному тексту. Масштаб меняют плюс, минус и Alt + колесо. Процент возвращает 100%. Рамка вписывает всю карту. Удерживай среднюю кнопку, выбери руку или назначь жест через шестерёнку. Боковая кнопка может быть занята браузером.</p>\n<p>Потяни за шесть точек на полосе инструментов. Ближайший край примет полосу. Стрелка выбирает и двигает жетоны. Перетяни портрет участника на карту. Клик по жетону откроет лист. Клик по точке выделит её, двойной откроет материал. ПКМ открывает дополнительные команды. Галочка рядом с точкой показывает игрокам обводку без номера.</p>\n<p>Указка ненадолго подсвечивает место. Для линейки или рисунка зажми левую кнопку. Длина измеряется по прямой в клетках. Игроки увидят результат на этой карте после отпускания кнопки. Ластик убирает все временные линии с открытой карты. Рисунки не входят в сохранение.</p>\n<h2 id=\"tv\">Два экрана</h2>\n<p>В Windows выбери Win + P → Расширить. Вверху у миниатюры игроков нажми шестерёнку. Найди дисплей или открой окно здесь и перенеси его на нужный монитор. Если появилась кнопка «Начать показ», нажми её. Двойной клик переключает полный экран. Для переноса окна можно использовать Win + Shift + стрелку, затем F11.</p>\n<p>Нажми на миниатюру показа для быстрого доступа к истории, портретам и слоям. Каждая карта помнит, видны ли игрокам жетоны, список портретов и кольца. «Закреплять по “Мы здесь”» меняет карту возврата только при установке закладки. Ручная булавка отключает эту связь. При просмотре других локаций у мастера эфир остаётся прежним.</p>\n<p><kbd>Alt + P</kbd> показать открытую карту · <kbd>Alt + M</kbd> вернуть закреплённую · <kbd>Alt + B</kbd> предыдущее изображение · <kbd>Alt + H</kbd> заставка · <kbd>Alt + Q</kbd> быстрый показ. Второй слот хранит последний дополнительный материал. При новом подключении начинай с заставки. Без изображения фон будет чёрным.</p>\n<h2 id=\"cards\">Раздача</h2>\n<p>Открой «Карточки» или нажми Alt + C. Выбери получателя для просмотра личных вариантов. Клик увеличивает картинку, ПКМ и многоточие открывают действия. <b>Команда «На экран» сразу показывает карточку всей группе, даже если она личная.</b> Для личного сообщения нажми «Скопировать», вставь картинку в чат и отправь сам. Через «Выдать» отметь получателя в журнале. Другому герою сначала проверь его вариант. Повторная выдача позволяет снять отметку.</p>\n<p>Общие карточки доступны каждому. Личные зависят от получателя. Карточка умения заполняет свободное поле героя. Для результата за точку учитывается одно значение, замена требует подтверждения. Проверка броска подсвечивает диапазон суммы. При включённой инверсии нечётный тайный бросок меняет порядок результатов.</p>\n<h2 id=\"party\">Партия и записи</h2>\n<p>В «Партии» назови игроков, собери отряд. В листе героя меняй хиты и состояние, на вкладке «Навыки» назначай умения. Нажатие характеристики или навыка выполняет проверку. Кнопка события или Alt + E открывает заметку. Кнопкой «Добавить игрока» выбери по очереди героев, которым нужна копия в их журнале. Для общей записи достаточно текста. Используй фильтры и поиск в «Журнале».</p>\n<h2 id=\"project\">Правка, обновление и перенос</h2>\n<p>Включи «Правка». Карандаш открывает поля блока, плюс добавляет материалы. Свойства раздела дают доступ к иллюстрациям, порядку и связям. В главном меню открой «Свойства проекта» для названия, числа глав, размера группы и заставки. В режиме правки значок кубика в карточках открывает механики, в журнале — счётчики, в листе героя — умения. Если в сценарии не заданы главы, выбери номер над текстом. Он действует с этой сцены до следующей границы главы в партии. В свойствах страницы можно сохранить номер для всего проекта. «Играть» скрывает инструменты правки. Заметки и состояние героев остаются доступны.</p>\n<p>«Обновить данные» перечитывает источник текущего проекта. Правки сохраняются в браузере. Исходный ZIP не переписывается. Перед переносом или сменой HTML сохрани два файла. В «Проектах» скачай ZIP материалов, в «Партии» выгрузи JSON прогресса. На новом месте открой ZIP, затем загрузи партию с тем же идентификатором. Личные данные и секреты оставляй у мастера.</p></html>\n"
 const manualURL=URL.createObjectURL(new Blob([guide7],{type:'text/html;charset=utf-8'}))
 helpEl.innerHTML=svg('help')
 $('eventBtn').innerHTML=svg('event')
 $('refresh').innerHTML=svg('reload')+'Обновить'
-document.querySelector('.gold').innerHTML='Карточки '+svg('next')
+$('mainMenu').innerHTML=svg('menu')
 document.querySelector('.mark').innerHTML=svg('book')
 function help7Open(e={}){
  let el=$('helpPane')
  if(e.ctrlKey||e.metaKey){window.open(manualURL,'_blank','noopener');return}
  if(el.open)return el.close()
  if(!el.querySelector('iframe')){
- el.innerHTML=`<div class="flow"><h3>Руководство</h3>${d?'<div class="liveDock"></div>':''}<div class="bar">${iconBtn('open','Открыть в новой вкладке','help7Open({ctrlKey:true})')}${iconBtn('x','Закрыть руководство',"$('helpPane').close()")}</div></div><iframe title="Руководство мастера"></iframe>`
+ el.innerHTML=`<div class="flow"><h3>Руководство</h3><div class="bar">${iconBtn('open','Открыть в новой вкладке','help7Open({ctrlKey:true})')}${iconBtn('x','Закрыть руководство',"$('helpPane').close()")}</div></div><iframe title="Руководство мастера"></iframe>`
  let fr=el.querySelector('iframe')
  fr.onload=()=>{let doc=fr.contentDocument
  doc.addEventListener('click',ev=>{let link=ev.target.closest('a');if(!link||!link.hash)return
@@ -2347,7 +2682,7 @@ const guideTips={
  'Проекты':'Создать, открыть, скопировать или выгрузить приключение.',
  'Редактор':'Редактировать структуру проекта, карты, героев и механики.',
  'Сохранить':'Записать правки в этом браузере. Для файла используй «Скачать ZIP».',
- 'Сохранить и играть':'Применить правки и вернуться в игру.',
+
  'Скачать ZIP':'Скачать новый архив приключения. Партия выгружается отдельно.',
  'Открыть ZIP':'Загрузить приключение в браузер. Исходный архив останется прежним.',
  'В папку…':'Записать файлы проекта в выбранную папку на диске.',
@@ -2391,6 +2726,9 @@ function tipData(el){
  key=key.trim().replace(/ →$/,'').slice(0,88)
  let hot=el.matches('select,input[type=range],input[type=number]')?'↑ ↓':el.matches('input[type=checkbox],input[type=radio]')?'Пробел':el.matches('input,textarea,[contenteditable]')?'Tab · дальше':el.matches('button,summary,a')?'Enter · в фокусе':'Мышь'
  let msg=guideTips[key]||el.dataset.tip
+ if(el.classList.contains('pickType'))return [key,'Выбери тип. Чтобы закрепить его здесь, нажми ПКМ по пункту меню.','Клик']
+ if(el.closest('.pinRow'))return [key,'Открыть в этой области. ПКМ открепляет значок.','Клик · ПКМ']
+ if(key==='Меню области')return [key,'Разделить, закрыть или развернуть окно.','Ctrl + Пробел']
  if(el.id==='eventBtn')hot='Alt + E'
  if(cmd.startsWith('openDeck('))msg='Открыть этот набор карточек для выбранного получателя.'
  if(cmd.startsWith('editTab('))msg='Редактировать этот раздел проекта. Изменения останутся в черновике до сохранения.'
@@ -2414,7 +2752,7 @@ function tipData(el){
  if(el.matches('.pick'))msg='Перетащи на карту или выбери персонажа. ПКМ открывает меню.'
  if(el.matches('.still'))msg='Показать игрокам это изображение.'
  if(el.matches('.zoomVal'))msg='Вернуть масштаб карты к 100%.'
- let keys={'eventBox()':'Alt + E','change(0)':'Alt + 1','change(1)':'Alt + 2','change(2)':'Alt + 3','quickMenu()':'Alt + Q','floatCards()':'Alt + C','restoreMap()':'Alt + M','lastPicture()':'Alt + B','hidePlayer()':'Alt + H','showPlayer()':'Alt + P','magnify(-1)':'−','magnify(1)':'+','magnify(0)':'0','commitEditor(false)':'Ctrl + S'}
+ let keys={'eventBox()':'Alt + E','change(0)':'Alt + 1','change(1)':'Alt + 2','change(2)':'Alt + 3','quickMenu()':'Alt + Q','floatCards()':'Alt + C','restoreMap()':'Alt + M','lastPicture()':'Alt + B','hidePlayer()':'Alt + H','showPlayer()':'Alt + P','magnify(-1)':'−','magnify(1)':'+','magnify(0)':'0','commitEditor()':'Ctrl + S'}
  if(el.id==='save7')hot='Ctrl + S'
  if(cmd.includes('.close()'))hot='Esc'
  if(keys[cmd]&&(!el.closest('dialog')||/^(restoreMap|lastPicture|hidePlayer|showPlayer)/.test(cmd)))hot=keys[cmd]
@@ -2440,19 +2778,25 @@ document.addEventListener('mouseover',hint7For)
 document.addEventListener('focusin',e=>{if(keyboard7)hint7For(e)})
 document.addEventListener('mouseout',e=>{if(anchor7&&!anchor7.contains(e.relatedTarget))removeTip()})
 document.addEventListener('focusout',removeTip)
-document.addEventListener('scroll',e=>{removeTip();contextPopup.hidden=true},true)
+document.addEventListener('scroll',e=>{removeTip();if(!contextPopup.contains(e.target))contextPopup.hidden=true},true)
 let keyboard7=false
 document.addEventListener('pointerdown',e=>{keyboard7=false;removeTip();if(!e.target.closest('#pop7'))contextPopup.hidden=true},true)
 window.addEventListener('blur',()=>{heldSpace=false;removeTip()})
 document.addEventListener('keyup',e=>{if(e.code==='Space')heldSpace=false})
 document.addEventListener('keydown',e=>{
  keyboard7=true;removeTip()
+if(e.key==='Escape'&&cancelResize){e.preventDefault();cancelResize();return}
+ if(d&&!ed&&!document.querySelector('dialog[open]')&&e.ctrlKey&&e.code==='Space'&&!e.target.closest('input,textarea,select,[contenteditable]')){
+  e.preventDefault()
+  if(!e.repeat)maximize((hovering?.isConnected?hovering:document.querySelector('.area')).dataset.path)
+  return
+ }
  if(d&&e.altKey&&e.code==='KeyE'&&!ed){e.preventDefault();if(!e.repeat)eventBox();return}
  if(e.key==='F1'){e.preventDefault();if(!e.repeat)help7Open();return}
  if(e.key==='Escape'&&!contextPopup.hidden){e.preventDefault();contextPopup.hidden=true;return}
  if($('helpPane').open)return
  if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'&&($('minor').open||ed)){
- e.preventDefault();if(!e.repeat)$('minor').open?$('save7').click():commitEditor(false);return}
+ e.preventDefault();if(!e.repeat)$('minor').open?$('save7').click():commitEditor();return}
  if(ed||!d||e.target.closest('input,textarea,select,[contenteditable]')||e.ctrlKey||e.metaKey)return
  let modal=document.querySelector('dialog[open]')
  if(e.altKey){
@@ -2482,7 +2826,7 @@ Object.assign(guideTips,{
  'В отряде':'Исключить из отряда. Лист и история героя останутся.',
  'Весь сценарий':'Показать все страницы для прокрутки и быстрой правки.',
  'По главам':'Оставить на экране выбранную страницу.',
- 'Участники':'Герои партии, запасные и персонажи ведущего по группам.',
+ 'Участники':'Состав текущей карты и расстановка фигурок.',
  'Карточки сцены':'Открыть раздел записок этой страницы.',
  'Выше':'Переместить на одну позицию к началу списка.',
  'Ниже':'Переместить на одну позицию к концу списка.',
@@ -2553,7 +2897,13 @@ Object.assign(guideTips,{
  'На экран':'Сразу показать содержимое всем, включая личные карточки.',
  'Выдать…':'Выбрать героя для записи в журнале.',
  'Правка':'Открыть карандаши и свойства материалов.',
- 'Содержимое области':'Выбери инструмент. Уже открытые области поменяются местами.',
+ 'Содержимое области':'Сменить инструмент только в этом окне.',
+ 'Настройки приложения':'Выбрать плотность, управление картой и расположение инструментов.',
+ 'Существа':'Все герои и NPC проекта. Плюс добавляет в состав текущей карты.',
+ 'Снять все фигурки':'Сохранить состав и снять жетоны с открытой карты.',
+ 'Добавить из проекта':'Выбрать одного героя или NPC для этой карты.',
+ 'Добавить игрока':'Добавить ещё одну связь с персонажем к записи.',
+ 'Обновить данные':'Заново прочитать текущий источник проекта.',
  'Мы здесь':'Нажми в сценарии для отметки, в шапке для возврата.'
 })
 window.addEventListener('pagehide',closeScreen);setInterval(liveCheck,850);startup()</script></body></html>
