@@ -6,7 +6,7 @@
 
 **Рекомендация — Game Master Screen** с репозиторием `game-master-screen`. Короткое пояснение для поля About на GitHub:
 
-> Offline GM screen for in-person tabletop RPGs. Run linked maps and scripts, share handouts and control a second display from one HTML file. Russian UI.
+> Offline GM screen for in-person tabletop RPGs. Run linked maps and scripts, share handouts and control a second display in a Windows app. Russian UI.
 
 Название подходит разным настольным системам. У самой версии 0.7 есть привычные для D&D характеристики, защита и здоровье. Обещать готовую поддержку всех систем пока рано. В описании полезнее сразу назвать формат игры и принцип работы.
 
