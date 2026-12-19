@@ -39,6 +39,7 @@
       ]
     },
     "nsis": {
+      "include": "installer.nsh",
       "oneClick": true,
       "perMachine": false,
       "artifactName": "Ширма_мастера_${version}_Setup.${ext}"
