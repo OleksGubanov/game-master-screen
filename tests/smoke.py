@@ -34,6 +34,23 @@ def check_workspace(page):
     page.get_by_text("Из шаблона", exact=True).click()
     page.get_by_text("Сохранить", exact=True).click()
     page.wait_for_selector("#board")
+    assert page.locator("#brand").inner_text() == page.evaluate("d.a.title")
+    page.locator("#projectMenu").click()
+    assert page.locator("#loader").is_visible()
+    page.locator("#loader .project").get_by_text("Играть", exact=True).click()
+    assert not page.locator("#loader").is_visible()
+    page.locator("#appPrefs").click()
+    assert page.locator("#prefs").is_visible()
+    page.keyboard.press("Escape")
+    assert page.evaluate("""() => {
+      const clock=$('localClock')
+      const original=window.Date
+      try {
+        window.Date=class extends original {constructor(){super(2026,0,1,0,7)}}
+        liveCheck()
+        return clock.innerText==='00:07' && clock.dateTime==='00:07'
+      } finally { window.Date=original; updateClock() }
+    }""")
     page.locator("#mainMenu").click()
     page.locator("#pop7").get_by_text("Партия", exact=True).click()
     page.locator("#drawer").get_by_text("Добавить", exact=True).first.click()
@@ -54,6 +71,13 @@ def check_workspace(page):
     for width in (860, 1001, 1093, 1280, 1321, 1366):
         page.set_viewport_size({"width": width, "height": 614})
         assert page.locator("#spaceBar").evaluate("el=>el.scrollWidth<=el.clientWidth+1"), width
+        assert page.evaluate("""() => {
+          const r=id=>$(id).getBoundingClientRect()
+          return r('appPrefs').right<=r('mainMenu').left && r('projectMenu').right<=r('spaceBar').left &&
+            r('spaceManage').right<=r('localClock').left && r('localClock').right>innerWidth-24 &&
+            r('bar').height===30 && r('main').bottom===r('playBar').top &&
+            r('playBar').height===36 && r('playBar').bottom===innerHeight
+        }"""), width
     page.set_viewport_size({"width": 1093, "height": 614})
     assert views() == ["book", "map", "people"]
     drag("[data-path=ba] .bl", 8, -245)
@@ -180,7 +204,8 @@ def check_workspace(page):
     page.keyboard.press("Alt+BracketLeft")
     assert views() == ["book", "map", "people"]
     assert page.locator('[data-path=a] .areaBody').evaluate("el=>el.scrollTop") == 50
-    page.locator("#editBtn").click()
+    page.locator("#mainMenu").click()
+    page.locator("#pop7").get_by_text("Правка", exact=True).click()
     page.locator(".paragraph .pencil").first.click()
     page.locator("#minor textarea").first.fill("У моста виден свет.")
     page.keyboard.press("Escape")
@@ -188,8 +213,14 @@ def check_workspace(page):
     page.wait_for_function("!saving7 && !$('minor').open")
     assert "У моста виден свет." in page.locator(".story7").inner_text()
     page.locator("#editBtn").click()
-    page.locator("#eventBtn").click()
+    page.locator("#mainMenu").click()
+    page.locator("#pop7").get_by_text("Записать событие", exact=True).click()
     page.fill("#eventText", "Черновик")
+    page.locator("#invite").focus()
+    page.keyboard.press("Alt+q")
+    assert page.locator("#quick").is_visible()
+    page.keyboard.press("Escape")
+    assert page.locator("#eventText").input_value() == "Черновик"
     page.mouse.click(3, 3)
     page.get_by_text("Продолжить правку", exact=True).click()
     assert page.locator("#eventText").input_value() == "Черновик"
@@ -240,6 +271,31 @@ def check_workspace(page):
     page.locator("#spacesDialog").get_by_text("Создать пространство").click()
     assert views() == ["notes"]
     assert notes.input_value() == "Мастер · два свидетеля"
+    page.locator("#spaceManage").click()
+    page.locator("#moveLeft").click()
+    page.fill("#spaceName", "Мои заметки у старой переправы")
+    page.get_by_text("Переименовать", exact=True).click()
+    again()
+    assert page.locator("#spaceBar button").nth(4).get_attribute("aria-pressed") == "true"
+    assert page.locator("#spaceBar button").nth(4).inner_text() == "Мои заметки у старой переправы"
+    assert notes.input_value() == "Мастер · два свидетеля"
+    page.set_viewport_size({"width": 860, "height": 540})
+    for i in range(5):
+        page.locator("#spaceManage").click()
+        page.fill("#spaceName", f"Отдельная сцена с заметками {i}")
+        page.get_by_text("Создать копию", exact=True).click()
+    page.wait_for_selector("#spaceLeft")
+    assert page.evaluate("""() => {
+      const row=$('spaceBar').getBoundingClientRect()
+      const box=$('spaceBar').lastElementChild.getBoundingClientRect()
+      return box.left>=row.left-1 && box.right<=row.right+1 &&
+        $('bar').scrollWidth<=innerWidth && $('spaceManage').getBoundingClientRect().right<innerWidth
+    }""")
+    page.locator("#spaceLeft").click()
+    page.wait_for_selector("#spaceRight:enabled", timeout=1500)
+    page.locator("#spaceRight").click()
+    assert page.locator("#spaceBar [aria-pressed=true]").inner_text().endswith("4")
+    print("OK  Project, settings, local clock, panel geometry, layout ordering and overflow")
     page.evaluate("""()=>{
       localStorage.setItem('мастер.пространства.9',JSON.stringify({active:0,items:[
         {name:'Карта',tree:{id:'old',type:'people'}},
@@ -461,8 +517,11 @@ def check(browser, tmp):
             page.mouse.wheel(0, -750)
             page.wait_for_function("areaOf('map').querySelector('.areaBody').scrollTop===0")
         page.evaluate("closeArea('bab');magnify(0);bookmark(d.pages[0].id,0)")
-        assert page.evaluate("tipData($('eventBtn'))[2]") == "Alt + E"
-        page.locator("#eventBtn").focus()
+        page.locator("#mainMenu").click()
+        event = page.locator("#pop7").get_by_text("Записать событие", exact=True)
+        assert event.evaluate("el=>tipData(el)[2]") == "Alt + E"
+        page.keyboard.press("Escape")
+        page.locator("#mainMenu").focus()
         page.keyboard.press("Control+Alt+e")
         assert not page.locator("#noteBox").is_visible()
         page.keyboard.press("Alt+e")
@@ -486,11 +545,22 @@ def check(browser, tmp):
         print("OK  Layout, wheel at 100% and 125%, one shared event")
 
     with page.expect_popup() as popup:
-        page.evaluate("showPlayer()")
+        page.locator("#sendMap").click()
     player = popup.value
     page.wait_for_function("stage.live?.kind === 'map'")
     assert player.locator("#slot").is_visible()
     assert page.locator("#broadcast").inner_text() == "В эфире"
+    page.locator("#pauseFrame").click()
+    assert page.locator("#broadcast").inner_text() == "На паузе"
+    held = page.evaluate("stage.seq")
+    frame_width = player.locator("#slot").evaluate("img=>img.naturalWidth")
+    page.evaluate("commit();refreshInk();playerLayer('rail',!board().rail)")
+    assert page.evaluate("stage.seq") == held
+    assert player.locator("#slot").evaluate("img=>img.naturalWidth") == frame_width
+    page.locator("#pauseFrame").click()
+    page.wait_for_function("!stage.paused && !stage.busy")
+    assert page.evaluate("stage.seq") > held
+    assert player.locator("#slot").evaluate("img=>img.naturalWidth") != frame_width
     before = page.evaluate("stage.live.id")
     page.evaluate("mapTo(d.maps[1].id)")
     assert page.evaluate("s.map !== stage.live.id && stage.live.id") == before
@@ -498,7 +568,11 @@ def check(browser, tmp):
     if page.evaluate("typeof pinCurrent === 'function'"):
         page.evaluate("showPlayer()")
         page.wait_for_function("stage.live.id===s.map && !stage.busy")
-        page.evaluate("restoreMap()")
+        page.locator("#previousFrame").click()
+        page.wait_for_function("stage.live.id===s.pinned && !stage.busy")
+        page.locator("#nextFrame").click()
+        page.wait_for_function("stage.live.id===s.map && !stage.busy")
+        page.locator("#pinSlot").click()
         page.wait_for_function("stage.live.id===s.pinned && !stage.busy")
         assert page.evaluate("stage.live.id") == before
         page.evaluate("floatCards('личное')")
