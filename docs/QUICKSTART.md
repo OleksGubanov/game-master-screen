@@ -8,9 +8,13 @@
 
 Click the project name in the top bar to switch between recent files and local drafts. Choose **Управление проектами** for all file commands. During a live or paused presentation, confirm the switch to clear the previous image. Choose **Нет** to stay in the current project.
 
-Version 26.10 offers five editable starting layouts. **Ширма** opens the script, map and roster. **Чтение** opens the map, script and character sheet. **Показ** opens player controls, the map and cards. **Карта** gives the whole workspace to the map. **Записи** puts notes between the script and journal. Switch with Alt+[ and Alt+]. Switching does not broadcast anything.
+The app offers five editable starting layouts. **Ширма** opens the script, map and roster. **Чтение** opens the map, script and character sheet. **Показ** opens player controls, the map and cards. **Карта** gives the whole workspace to the map. **Записи** puts notes between the script and journal. Switch with Alt+[ and Alt+]. Switching does not broadcast anything.
 
-Use the split-window icon after the workspace tabs to create a layout from a preset or any single editor. To keep notes below the map, split the map horizontally and change the new pane to **Заметки**. Each pane can follow the current scene or stay on a specific page. Notes from the former **Стол** panel remain in the session. If a link needs a missing editor, choose an existing workspace, split beside the current pane or open a new workspace. Esc cancels the choice.
+Use the split-window icon after the workspace tabs to create a layout from a preset or any single editor. To keep notes below the map, split the map horizontally and change the new pane to **Заметки**. Each pane can follow the current scene or stay on a specific page. Notes from the former **Стол** panel remain in the session. Use Settings to choose how to open missing editors. Sheets, cards, properties and media default to a temporary pane on the right. Esc dismisses it.
+
+Select a character or token to update linked sheets and **Свойства**. Lock one pane to compare two characters. Each cards pane keeps its recipient. Right-click an object for its actions. For a single choice, use the plus next to the workspace tabs, the scene selector or the effects button. Choose with Enter or cancel with Esc.
+
+Open **Медиа** at bottom right. Music and sound effects play through the default system output. Preview a video silently and use **Показать всем** to send it to the player window. Media is stored locally per project. To move it, opt in to media when exporting a profile. Adventure files alone do not contain media.
 
 Click the icon at the left of a pane title to change its type. Right-click a menu entry to pin it locally. **Существа** lists all characters, while **Участники** lists only members of the current map. Drag a corner inward to split, or into an adjacent pane along a full shared edge to join. The highlighted target is removed. Drag a title to swap panes. Open the pane menu to undo the last layout change. **Ctrl+Space** toggles the hovered pane.
 

@@ -1,0 +1,150 @@
+/* Окна в рабочих пространствах. Размещение зависит от ширины самого окна. */
+#main .area[data-path=p]{position:fixed;z-index:80;inset:38px 7px 44px auto;width:clamp(342px,32vw,520px);max-width:95vw;box-shadow:0 10px 36px #102d3460;border-color:#62867d}
+[data-path=p] .corner{display:none}
+.areaHead .objectLock[aria-pressed=true]{background:#195347;color:white}
+.areaHead .objectLock[aria-pressed=false]{color:#48736e}
+#main .areaBody :is(input,select,textarea){min-width:0;max-width:100%}
+#main .areaBody :is(button,.bar,.flow){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.areaBody .bar,.areaBody .flow{gap:5px}
+.areaBody .tiny,.areaBody .tile{padding:5px 8px;font-size:13px}
+.areaBody select,.areaBody input:not([type=checkbox]){padding:5px 7px;font-size:14px}
+.areaBody .gap{margin-top:6px}
+.areaBody hr{margin-block:8px}
+.areaBody .k{margin:4px 0}
+.areaBody .sub{font-size:12px;margin:5px 0}
+.areaBody .box{box-shadow:none;padding:0;border:0}
+.areaBody .actor{gap:2px;padding:2px 0}
+.areaBody .actor .pick{padding:4px;gap:6px}
+.areaBody .actor .pick img{width:32px;height:32px}
+.areaBody .group7{margin:4px 0}
+.areaBody .group7 summary{font-size:13px;padding:5px 7px}
+.areaBody .sheetface{gap:7px;margin-block:6px}
+.areaBody .sheetface img{width:48px;height:48px;object-fit:cover}
+.areaBody .sheetface h3{font-size:19px}
+.areaBody .nav7{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,103px),1fr));gap:3px;margin:7px 0;padding:0}
+.areaBody .nav7 button{font-size:12px;padding:5px 3px}
+.areaBody .vital7{gap:4px;margin-block:5px}
+.areaBody .story7{max-width:76ch;padding-block:3px}
+.areaBody .story7 .read{margin-block:6px}
+.areaBody .story7 .paragraph,.areaBody .logRow,.areaBody .card{cursor:pointer}
+.areaBody :is(.paragraph,.logRow,.card):hover{background:#edf3ea}
+.areaBody .activeObject{box-shadow:inset 3px 0 #1f7263;background:#e4f0e8}
+.areaBody .logRow{padding:8px 7px;margin:4px 0}
+.areaBody .logRow p{margin:2px 0}
+.areaBody .logRow small{font-size:12px}
+.areaBody .pinrow{gap:4px;margin-block:3px}
+.areaBody .pinrow .tile{padding-block:4px}
+.areaBody .mini7{margin:6px auto}
+.areaBody .mini7 canvas{max-width:100%}
+.areaBody .liveSide .tv{max-height:28vh}
+.areaBody .liveSide .bar{gap:3px}
+.areaBody .liveSide .tiny{font-size:12px}
+.areaBody .mapItem{display:flex;align-items:center;gap:6px;margin-block:4px}
+.areaBody .mapItem img{width:54px;max-height:46px;object-fit:cover}
+.area[data-view=toc] .tile{margin:3px 0;text-align:left;line-height:1.4}
+.area[data-view=notes] .areaBody{gap:6px}
+.area[data-view=notes] small{font-size:12px}
+.areaBody [data-local=cardPanel] nav{gap:4px;padding:0;margin:6px 0}
+.areaBody [data-local=cardPanel] nav button{font-size:12px;padding:5px 7px}
+.areaBody .rack{grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr));gap:6px}
+.areaBody .card{padding:7px}
+.areaBody .card .bar button{padding:5px 6px;font-size:12px}
+.areaBody .card img{max-height:26vh;object-fit:contain}
+.areaBody .inspector{display:flex;flex-direction:column;gap:9px}
+.areaBody .inspector h3{font:600 17px/1.25 system-ui}
+.areaBody .inspector p{margin:0;white-space:pre-wrap}
+.inspector .propCard{width:100%;max-height:35vh;object-fit:contain}
+.propFace{display:flex;align-items:center;gap:8px}
+.propFace img{width:48px;height:48px;border-radius:7px;object-fit:cover}
+.propFace small{display:block}
+.objectSearch summary,.mediaBox summary{font-size:13px;color:var(--green);font-weight:600}
+.objectList{max-height:30vh;overflow:auto}
+.objectSearch input,.objectSearch select{margin-top:4px;width:100%}
+.objectList button{display:block;text-align:left;width:100%;margin-top:4px}
+.area[data-view=map] .mapActions{gap:2px}
+.areaBody .mapActions .tiny{min-height:26px}
+.areaBody .mapActions .zoomVal{padding-inline:5px;min-width:43px}
+@container(min-width:580px){
+ .area[data-view=creatures] .groups7,.area[data-view=scene] .areaBody>div:last-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px;align-items:start}
+ .sheet7 .attributes{grid-template-columns:repeat(6,1fr)}
+}
+@container(max-width:300px){
+ .areaBody .nav7{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .areaBody .nav7 button{font-size:11px}
+ .areaBody .actor .pick{font-size:13px}
+ .areaBody .sheetface h3{font-size:16px}
+ .areaBody .sheetface img{width:34px;height:34px}
+ .areaBody .mapActions .icBtn{width:24px}
+ .areaBody .story7 .read{font-size:16px}
+}
+#spacesDialog{width:min(656px,94vw)}
+.spaceGrid{display:grid;grid-template-columns:minmax(140px,1fr) minmax(280px,1.9fr);gap:18px}
+#spacesDialog .spaceGrid .spaceList{display:grid;grid-template-columns:minmax(0,1fr);overflow:auto;max-height:min(47vh,320px);margin:0}
+#spacesDialog .spaceGrid .spaceList button{font-size:14px;text-align:left;line-height:1.3}
+.spaceLine{display:flex;align-items:center;gap:5px}
+.spaceLine input,.spaceLine select{min-width:0;flex:1;padding:6px;font-size:14px}
+.spaceLine button{padding:6px}
+.spaceLine .ic7{width:16px;height:16px;display:block}
+#spacesDialog .bar{gap:5px}
+#spacesDialog .tiny{font-size:13px;padding:6px 8px}
+#spacesDialog .diagram,.diagram div,.diagram span{display:flex;min-width:0;min-height:0;gap:3px;flex:1}
+#spacesDialog .diagram{height:100px;margin-bottom:12px}
+.diagram span{align-items:center;justify-content:center;border-radius:5px;background:#e3efe8;border:1px solid #bad3c9;color:#275a51}
+.diagram .ic7{display:block;max-width:95%;max-height:90%;width:24px;height:24px}
+#spacesDialog .destinations{display:flex;flex-wrap:wrap;gap:4px}
+#prefs:has(.destinationGrid){width:min(650px,93vw)}
+#prefs .destinationGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px}
+#prefs .destinationGrid label{font-size:12px;gap:4px}
+#prefs .destinationGrid select{max-width:58%;padding:4px;font-size:13px}
+#prefs .prefs{gap:8px}
+#pop7{max-height:min(76vh,560px);overflow:auto;overscroll-behavior:contain}
+#pop7 button{padding-block:6px;min-height:28px}
+#pop7 button:focus-visible{outline:2px solid #26725f;outline-offset:-2px}
+@media(max-width:570px){.spaceGrid,#prefs .destinationGrid{grid-template-columns:1fr}}
+
+
+@container(max-width:255px){
+ .editing .areaHead .paneTitle{min-width:0}
+ .editing .areaHead{gap:0;padding-inline:3px}
+ .editing .areaHead .icBtn:not(.pickType){width:21px}
+}
+#playBar #soundControls{justify-content:end}
+#soundControls .muted{color:#ffc895;background:#74392e}
+#soundControls .picked{background:#32695d}
+.mediaBox{display:flex;flex-direction:column;gap:10px}
+.mediaBox nav,.mediaOptions,.mediaRow,.timeline{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
+.mediaBox nav{padding:3px;background:#e1ebe4;border-radius:7px}
+.mediaBox nav button{font-weight:600;font-size:13px;flex:1;padding:5px 2px;border:none;background:transparent;color:#234c42}
+.mediaBox nav button.on{background:#195347;color:#fff}
+.mediaOptions label{flex:none}
+.mediaOptions input[type=range],.timeline input{flex:1;width:64px}
+.mediaBox input[type=range]{accent-color:#195347}
+.mediaBox .toggle{overflow-wrap:anywhere}
+.mediaRow{border-bottom:1px solid #dfe3d9;flex-wrap:nowrap;padding-block:4px}
+.mediaRow>span,.mediaRow .cue{flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.mediaRow>span{font-size:13px}
+.mediaRow .cue{display:flex;align-items:center;gap:6px;padding:5px;font-size:14px;text-align:left;border:none;background:#edf2eb}
+.mediaRow .cue.on{background:#175045;color:#fff}
+.mediaRow .cue small{display:block;font-size:11px;font-weight:400;color:inherit}
+.mediaBox .ic7,.liveSide .tv .ic7{display:block;width:18px;height:18px}
+.mediaRow .icBtn{width:24px;height:28px;padding:2px;flex:none}
+.previewFilm{width:100%;max-height:24vh;background:#0f2f28;border-radius:6px}
+.timeline output{font-variant-numeric:tabular-nums;font-size:12px}
+.playing:empty{display:none}
+@container(max-width:240px){.mediaBox nav button{font-size:11px}.mediaOptions label{font-size:12px}}
+
+
+#main .area[data-path=p]{height:auto}
+#main .area[data-path=p] .areaHead b{display:block;font:600 14px system-ui}
+#prefs .prefs,#prefs .destinationGrid{grid-template-columns:minmax(0,1fr);min-width:0}
+#prefs .destinationGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#prefs .prefs :is(label,select){min-width:0}
+#prefs .prefs select{font-size:13px;padding:5px}
+#main .areaBody .card .bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,95px),1fr));gap:4px}
+#main .areaBody .card .bar button{width:100%;white-space:normal;min-width:0;justify-content:center;padding:6px 3px}
+#main .card .bar button .ic7{display:none}
+#spaceBar button,#addSpace,#workScene{touch-action:manipulation}
+#pop7 .menuSearch{width:100%;min-width:0;margin-block:4px;padding:5px 9px;font-size:13px}
+#pop7 .menuSearch:focus{outline:1px solid var(--green)}
+#main .actor .pick small{overflow-wrap:normal}
+@media(max-width:570px){#prefs .destinationGrid{grid-template-columns:minmax(0,1fr)}}

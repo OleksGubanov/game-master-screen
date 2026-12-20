@@ -45,6 +45,8 @@ def check_workspace(page):
     assert not page.locator("#loader").is_visible()
     page.locator("#appPrefs").click()
     assert page.locator("#prefs").is_visible()
+    page.get_by_label("Открытие · Лист героя",exact=True).select_option("ask")
+    page.get_by_label("Открытие · Сценарий",exact=True).select_option("ask")
     page.keyboard.press("Escape")
     assert page.evaluate("""() => {
       const clock=$('localClock')
@@ -185,7 +187,12 @@ def check_workspace(page):
     assert notes.first.input_value() == "Мастер · два свидетеля"
     assert page.evaluate("s.page===d.pages[0].id")
     page.locator("[data-view=book] .primary").last.click()
+    assert notes.first.input_value() == "Мастер · два свидетеля"
+    page.locator("#workScene").click()
+    page.locator("#pop7 button").nth(1).click()
     assert notes.first.input_value() == "Другая сцена"
+    page.locator("#workScene").click()
+    page.locator("#pop7 button").first.click()
     page.locator('[aria-label="Глава сценария"]').select_option(index=0)
     again()
     assert views() == ["book", "notes", "notes"]
@@ -196,18 +203,19 @@ def check_workspace(page):
     pick("bb", "Журнал")
     page.locator('[aria-label="Действия сцены"]').click()
     page.locator("#pop7").get_by_text("На карту", exact=True).click()
-    page.locator("#spacesDialog").get_by_text("Ширма", exact=True).click()
+    assert not page.locator("#spacesDialog").is_visible()
     assert views() == ["book", "map", "people"]
     page.locator('[aria-label="Весь сценарий"]').click()
     assert page.locator(".story7").count() == 2
     page.locator('[aria-label="По главам"]').click()
     page.locator('[data-path=a] .areaBody').evaluate("el=>el.scrollTop=50")
     page.wait_for_function("document.querySelector('[data-path=a] .areaBody').scrollTop>0")
+    previous_scroll = page.locator('[data-path=a] .areaBody').evaluate("el=>el.scrollTop")
     page.keyboard.press("Alt+BracketRight")
     assert views() == ["map", "book", "sheet"]
     page.keyboard.press("Alt+BracketLeft")
     assert views() == ["book", "map", "people"]
-    assert page.locator('[data-path=a] .areaBody').evaluate("el=>el.scrollTop") == 50
+    assert page.locator('[data-path=a] .areaBody').evaluate("el=>el.scrollTop") == previous_scroll
     page.locator("#mainMenu").click()
     page.locator("#pop7").get_by_text("Правка", exact=True).click()
     page.locator(".paragraph .pencil").first.click()
@@ -267,7 +275,7 @@ def check_workspace(page):
     assert views() == ["book", "cards", "cards"]
     assert page.evaluate("layout.ratio>.25")
     page.locator("#spaceManage").click()
-    page.get_by_text("Удалить раскладку", exact=True).click()
+    page.get_by_label("Удалить раскладку", exact=True).click()
     page.locator(".confirmLocal .primary").click()
     assert page.locator("#spaceBar button").count() == 5
     page.locator("#spaceManage").click()
@@ -316,7 +324,7 @@ def check_workspace(page):
     workspace("Карта · 2")
     assert views() == ["map"]
     page.locator("#spaceManage").click()
-    page.get_by_text("Удалить раскладку", exact=True).click()
+    page.get_by_label("Удалить раскладку", exact=True).click()
     page.locator(".confirmLocal .primary").click()
     again()
     assert page.locator("#spaceBar button").count() == 3
@@ -332,7 +340,7 @@ def check_workspace(page):
     # A pane must fit horizontally in any position, including the smallest
     # supported window. Vertical scrolling belongs to the pane, never the page.
     workspace("Ширма")
-    assert page.evaluate("views.length") == 13
+    assert page.evaluate("views.length") == 15
     for width, height in ((1366, 768), (1093, 614), (860, 540)):
         page.set_viewport_size({"width": width, "height": height})
         overflows = page.evaluate("""() => {
@@ -375,7 +383,7 @@ def check_workspace(page):
     page.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
     assert page.evaluate(positions) == previous
     assert page.evaluate("scrollY") == 0
-    print("OK  234 pane combinations, independent pins and scroll containment")
+    print("OK  270 pane combinations, independent pins and scroll containment")
     page.context.close()
     print("OK  Independent editors, navigation, note sync, workspace presets, join, undo and migration")
 
@@ -471,6 +479,206 @@ def check_project_switch(page):
     print("OK  Project switch, matching titles, cancellation, read and save failures, paused player")
 
 
+def check_linked(page):
+    page.set_viewport_size({"width": 1093, "height": 614})
+    page.get_by_text("Из шаблона", exact=True).click()
+    page.get_by_text("Сохранить", exact=True).click()
+    page.wait_for_selector("#board")
+    page.wait_for_function("mixer.ready")
+    page.evaluate("d.pcs.forEach(p=>active(p.id));addParty();bookmark()")
+    original = page.evaluate("JSON.stringify(layout)")
+    page.locator('[aria-label="Открыть лист героя"]').last.click()
+    quick = page.locator('.area[data-path=p]')
+    assert quick.get_attribute("data-view") == "sheet"
+    assert page.evaluate("s.current===d.pcs[1].id && s.target===d.pcs[0].id && !$('spacesDialog').open")
+    assert quick.bounding_box()["y"] + quick.bounding_box()["height"] <= 578
+    page.keyboard.press("Escape")
+    assert page.evaluate("JSON.stringify(layout)") == original
+    page.locator(".paragraph").first.click(button="right")
+    page.locator("#pop7").get_by_text("Свойства абзаца").click()
+    assert page.evaluate("s.active.kind==='block'")
+    assert quick.get_attribute("data-view") == "properties"
+    page.keyboard.press("Escape")
+    page.locator(".paragraph button", has_text="Карточки сцены").click()
+    assert quick.get_attribute("data-view") == "cards"
+    page.keyboard.press("Escape")
+    page.locator("#addSpace").click()
+    page.locator("#pop7 input").fill("Свойства")
+    page.keyboard.press("Enter")
+    assert page.evaluate("layout.type==='properties'")
+    page.locator("#spaceBar button").last.click(button="right")
+    page.locator("#pop7").get_by_text("Переместить влево").click()
+    assert page.evaluate("spaces.active===4")
+    page.evaluate("splitArea('','x',.33);splitArea('b','x',.5,false,'creatures')")
+    props = page.locator('[data-view=properties]')
+    people = page.locator(".actor .pick")
+    people.first.click()
+    props.first.locator(".objectLock").click()
+    props.last.get_by_label("Состояние").fill("Усталость")
+    assert props.first.get_by_label("Состояние").input_value() == "Усталость"
+    people.nth(1).click()
+    assert props.first.get_by_label("Состояние").input_value() == "Усталость"
+    assert props.last.get_by_label("Состояние").input_value() == ""
+    assert page.evaluate("s.current===d.pcs[1].id && s.target===d.pcs[0].id && !win")
+    page.reload()
+    page.locator("#projects").get_by_text("Играть", exact=True).click()
+    props.first.locator(".objectLock").wait_for()
+    assert props.first.locator(".objectLock").get_attribute("aria-pressed") == "true"
+    assert props.first.get_by_label("Состояние").input_value() == "Усталость"
+    props.first.locator(".objectLock").click()
+    assert props.first.get_by_label("Состояние").input_value() == ""
+    page.evaluate("setView('a','sheet');setView('ba','sheet')")
+    sheets = page.locator('[data-view=sheet]')
+    sheets.first.locator(".objectLock").click()
+    people.first.click()
+    assert sheets.first.locator("select").first.input_value() != sheets.last.locator("select").first.input_value()
+    sheets.first.get_by_text("−1 хит").click()
+    assert page.evaluate("s.roles[d.pcs[1].id].hp===9 && s.roles[d.pcs[0].id].hp===10")
+    page.evaluate("setView('a','cards');setView('ba','cards')")
+    targets = page.get_by_label("Получатель", exact=True)
+    targets.first.select_option(index=1)
+    people.first.click()
+    assert targets.first.input_value() != targets.last.input_value()
+    assert page.evaluate("s.current===d.pcs[0].id")
+    page.evaluate("setView('a','map');setView('ba','map');setView('bb','properties')")
+    maps = page.locator('[data-view=map]')
+    maps.first.locator(".objectLock").click()
+    page.locator("#workScene").click()
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    assert page.evaluate("""() => {
+      const ids=[...document.querySelectorAll('[data-view=map]')].map(area=>mapId(area))
+      return ids[0]===d.maps[0].id&&ids[1]===d.maps[1].id&&s.bookmark.page===d.pages[0].id&&!win
+    }""")
+    token = maps.first.locator("canvas")
+    token.click(position=token.evaluate("""el=>{
+      const z=s.boards[d.maps[0].id].tokens[0]
+      return {x:el.clientWidth*z.x,y:el.clientHeight*z.y}
+    }"""))
+    assert page.evaluate("s.active.kind==='token'&&s.active.source===d.maps[0].id&&s.map===d.maps[1].id")
+    props.get_by_label("Виден игрокам").uncheck()
+    assert page.evaluate("s.boards[d.maps[0].id].tokens[0].hidden")
+    props.locator(".objectLock").click()
+    page.evaluate("s.boards[d.maps[0].id].tokens.shift();paint()")
+    props.get_by_text("Снять закрепление", exact=True).click()
+    maps.first.locator('[data-pin="0"]').click()
+    assert page.evaluate("s.active.kind==='pin'&&s.active.source===d.maps[0].id")
+    page.locator("#workScene").click()
+    page.locator("#pop7 button").first.click()
+    assert page.evaluate("s.map===d.maps[0].id")
+    page.locator("#addSpace").click()
+    page.get_by_role("button", name="Медиа", exact=True).filter(visible=True).last.click()
+    page.wait_for_selector('[data-view=media]')
+    check_media(page)
+    page.context.close()
+    print("OK  Linked editors, object locks, draft isolation, receivers, pinned map, scene and popup routing")
+
+
+def check_media(page):
+    import io
+    import wave
+    # Real local WAV playback and a short, self-contained WebM from Chromium.
+    raw = io.BytesIO()
+    with wave.open(raw, "wb") as wav:
+        wav.setparams((1, 2, 8000, 0, "NONE", ""))
+        wav.writeframes(b"\x10\x00\xf0\xff" * 80000)
+    def audio(name):
+        return {"name": name+".wav", "mimeType": "audio/wav", "buffer": raw.getvalue()}
+    panel = page.locator('[data-view=media]')
+    files = panel.locator("input[type=file]")
+    files.set_input_files([audio("Мост"), audio("Лес")])
+    panel.locator("[data-cue]").first.click()
+    page.wait_for_function("mixer.track?.currentTime>0")
+    page.locator('#soundControls [aria-label="Следующая композиция"]').click()
+    page.wait_for_function("mediaEntry(mixer.track?.mediaId)?.name==='Лес.wav'&&mixer.track.currentTime>0")
+    assert page.evaluate("""async ()=>{
+        const track=mixer.track,original=s.page,other=d.pages.find(p=>p.id!==original)
+        focusScene(other.id)
+        nextTrack()
+        const paused=track===mixer.track&&track.paused&&track.scene===original
+        nextTrack()
+        focusScene(original)
+        return paused&&track===mixer.track&&!track.paused
+    }""")
+    panel.get_by_text("Эффекты", exact=True).click()
+    files.set_input_files([audio("Гром"), audio("Дождь")])
+    panel.locator("[data-loop]").first.click()
+    panel.locator("[data-cue]").first.click()
+    page.locator('#soundControls [aria-label="Звуковые эффекты"]').click()
+    page.locator("#pop7").get_by_text("Дождь.wav").click()
+    assert page.evaluate("!win&&mixer.effects.size===2&&[...mixer.effects.values()][0].loop")
+    page.get_by_label("Выключить весь звук").click()
+    assert page.evaluate("mixer.track.muted&&[...mixer.effects.values()].every(v=>v.muted)")
+    page.get_by_label("Вернуть звук").click()
+    page.evaluate("window.track=mixer.track;switchSpace(0);switchSpace(spaces.items.length-1)")
+    assert page.evaluate("mixer.track===window.track&&!mixer.track.paused")
+    panel.get_by_text("Видео", exact=True).click()
+    page.evaluate("""async ()=>{
+      const cv=document.createElement('canvas')
+      cv.width=96;cv.height=64
+      const ctx=cv.getContext('2d'),stream=cv.captureStream(12)
+      const rec=new MediaRecorder(stream,{mimeType:'video/webm'}),chunks=[]
+      rec.ondataavailable=e=>chunks.push(e.data)
+      const done=new Promise(ok=>rec.onstop=ok)
+      rec.start()
+      for(let i=0;i<10;i++){
+        ctx.fillStyle=i%2?'#666':'#aaa';ctx.fillRect(0,0,96,64)
+        await new Promise(ok=>setTimeout(ok,80))
+      }
+      rec.stop();await done;stream.getTracks().forEach(t=>t.stop())
+      const file=new File(chunks,'Ролик.webm',{type:'video/webm'})
+      importMedia({files:[file]},'video','')
+      await mediaWrites
+    }""")
+    panel.locator("[data-loop]").first.click()
+    panel.locator("[data-cue]").first.click()
+    panel.get_by_text("Просмотр", exact=True).click()
+    page.wait_for_function("document.querySelector('.previewFilm').currentTime>0")
+    assert page.evaluate("!win&&document.querySelector('.previewFilm').muted")
+    with page.expect_popup() as popup:
+        page.locator("#sendMap").click()
+    player = popup.value
+    page.wait_for_function("stage.live?.kind==='map'")
+    panel.get_by_text("Показать всем").click()
+    page.wait_for_function("mixer.film&&!mixer.film.paused")
+    assert player.locator("canvas#slot").count() == 1 and page.evaluate("mixer.track.paused&&!mixer.film.muted")
+    page.wait_for_function("stage.doc.querySelector('canvas#slot').getContext('2d').getImageData(10,10,1,1).data[0]>0")
+    page.locator("#pauseFrame").click()
+    page.wait_for_function("stage.paused&&mixer.film.paused")
+    panel.get_by_label("Звук ролика").select_option("music")
+    assert page.evaluate("mixer.film.muted&&mixer.track.paused")
+    panel.get_by_label("Продолжить музыку").click()
+    page.wait_for_function("!mixer.track.paused&&stage.paused")
+    panel.get_by_label("Звук ролика").select_option("silent")
+    assert page.evaluate("mixer.track.paused&&mixer.film.muted")
+    panel.get_by_label("Завершить ролик").click()
+    assert page.evaluate("stage.live.kind==='map'&&stage.paused&&!mixer.film")
+    assert page.evaluate("""async ()=>{
+        const loading=broadcastFilm(mixer.items.find(v=>v.kind==='video').id)
+        const started=stage.busy
+        stopMedia()
+        await loading
+        return started&&!stage.busy&&!mixer.film&&!audioActive()&&stage.live.kind==='map'
+    }""")
+    panel.get_by_text("Показать всем").click()
+    page.wait_for_function("mixer.film&&!mixer.film.paused")
+    page.evaluate("hidePlayer()")
+    assert not page.evaluate("mixer.film||stage.live")
+    panel.get_by_text("Показать всем").click()
+    page.wait_for_function("mixer.film&&!mixer.film.paused")
+    player.close()
+    page.wait_for_function("!mixer.film&&!win")
+    panel.get_by_text("Остановить всё").click()
+    assert page.evaluate("!mixer.track&&!mixer.effects.size")
+    page.evaluate("mediaWrites")
+    page.reload()
+    page.locator("#projects").get_by_text("Играть", exact=True).click()
+    page.wait_for_function("mixer?.ready && mixer.items.length===5")
+    assert page.evaluate("!win&&!audioActive()")
+    print("OK  Offline music, simultaneous effects, mute, video preview, player output, audio modes, silent restart")
+
+
+
 def check(browser, tmp):
     errors = []
     network = []
@@ -485,6 +693,7 @@ def check(browser, tmp):
         page.wait_for_selector("#projects h3")
         return page
 
+    check_linked(open_app())
     check_workspace(open_app())
     check_project_switch(open_app())
     page = open_app()
@@ -716,7 +925,14 @@ def check(browser, tmp):
     page.evaluate("switchSpace(4); selectNote(d.pages[1].id,layout.b.a.id)")
     page.locator("[data-notes]").fill("Заметка в профиле")
     page.evaluate("switchSpace(1);setView('bb','toc');switchSpace(0)")
-    export("packProfile().then(b => saveFile(b,'profile.zip'))", "profile.zip")
+    page.evaluate("""async ()=>{
+      const f=new File(['test'],'Дождь.ogg',{type:'audio/ogg'})
+      importMedia({files:[f]},'effect',s.page)
+      await mediaWrites
+      const archive=await unzip(await packProfile(false),true)
+      if(Array.from(archive.keys()).some(k=>k.startsWith('Медиа/')))throw Error('Медиа без согласия')
+    }""")
+    export("packProfile(true).then(b => saveFile(b,'profile.zip'))", "profile.zip")
     page.context.close()
 
     transfer = open_app()
@@ -745,6 +961,9 @@ def check(browser, tmp):
     assert transfer.locator("[data-view=notes] select").input_value() == transfer.evaluate("d.pages[1].id")
     transfer.evaluate("switchSpace(0)")
     assert transfer.evaluate("s.events.length") == 2
+    transfer.wait_for_function("mixer.ready")
+    assert transfer.evaluate("mixer.items.length===1&&mixer.items[0].name==='Дождь.ogg'&&mixer.items[0].scene===s.page&&!audioActive()")
+    assert transfer.evaluate("mixer.items[0].file.text()") == "test"
     assert transfer.locator('[data-path=a] .pinRow button').count() == 1
     transfer.evaluate("hp(s.target,-1); $('testProfile').value=''; $('profileLayout').checked=false; result=''")
     transfer.set_input_files("#testProfile", tmp / "profile.zip")
