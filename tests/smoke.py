@@ -602,6 +602,10 @@ def check_media(page):
     }""")
     panel.get_by_text("Эффекты", exact=True).click()
     files.set_input_files([audio("Гром"), audio("Дождь")])
+    page.locator('#editBtn').click()
+    panel.locator('[data-cue]').first.drag_to(page.locator('#soundPads'))
+    assert page.evaluate("sceneInfo().sounds.length===1 && mediaEntry(sceneInfo().sounds[0].target).name==='Гром.wav'")
+    page.locator('#editBtn').click()
     panel.locator("[data-loop]").first.click()
     panel.locator("[data-cue]").first.click()
     page.locator('#soundControls [aria-label="Звуковые эффекты"]').click()
@@ -691,7 +695,7 @@ def check_tavern(page):
     page.wait_for_selector('.outline12')
     page.wait_for_function("mixer?.ready")
     assert page.evaluate("sceneMaps(s.page).length===2&&s.boards[s.map].tokens.length===2")
-    assert page.locator('#spaceBar button:visible').all_inner_texts() == ['Ведение', 'Бой']
+    assert page.locator('#spaceBar button:visible').all_inner_texts() == ['За столом', 'Бой']
     original = page.evaluate('spaces.active')
     page.locator('#spaceManage').click()
     page.locator('.spaceList').get_by_text('Карта', exact=True).click()
@@ -700,6 +704,8 @@ def check_tavern(page):
     page.locator('#pop7').get_by_text('Разделить справа').click()
     assert page.locator('#spacesDialog .planLeaf').count() == 2 and page.evaluate('spaces.active') == original
     page.keyboard.press('Escape')
+    assert page.locator('#setup12').is_hidden()
+    page.locator('#editBtn').click()
     page.locator('#setup12').click()
     page.locator('[name=style]').select_option('Этаж')
     page.locator('#arrange button[type=submit]').click()
@@ -785,7 +791,7 @@ def check_tavern(page):
     page.keyboard.press('Escape')
     page.locator('#spaceBar').get_by_text('Бой',exact=True).click()
     assert page.evaluate("s.page==='лист1'&&s.map==='этаж'")
-    page.locator('#spaceBar').get_by_text('Ведение',exact=True).click()
+    page.locator('#spaceBar').get_by_text('За столом',exact=True).click()
     page.locator('[aria-label="Настроить быструю кнопку"]').click()
     page.locator('#arrange input[name=title]').fill('Отступление')
     page.locator('#arrange input[name=panel]').fill('Сражение')
@@ -841,6 +847,164 @@ def check_tavern(page):
 
 
 
+def check_session_controls(page):
+    page.get_by_text("Сыграть · Таверна", exact=True).click()
+    page.wait_for_selector('.outline12')
+    page.wait_for_function("mixer?.ready")
+    assert page.evaluate("!editing && mixer.items.length===4")
+    page.locator('.paragraph').first.click(button="right")
+    assert not page.locator('#pop7').get_by_text('Править абзац').count()
+    page.keyboard.press('Escape')
+    assert page.evaluate("""() => {
+      smallEdit('block',s.page,0); sceneSetup(); editPad()
+      return !$('minor').open&&!$('arrange').open
+    }""")
+    page.locator('#spaceBar').get_by_text('Бой',exact=True).click()
+    previous=page.evaluate("spaces.active")
+    page.locator('#sceneTabs button').first.click()
+    assert page.evaluate('spaces.active')==previous
+    assert page.locator('[data-sound]').count()==0
+    page.locator('#sceneTabs button').first.click()
+    page.locator('#spaceBar').get_by_text('За столом',exact=True).click()
+    assert page.locator('[data-sound]').count()==3
+    page.locator('#clock13').click()
+    page.locator('#timer13 [name=minutes]').fill('0')
+    page.locator('#timer13 [name=seconds]').fill('1')
+    page.locator('#timer13 .primary').click()
+    page.wait_for_function("s.alarm?.done && $('count13').textContent==='Время!'")
+    page.locator('#clock13').click()
+    page.get_by_text('Снять',exact=True).click()
+    page.locator('#clock13').click()
+    page.locator('#timer13 [type=time]').fill('09:45')
+    page.get_by_text('Завести будильник').click()
+    assert page.evaluate('s.alarm.until>Date.now()&&new Date(s.alarm.until).getMinutes()===45')
+    page.locator('#clock13').click()
+    page.get_by_text('Снять',exact=True).click()
+
+    page.keyboard.press('Alt+Shift+3')
+    page.wait_for_function("mixer.effects.has('гром')&&Number($('meter_effect').dataset.db)>-57")
+    page.locator('#soundControls [aria-label^="Играть"]').click()
+    page.wait_for_function("mixer.track?.currentTime>0&&Number($('meter_music').dataset.db)>-57")
+    page.locator('[data-bus=music] button').click()
+    page.wait_for_function("Number($('meter_music').dataset.db)===-60")
+    page.locator('[data-bus=music] button').click()
+    page.wait_for_function("Number($('meter_music').dataset.db)>-57")
+    page.get_by_label('Вертикальный микшер',exact=True).click()
+    for width,height in [(860,540),(1093,614),(1366,768)]:
+        page.set_viewport_size({'width':width,'height':height})
+        for size in (106,220):
+            assert page.evaluate("""size=>{
+              consoleHeight(size)
+              const r=$('playBar').getBoundingClientRect()
+              return [...document.querySelectorAll('.frame12,#levels12 input,.meter13,.channel12 output,#liveThumb,#standby12')].every(el=>{
+                const b=el.getBoundingClientRect()
+                return b.top>=r.top+33 && b.bottom<=innerHeight+1 && b.height>3 && b.right<=innerWidth+1
+              })
+            }""",size),(width,size)
+    page.evaluate("consoleHeight(128);stopSounds()")
+    page.keyboard.press('F2')
+    page.wait_for_selector('#setup12')
+    page.locator('[data-sound="0"]').click(button="right")
+    page.locator('#arrange [name=key]').select_option('8')
+    page.locator('#arrange [name=title]').fill('Дверь')
+    page.locator('#arrange .primary').click()
+    page.keyboard.press('Alt+Shift+8')
+    page.wait_for_function("mixer.effects.has('стук')")
+    page.locator('[data-pad="0"]').drag_to(page.locator('[data-pad="1"]'))
+    assert page.evaluate("sceneInfo().pads[1].title==='Ценности'")
+    page.locator('[data-pad="1"]').click(button='right')
+    page.locator('#arrange [name=key]').select_option('7')
+    page.locator('.swatch13 label').nth(5).click()
+    page.locator('.icons13 label').nth(2).click()
+    page.get_by_label('Длительность подсветки').select_option('hold')
+    page.locator('#arrange .primary').click()
+    assert page.evaluate("sceneInfo().pads[1].tone==='amber'&&sceneInfo().pads[1].symbol==='bolt'")
+    page.keyboard.press("F2")
+    with page.expect_popup() as popup:
+        page.locator('.send13').click()
+    player=popup.value
+    page.wait_for_function("stage.live?.kind==='map'&&!stage.busy")
+    # The native bridge receives both accelerators and the ruler button.
+    page.evaluate("window.calls=0;window.desktop={playerFull:async()=>++window.calls}")
+    page.keyboard.press("F11")
+    page.keyboard.press("Alt+Enter")
+    page.locator('#expand13').click()
+    player.keyboard.press('F11')
+    page.wait_for_function("window.calls===4")
+    page.evaluate("delete window.desktop")
+    page.keyboard.press('Alt+7')
+    player.wait_for_selector('.pulse12 i')
+    assert page.evaluate("activePulse && !activePulse.timer")
+    def centered():
+        return page.evaluate("""()=>{
+           const r=stage.doc.querySelector('.pulse12 i').getBoundingClientRect()
+           const {frame}=stage.live,k=Math.min(win.innerWidth/frame.width,win.innerHeight/frame.height)
+           return Math.abs(r.left+r.width/2-win.innerWidth/2-(.32*frame.ratio-.5)*frame.width*k)<1 &&
+             Math.abs(r.top+r.height/2-win.innerHeight/2+.28*frame.height*k)<1
+        }""")
+    assert centered()
+    player.set_viewport_size({"width": 1010,"height":530})
+    page.wait_for_timeout(210)
+    assert centered()
+    page.locator('#pad12 [aria-label="Снять подсветку"]').click()
+    assert player.locator('.pulse12').count()==0
+    page.locator('.mapActions [aria-label="Подсветка и видимость"]').click()
+    page.locator('#groups13 input').fill('ценность')
+    page.locator('#groups13 select').select_option('brief')
+    page.locator('#groups13 section:visible [data-op=pulse]').click()
+    player.wait_for_selector('.pulse12 i')
+    player.wait_for_selector('.pulse12',state='detached',timeout=2500)
+    page.keyboard.press('Alt+q')
+    page.locator('#quick [data-type=map]').click()
+    page.locator('#quick input[type=search]').fill('этаж')
+    assert page.locator('#quick .pool13 button:visible').count()==1
+    page.keyboard.press('Escape')
+    assert page.evaluate("stage.live.id===s.map")
+    rect=page.locator('#board').bounding_box()
+    def point(x,y):
+        return rect['x']+x*rect['width'],rect['y']+y*rect['height']
+    page.keyboard.down('Shift')
+    page.mouse.move(*point(.32,.65))
+    page.mouse.down()
+    page.mouse.move(*point(.59,.91),steps=7)
+    page.mouse.up()
+    page.keyboard.up('Shift')
+    assert page.evaluate("markedTokens.size===2")
+    page.locator('.selected13 [aria-label="Скрыть"]').click()
+    assert page.evaluate('board().tokens.every(t=>t.hidden)')
+    page.locator('#pad12 [aria-label="Отменить видимость"]').click()
+    page.locator('.selected13 [aria-label="Снять выделение"]').click()
+    page.wait_for_function('!stage.busy')
+    player.close()
+
+    title=page.locator('[data-view=book] .paneTitle').bounding_box()
+    page.mouse.move(title['x']+20,title['y']+8)
+    page.mouse.down()
+    page.mouse.move(title['x']+38,title['y']+99,steps=8)
+    page.mouse.up()
+    page.wait_for_selector('.float13')
+    assert page.evaluate("floating().length===1 && leaves(layout).length===2")
+    page.locator('#spaceBar').get_by_text('Бой',exact=True).click()
+    page.locator('#spaceBar').get_by_text('За столом',exact=True).click()
+    page.wait_for_selector('.float13')
+    pos=page.locator('.float13 .areaHead').bounding_box()
+    dest=page.locator('[data-view=map]').bounding_box()
+    page.mouse.move(pos['x']+22,pos['y']+16)
+    page.mouse.down()
+    page.mouse.move(dest['x']+12,dest['y']+dest['height']/2,steps=10)
+    page.wait_for_selector('.dockHint13:visible')
+    page.mouse.up()
+    assert page.evaluate("floating().length===0 && leaves(layout).length===3")
+    page.reload()
+    page.locator("#projects").get_by_text("Играть",exact=True).click()
+    page.wait_for_function("mixer?.ready && sceneInfo().sounds[0].key==='8'")
+    assert page.evaluate("""!editing && dock.vertical && !audioActive() &&
+         sceneInfo().pads[1].steps[0].duration==='hold' && !win""")
+    page.context.close()
+    print("OK  Session protection, scene switch, timer, real meters, pads, display keys, pulse geometry, group drag and docking")
+
+
+
 def check(browser, tmp):
     errors = []
     network = []
@@ -855,6 +1019,7 @@ def check(browser, tmp):
         page.wait_for_selector("#projects h3")
         return page
 
+    check_session_controls(open_app())
     check_tavern(open_app())
     check_linked(open_app())
     check_workspace(open_app())

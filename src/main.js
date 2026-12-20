@@ -141,6 +141,12 @@ expose('display:list', () => ({
 }))
 
 function start() {
+  let audience = null
+  const togglePlayer = mode => {
+    if (!audience || audience.isDestroyed()) return
+    audience.setFullScreen(mode === false ? false : !audience.isFullScreen())
+  }
+  expose('display:toggle-player', togglePlayer)
   const targets = new Map()
   const updateDisplays = () => {
     if (!master || master.isDestroyed()) return
@@ -176,6 +182,20 @@ function start() {
     } }
   })
   master.webContents.on('did-create-window', (child, { frameName }) => {
+    if (frameName.startsWith('players-') || frameName === 'audience-manual') {
+      audience = child
+      child.once('closed', () => { if (audience === child) audience = null })
+      child.webContents.on('before-input-event', (event, input) => {
+        if (audience !== child || input.type !== 'keyDown' || input.isAutoRepeat) return
+        if (input.key === 'Escape' && child.isFullScreen()) {
+          event.preventDefault()
+          child.setFullScreen(false)
+        } else if (input.key === 'F11' || (input.alt && input.key === 'Enter')) {
+          event.preventDefault()
+          togglePlayer()
+        }
+      })
+    }
     if (frameName.startsWith('players-')) targets.set(child, Number(frameName.slice(8)))
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     child.webContents.on('will-navigate', e => e.preventDefault())

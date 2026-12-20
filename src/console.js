@@ -45,30 +45,68 @@ function cameraTick(area){
   if(rect&&JSON.stringify(rect)!==JSON.stringify(frame.camera.rect))followCamera(area)
  },50)
 }
-function pulseRows(id,items){
- if(stage.live?.kind!=='map'||stage.live.id!==id||!panelState())return toast('Сначала покажите эту карту игрокам')
- if(stage.paused||stage.busy)return toast('Сначала продолжите показ карты')
- const frame=stage.live.frame
- if(!frame)return
- const doc=stage.doc
- doc.querySelectorAll('.pulse12').forEach(el=>el.remove())
+const flashes={brief:['Коротко · 1 с',1],normal:['Средне · 3 с',3],long:['Долго · 8 с',8],hold:['До снятия',0]}
+function durationKey(v){return Object.hasOwn(flashes,v)?v:Object.hasOwn(flashes,dock.flash)?dock.flash:'normal'}
+function durationChoice(v,cmd='',inherit=false){
+ const values=Object.entries(flashes).map(([k,[title]])=>[k,title])
+ if(inherit)values.unshift(['','Как в настройках'])
+ return option(values,v,cmd,'Длительность подсветки')
+}
+let activePulse
+function clearPulse(){
+ if(activePulse)clearTimeout(activePulse.timer)
+ activePulse=null
+ stage.doc?.querySelector('.pulse12')?.remove()
+ if(d)drawPads()
+}
+function sizePulse(){
+ const box=stage.doc?.querySelector('.pulse12'),frame=stage.live?.frame
+ if(!box||!frame)return
+ const size=Math.min(win.innerWidth/frame.width,win.innerHeight/frame.height)
+ box.style.width=frame.width*size+'px';box.style.height=frame.height*size+'px'
+}
+function refreshPulse(item){
+ if(!activePulse)return
+ const {doc,id,keys}=activePulse
+ if(item.kind!=='map'||item.id!==id||doc!==stage.doc)return clearPulse()
+ // При сдвиге или изменении видимости заново проверяем разрешения.
+ const rows=tokenRows(id).filter(r=>keys.includes(r.key)&&!r.owner&&!r.data.private)
+ if(!rows.length)return clearPulse()
+ placePulse(rows)
+}
+function placePulse(rows){
+ const doc=stage.doc,frame=stage.live.frame
+ doc.querySelector('.pulse12')?.remove()
  const box=doc.createElement('div')
  box.className='pulse12'
- const size=Math.min(win.innerWidth/frame.width,win.innerHeight/frame.height)
- box.style.cssText=`position:absolute;width:${frame.width*size}px;height:${frame.height*size}px;pointer-events:none;overflow:hidden`
- let n=0
- for(const r of items){
+ box.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;overflow:hidden'
+ doc.body.append(box);sizePulse()
+ for(const r of rows){
   const x=(r.x-frame.x)/frame.w,y=(r.y-frame.y)/frame.h
   if(x<0||x>1||y<0||y>1)continue
-  const ring=doc.createElement('i')
-  ring.style.cssText=`position:absolute;left:${x*100*frame.ratio}%;top:${y*100}%;width:5vmin;height:5vmin;border:3px solid #ffe5a5;border-radius:100%;box-shadow:0 0 2vmin #ffbc27,inset 0 0 2vmin #ffbc27;transform:translate(-50%,-50%)`
-  box.append(ring);n++
-  if(!dock.steady)ring.animate([{opacity:.35,scale:'.85'},{opacity:1,scale:'1.2'},{opacity:.35,scale:'.85'}],{duration:980,iterations:3})
+  // Координата находится в центре нулевого якоря. Масштабируется только кольцо.
+  const anchor=doc.createElement('span'),ring=doc.createElement('i')
+  anchor.style.cssText=`position:absolute;left:${x*100*frame.ratio}%;top:${y*100}%`
+  ring.style.cssText='position:absolute;left:-3vmin;top:-3vmin;box-sizing:border-box;width:6vmin;height:6vmin;border:3px solid #ffe5a5;border-radius:50%;box-shadow:0 0 2vmin #ffbc27,inset 0 0 2vmin #ffbc27'
+  anchor.append(ring);box.append(anchor)
+  if(!dock.steady&&!activePulse?.steady)ring.animate([{opacity:.42,transform:'scale(.68)'},{opacity:1,transform:'scale(1.2)'},{opacity:.42,transform:'scale(.68)'}],{duration:990,iterations:Infinity})
  }
- if(!n)return toast('Точки находятся за границей кадра')
- doc.body.append(box);setTimeout(()=>box.remove(),3000)
- toast('Подсветка · '+n+' из '+items.length+' · 3 с')
+ return box.childElementCount
 }
+function pulseRows(id,items,duration){
+ if(stage.live?.kind!=='map'||stage.live.id!==id||!panelState())return toast('Сначала покажите эту карту игрокам')
+ if(stage.paused||stage.busy)return toast('Сначала продолжите показ карты')
+ if(!stage.live.frame)return
+ clearPulse()
+ const [label,seconds]=flashes[durationKey(duration)]
+ activePulse={id,keys:items.map(r=>r.key),doc:stage.doc,steady:!seconds}
+ const n=placePulse(items)
+ if(!n){clearPulse();return toast('Точки находятся за границей кадра')}
+ if(seconds)activePulse.timer=setTimeout(clearPulse,seconds*1000)
+ drawPads()
+ toast('Подсветка · '+n+' из '+items.length+' · '+label)
+}
+
 function readSlot(D,item){
  if(!validAsset(D,item)&&!(safe(item?.id)&&['video','image'].includes(item.kind)))return null
  const {kind,id}=item,slot={kind,id}
@@ -124,25 +162,68 @@ function swapSlots(){
  if(stage.busy)return toast('Дождитесь загрузки кадра')
  cueSlot(s.slotB,true)
 }
-let slotOptions=[]
-function chooseSlot(which){
- const entries=which==='b'?s.reserve:s.airHistory
+let slotOptions=[],slotDialog='history12'
+const slotTypes={all:'Все',map:'Карты',image:'Фото и GIF',video:'Видео',face:'Портреты',note:'Карточки'}
+function chooseSlot(which,dialog='history12'){
+ if(slotDialog!==dialog&&$(slotDialog).open)$(slotDialog).close()
+ slotDialog=dialog
+ const history=which==='b'?s.reserve:s.airHistory
  const pool=[...d.maps.map(v=>({kind:'map',id:v.id})),...mixer.items.filter(v=>['image','video'].includes(v.kind)),
   ...d.people.map(v=>({kind:'face',id:v.id})),...Object.values(d.C).filter(v=>isPublic(d,v.id)).map(v=>({kind:'note',id:v.id}))]
  slotOptions=[]
- function strip12(items){
-  return `<div class="strip12">${items.map(item=>{
+ function strip(items,css){
+  return `<div class="strip12 ${css}">${items.map(item=>{
    const info=describeSlot(item)
    if(!info)return ''
    const i=slotOptions.push(item)-1
-   return `<button onclick="selectSlot('${which}',${i})" ${item.kind==='image'?`oncontextmenu="mediaMenu(event,'${item.id}')"`:''}>${item.kind==='video'?svg('film'):`<img loading="lazy" alt="" src="${esc(info.src)}">`}<span>${item.kind==='note'&&!isPublic(d,item.id)?'Личная · ':''}${esc(info.name)}</span></button>`
-  }).join('')||'<small>Здесь появятся недавние материалы</small>'}</div>`
+   const label=(item.kind==='note'&&!isPublic(d,item.id)?'Личная · ':'')+info.name
+   return `<button data-kind="${item.kind}" data-tip="${esc(label)}" onclick="selectSlot('${which}',${i})" ${item.kind==='image'?`oncontextmenu="mediaMenu(event,'${item.id}')"`:''}>
+    ${item.kind==='video'?`<video muted preload="metadata" src="${esc(info.src)}"></video>`:`<img loading="lazy" alt="" src="${esc(info.src)}">`}
+    <span>${esc(label)}</span><i>${svg(item.camera?'cam':{video:'film',image:'layers',face:'people',note:'cards',map:'map'}[item.kind])}</i></button>`
+  }).join('')}</div>`
  }
- modal('history12',which==='b'?'Подготовить в запасе':'Показать игрокам',`<div class="k">История слота</div>${strip12(entries)}
- <div class="slimLine"><div class="k">Материалы проекта</div>
- <label class="button tiny">＋ Изображение или GIF<input hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="addStill(this,'${which}')"></label></div>
- ${strip12(pool)}`)
+ const hot=which==='a'
+ const camera=areaOf('map')
+ modal(dialog,hot?'Эфир · выбор сразу увидят игроки':'Запас · подготовить следующий кадр',`
+ <div class="switch13">
+ <div class="bar">
+ ${camera?btn('Вся карта',`cueMap13('${which}',false)`,'tiny')+btn(hot?'Камера · следовать':'Кадр камеры',`cueMap13('${which}',true)`,'tiny'):''}
+ <label class="button tiny">＋ Фото / GIF<input hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="addStill(this,'${which}')"></label>
+ ${btn('Видео и звук',"$(slotDialog).close();openView('media')",'tiny')}
+ ${btn('Слои',"$(slotDialog).close();layerMenu()",'tiny')}
+ ${iconBtn('tv','Настроить монитор','screenMenu()')}
+ ${iconBtn('expand','Во весь экран · F11','togglePlayerFull()')}
+ </div>
+ <div class="filter13"><input type="search" placeholder="Найти материал" aria-label="Поиск материалов" oninput="filterSlots(this)">
+ ${Object.entries(slotTypes).map(([k,title])=>`<button data-type="${k}" aria-pressed="${k==='all'}" onclick="filterSlots(this)">${title}</button>`).join('')}</div>
+ ${history.length?'<div class="k">Недавние</div>'+strip(history,'last13'):''}
+ <div class="k">Проект</div>${strip(pool,'pool13')}<p class="empty13" hidden>Ничего не найдено</p></div>`)
+ $(dialog).querySelector('input[type=search]').focus()
 }
+function filterSlots(el){
+ const root=el.closest('.switch13')
+ if(el.dataset.type)for(const b of root.querySelectorAll('[data-type]'))b.setAttribute('aria-pressed',b===el)
+ const kind=root.querySelector('[aria-pressed=true]').dataset.type
+ const search=root.querySelector('input[type=search]').value.trim().toLowerCase()
+ let count=0
+ for(const cell of root.querySelectorAll('[data-kind]')){
+  cell.hidden=(kind!=='all'&&cell.dataset.kind!==kind)||!cell.textContent.toLowerCase().includes(search)
+  if(!cell.hidden)count++
+ }
+ root.querySelector('.empty13').hidden=!!count
+}
+function cueMap13(which,cam){
+ const area=areaOf('map')
+ if(!area)return
+ const id=mapId(area)
+ $(slotDialog).close()
+ if(which==='a'&&cam)return followCamera(area)
+ const item={kind:'map',id}
+ if(cam)item.camera={rect:cameraRect(area)}
+ if(which==='b'){slotSet(which,item);renderConsole()}
+ else cueSlot(item)
+}
+
 function addStill(input,which){
  const file=input.files[0]
  if(!file||!file.size||!/^image\/(png|jpeg|gif|webp)$/.test(file.type)||!mixer.ready)return toast('Проверьте формат изображения')
@@ -152,7 +233,7 @@ function addStill(input,which){
 }
 function selectSlot(which,index){
  const item=slotOptions[index]
- $('history12').close()
+ $(slotDialog).close()
  if(which==='b'){slotSet('b',copySlot(item));renderConsole()}
  else cueSlot(item)
 }
@@ -163,9 +244,10 @@ function renderConsole(){
  $('standby12').dataset.tip='Запас · '+(info?.name||'Выбрать материал')
  $('slotTitle12').textContent=stage.paused?'Пауза':stage.live?.camera?'Камера':stage.live?'В эфире':'Эфир'
  $('slotTitle12').classList.toggle('lit',!!stage.live&&!stage.paused)
+ $('cam12').dataset.tip='Камера · повторять масштаб и перемещение открытой карты'
  $('cam12').classList.toggle('picked',!!stage.live?.camera?.uid)
  const mark=s.bookmark
- $('where12').textContent=mark?d.book[mark.page].title+(mark.block>=0?' · ¶'+(mark.block+1):''):s.resume?'К месту чтения':'Мы здесь'
+ $('where12').textContent=mark?d.book[mark.page].title+(mark.block>=0?' · абз. '+(mark.block+1):''):s.resume?'К месту чтения':'Мы здесь'
  $('line12').textContent=mark?d.book[mark.page].blocks[mark.block]?.text||'К началу сцены':'Отметить абзац — флаг у текста'
  drawPads()
 }
@@ -182,7 +264,7 @@ function showLevels(){
   el.innerHTML=Object.entries(channels).map(([k,t])=>`<div class="channel12" data-bus="${k}">
   ${iconBtn('sound','Канал · '+t,`muteChannel('${k}')`)}
   <label for="fader_${k}">${k==='music'?'Фон':t}</label>
-  <input id="fader_${k}" type="range" min="0" max="100" aria-label="Уровень · ${t}" oninput="mediaLevel('${k}',this.value)"><output></output></div>`).join('')
+  <div class="fader13"><span class="meter13" id="meter_${k}"></span><input id="fader_${k}" type="range" min="0" max="100" aria-label="Уровень · ${t}" oninput="mediaLevel('${k}',this.value)"></div><output></output></div>`).join('')
  }
  for(const line of el.children){
   const k=line.dataset.bus,muted=mixer.muted||mixer.mutes[k]||k==='video'&&!['mix','track'].includes(mixer.mode)

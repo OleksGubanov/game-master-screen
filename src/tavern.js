@@ -126,9 +126,9 @@ async function tavernDemo(){
  const token=(i,x,y)=>({id:p.people[i].id,x,y,hidden:i>=2})
  const way=to=>({kind:'Переход',action:'selected',to,entrance:'ступени',tags:'Лестница'})
  p.a.director={
-  pages:{[page.id]:{cast:p.people.map(a=>a.id),pads:[
-   {title:'Ценности',tone:'gold',steps:[{op:'pulse',filter:'Ценность'}]},
-   {title:'Засада',tone:'red',steps:[{op:'show',filter:'Разбойник'}]},
+  pages:{[page.id]:{sounds:tavernSounds,cast:p.people.map(a=>a.id),pads:[
+   {title:'Ценности',symbol:'gem',tone:'gold',steps:[{op:'pulse',filter:'Ценность'}]},
+   {title:'Засада',symbol:'bolt',tone:'red',steps:[{op:'show',filter:'Разбойник'}]},
    {title:'Скрыть врагов',tone:'blue',steps:[{op:'hide',filter:'Враг'}]},
    {title:'Вниз',panel:'Маршрут',steps:[{op:'view',target:hall.id}]},
    {title:'Наверх',panel:'Маршрут',steps:[{op:'view',target:upstairs}]}
@@ -153,7 +153,52 @@ async function tavernDemo(){
   if(item)return item
   const v=newSpace(k);v.name=uniqueName(v.name);v.sample=k;spaces.items.push(v);return v
  })
- s.tabs[s.page]={ids:choices.map(spaceKey),active:spaceKey(choices[0])}
+ s.workspaceTabs=choices.map(spaceKey)
  switchSpace(spaces.items.indexOf(choices[0]))
  slotSet('b',{kind:'map',id:upstairs});renderConsole()
+}
+
+// Небольшие оригинальные примеры. Синтезируем PCM локально при первом открытии,
+// чтобы можно было проверить фактический сигнал без поиска файлов в интернете.
+const tavernSounds=[
+ {target:'стук',title:'Стук',symbol:'bolt',tone:'gold'},
+ {target:'звон',title:'Звон',symbol:'bell',tone:'aqua'},
+ {target:'гром',title:'Гром',symbol:'wave',tone:'violet'}
+]
+function tavernAudio(id){
+ const rate=22050,seconds=({стук:1.4,звон:2.5,гром:4,дождь:10})[id]
+ const length=Math.floor(rate*seconds),buf=new ArrayBuffer(44+2*length),wav=new DataView(buf)
+ const word=(offset,value)=>wav.setUint16(offset,value,true)
+ const number=(offset,value)=>wav.setUint32(offset,value,true)
+ const tag=(offset,text)=>[...text].forEach((c,i)=>wav.setUint8(offset+i,c.charCodeAt(0)))
+ tag(0,'RIFF');number(4,36+2*length);tag(8,'WAVEfmt ');number(16,16)
+ word(20,1);word(22,1);number(24,rate);number(28,rate*2);word(32,2);word(34,16)
+ tag(36,'data');number(40,2*length)
+ let low=0,rumble=0,drip=0
+ const sin=(t,hz)=>Math.sin(Math.PI*2*t*hz)
+ for(let i=0;i<length;i++){
+  const t=i/rate,noise=Math.random()*2-1
+  low+=.062*(noise-low);rumble+=.022*(low-rumble)
+  let sample
+  if(id==='стук'){
+   const dt=t<.26?t:t<.7?t-.26:t-.7
+   sample=(.58*sin(dt,112)+.23*sin(dt,233)+.66*low)*Math.exp(-dt*23)
+  }else if(id==='звон'){
+   sample=.32*sin(t,655)*Math.exp(-2*t)+.13*sin(t,1441)*Math.exp(-4*t)+.1*sin(t,2020)*Math.exp(-6*t)
+  }else if(id==='гром'){
+   sample=(3.8*rumble+.42*low)*Math.min(1,t*18)*Math.exp(-t*.85)
+  }else{
+   drip=Math.random()<.001 ? .11 : drip*.989
+   sample=.45*low+.026*noise+drip*sin(t,1120)+.045*sin(t,110)+.036*sin(t,165)
+  }
+  const fade=Math.min(1,t*100,(seconds-t)*15)
+  wav.setInt16(44+2*i,Math.tanh(sample)*fade*32766,true)
+ }
+ return new Blob([buf],{type:'audio/wav'})
+}
+function seedTavernAudio(state){
+ for(const {title:name,target:id} of [{target:'дождь',title:'Дождь у окна'},...tavernSounds]){
+  const file=tavernAudio(id),loop=id==='дождь'
+  state.items.push({id,name,kind:loop?'music':'effect',scene:'',loop,file,url:URL.createObjectURL(file)})
+ }
 }

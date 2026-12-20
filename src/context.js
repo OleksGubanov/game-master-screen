@@ -130,7 +130,7 @@ function focusScene(id,map=s.lastMaps[id]||d.book[id].map){
  s.page=id;s.reading=id;s.map=map;s.lastMaps[id]=map
  selected=null;pinIndex=-1
  chooseObject('scene',id,'',false)
- markedTokens.clear();recallTab();paint()
+ markedTokens.clear();paint()
 }
 function activePoint(){
  const ref=s.active
@@ -177,7 +177,7 @@ function propertiesUI(){
  if(!obj)return search+missingObject(ref)
  const parent=kind==='block'?d.book[source]:d.m[source]
  let html=search+`<div class="k">${objectKinds[kind]}${parent?' · '+esc(parent.title||parent.name):''}</div><h3>${esc(String(objectName(ref,obj)).slice(0,100))}</h3>`
- const edit=(type,key=id,index=-1)=>btn('Изменить в приключении',`smallEdit('${type}','${key}',${index})`,'tiny')
+ const edit=(type,key=id,index=-1)=>!editing?'':btn('Изменить в приключении',`smallEdit('${type}','${key}',${index})`,'tiny')
  switch(kind){
   case 'scene':
    html+=`<small>Основная карта · ${esc(d.m[obj.map].name)}</small><div class="bar">${btn('В работу',`focusScene('${id}')`,'primary tiny')}${btn('Читать',`story('${id}')`,'tiny')}</div>`+edit('page')
@@ -284,7 +284,7 @@ function objectActions(e){
   const id=row.closest('[data-scene]').dataset.scene,n=d.book[id].blocks.findIndex(t=>t.id===block)
   ctx7(e,[['Свойства абзаца',()=>{chooseObject('block',block,id);props()},'controls'],
    ['Мы здесь',()=>bookmark(id,n),'flag'],['Взять сцену в работу',()=>focusScene(id),'layers'],
-   ['Править абзац',()=>smallEdit('block',id,n),'pen']])
+   ['Править абзац',()=>smallEdit('block',id,n),'author']])
  }
 }
 // Временная область не изменяет дерево и закрывается без отмены правок.
@@ -321,7 +321,7 @@ function openView(type,select,after){
   inPane(current,()=>after?.(current))
  }
  if(find())return show()
- const origin=pane?.isConnected&&pane.dataset.path!=='p'?pane:document.querySelector('#main .area')
+ const origin=pane?.isConnected&&!isFloat(pane.dataset.path)?pane:document.querySelector('#main .area')
  const choices=[]
  for(const [i,item] of spaces.items.entries()){
   if(leaves(item.tree).some(free))choices.push([item.name,()=>switchSpace(i)])
@@ -379,11 +379,11 @@ function spaceContext(e,index){
   ['Управление пространствами',manageSpaces,'gear']])
 }
 function duplicateSpace(index,name){
- const item=spaces.items[index],tree=structuredClone(item.tree)
- for(const n of leaves(tree)){
+ const item=spaces.items[index],tree=structuredClone(item.tree),floats=structuredClone(item.floating||[])
+ for(const n of [...leaves(tree),...floats]){
   const id=n.id;n.id=uid('pane');copyPaneState(id,n.id)
  }
- const i=spaces.items.push({name:name||uniqueName(item.name.slice(0,24)+' · копия'),tree})-1
+ const i=spaces.items.push({name:name||uniqueName(item.name.slice(0,24)+' · копия'),tree,floating:floats})-1
  $('spacesDialog').close();switchSpace(i)
 }
 // Быстрый выбор меняет ровно одно значение. ПКМ открывает команды предмета.

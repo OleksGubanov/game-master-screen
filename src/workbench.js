@@ -1,27 +1,17 @@
 'use strict'
-// Вкладки принадлежат профилю. В партии хранятся ссылки на избранные вкладки сцены.
+// Избранные раскладки одинаковы для всех сцен приключения.
 let inspected=0
 function spaceKey(item){return item.key??=uid('space')}
-function tabForScene(){return s.tabs[s.page]}
-function recallTab(){
- const tab=tabForScene()
- if(!tab.ids.length)return
- const i=spaces.items.findIndex(v=>spaceKey(v)===tab.active)
- const next=i>=0?i:spaces.items.findIndex(v=>tab.ids.includes(spaceKey(v)))
- if(next>=0){
-  spaces.active=next;layout=spaces.items[next].tree;maximized=null;peek=null;pane=null
-  persistLayout()
- }
-}
 function pinTab(i,yes){
- const tab=tabForScene(),key=spaceKey(spaces.items[i])
- tab.ids=tab.ids.filter(id=>id!==key)
- if(yes)tab.ids.push(key)
- if(!tab.ids.includes(tab.active))tab.active=tab.ids[0]||''
+ const key=spaceKey(spaces.items[i])
+ s.workspaceTabs=s.workspaceTabs.filter(id=>id!==key)
+ if(yes)s.workspaceTabs.push(key)
  persistLayout();spaceBar();save()
 }
 function headerScenes(){
- fillPart($('sceneTabs'),d.pages.filter(p=>sceneInfo(p.id).pinned||s.page===p.id).map(p=>`<button aria-pressed="${s.page===p.id}" onclick="focusScene('${p.id}')" data-tip="В работу · ${esc(p.title)}">${esc(p.title)}</button>`).join(''))
+ const p=d.book[s.page]
+ fillPart($('workScene'),svg('book')+'<span>'+esc(p.title)+'</span>'+svg('down'))
+ fillPart($('sceneTabs'),d.pages.filter(p=>sceneInfo(p.id).pinned&&s.page!==p.id).map(p=>`<button aria-pressed="${s.page===p.id}" onclick="focusScene('${p.id}')" data-tip="В работу · ${esc(p.title)}">${esc(p.title)}</button>`).join(''))
  $('sceneTabs').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
 }
 function spaceList(){
@@ -53,7 +43,8 @@ function saveSpace(copy){
 async function removeSpace(){
  if(spaces.items.length<2||!await ask('Удалить раскладку «'+spaces.items[inspected].name+'»? Партия останется.'))return
  const active=spaces.items[spaces.active]
- spaces.items.splice(inspected,1)
+ const removed=spaces.items.splice(inspected,1)[0]
+ s.workspaceTabs=s.workspaceTabs.filter(id=>id!==spaceKey(removed))
  $('spacesDialog').close()
  switchSpace(Math.max(0,spaces.items.indexOf(active)))
 }
@@ -71,7 +62,7 @@ function manageSpaces(index=spaces.active){
  <p id="spaceError" role="alert"></p>
  <div class="bar"><button class="tiny" type="submit">Переименовать</button><button class="tiny" type="button" onclick="saveSpace(true)">Создать копию</button>
  ${spaces.items.length>1?iconBtn('x','Удалить раскладку','removeSpace()','danger push'):''}</div></form>
- <label class="tick12"><input type="checkbox" onchange="pinTab(${index},this.checked)" ${tabForScene().ids.includes(spaceKey(item))?'checked':''}>Вкладка сцены · ${esc(d.book[s.page].title)}</label>
+ <label class="tick12"><input type="checkbox" onchange="pinTab(${index},this.checked)" ${s.workspaceTabs.includes(spaceKey(item))?'checked':''}>Показывать на панели во всех сценах</label>
  ${index===spaces.active?'<small>Текущая раскладка</small>':btn('Перейти в раскладку',`$('spacesDialog').close();switchSpace(${index})`,'primary tiny')}
  <hr><div class="k">Новая вкладка из шаблона или окна</div>
  <div class="spaceLine"><select id="spacePreset" aria-label="Основа пространства">
@@ -100,40 +91,138 @@ function editPlan(e,path){
  ...(path?[['Объединить с соседним',()=>replace(path.slice(0,-1),at(path.slice(0,-1))[path.endsWith('a')?'b':'a']),'return']]:[]),
  ...views.map(([key,title])=>[title,()=>{if(node.type!==key)replace(path,leaf(key))},editors[key].icon])],'Область · '+editors[node.type].title)
 }
-function beginFloat(e){
- if(e.button||e.target.closest('button,input,select'))return
- const header=e.currentTarget,el=header.closest('dialog,.area'),r=el.getBoundingClientRect()
- header.setPointerCapture(e.pointerId)
- el.style.cssText+=`;margin:0;inset:${r.top}px auto auto ${r.left}px;width:${r.width}px;height:${r.height}px;`
- header.onpointermove=v=>{
-  el.style.left=clamp(r.left+v.clientX-e.clientX,0,innerWidth-r.width)+'px'
-  el.style.top=clamp(r.top+v.clientY-e.clientY,0,innerHeight-r.height)+'px'
+// Временный просмотр и откреплённые редакторы используют общую механику.
+const floating=()=>spaces.items[spaces.active].floating??=[]
+const isFloat=path=>path==='p'||path.startsWith('f_')
+function arrangeFloats(main){
+ const list=maximized===null?floating():[]
+ for(const el of main.querySelectorAll('.float13')){
+  if(!list.some(v=>v.id===el.dataset.uid)){el.observer?.disconnect();el.remove()}
  }
- header.onlostpointercapture=()=>{header.onpointermove=null}
+ for(const node of list){
+  let el=main.querySelector('[data-path="f_'+node.id+'"]')
+  if(!el){
+   main.insertAdjacentHTML('beforeend',treeMarkup(node,'f_'+node.id))
+   el=main.lastElementChild;el.classList.add('float13')
+   el.style.width=node.box.w+'px';el.style.height=node.box.h+'px'
+   el.style.left=node.box.x+'px';el.style.top=node.box.y+'px'
+   el.observer=new ResizeObserver(()=>{
+    if(!el.isConnected){el.observer.disconnect();return}
+    const r=el.getBoundingClientRect()
+    node.box.w=r.width;node.box.h=r.height
+    constrainFloat(el,node);persistLayout()
+   })
+   el.observer.observe(el)
+  }
+  constrainFloat(el,node)
+ }
 }
-function dockTemp(e){
- const areas=[...document.querySelectorAll('#main .area:not([data-path=p])')]
- const list=areas.flatMap((a,i)=>['x','y'].map(axis=>[(axis==='x'?'Справа от ':'Под ')+(i+1)+' · '+editors[a.dataset.view].title,()=>{
-  const temp=peek
-  peek=null
-  if(!splitArea(a.dataset.path,axis,.5,false,temp.type)){peek=temp;paint();return}
-  const node=nodeAt(a.dataset.path+'b')
-  copyPaneState(temp.id,node.id)
-  if(s.links[temp.id])s.links[node.id]=s.links[temp.id]
-  if(s.receivers[temp.id])s.receivers[node.id]=s.receivers[temp.id]
-  if(temp.channel)node.channel=temp.channel
-  persistLayout();paint()
- },'split']))
+function constrainFloat(el,node){
+ const rect=$('main').getBoundingClientRect()
+ const r=el.getBoundingClientRect()
+ node.box.x=clamp(r.x,3,Math.max(3,innerWidth-r.width-3))
+ node.box.y=clamp(r.y,rect.top+2,Math.max(rect.top+2,rect.bottom-r.height-2))
+ el.style.left=node.box.x+'px';el.style.top=node.box.y+'px'
+}
+function forgetFloat(path){
+ if(path==='p')peek=null
+ else spaces.items[spaces.active].floating=floating().filter(v=>'f_'+v.id!==path)
+}
+function closeFloat(path){
+ if(path==='p')return closePeek()
+ rememberLayout();forgetFloat(path);persistLayout();paint()
+}
+function floatArea(path,point){
+ if(isFloat(path))return
+ const n=nodeAt(path),box=document.querySelector('[data-path="'+path+'"]').getBoundingClientRect()
+ const temp=structuredClone(n)
+ const w=clamp(box.width,290,innerWidth*.6),h=clamp(box.height,200,$('main').clientHeight*.86)
+ temp.box={w,h,x:point?point.x-w*.4:box.left+28,y:point?point.y-14:box.top+25}
+ rememberLayout()
+ if(path){
+  const parent=path.slice(0,-1),other=nodeAt(parent)[path.endsWith('a')?'b':'a']
+  if(!parent)layout=other
+  else nodeAt(parent.slice(0,-1))[parent.at(-1)]=other
+ }else{
+  // Для последнего редактора оставляем исходный вид на столе.
+  temp.id=uid('pane');copyPaneState(n.id,temp.id)
+ }
+ maximized=null;floating().push(temp)
+ persistLayout();paint()
+}
+function pinFloating(source,dest,edge){
+ const axis=['left','right'].includes(edge)?'x':'y'
+ const from=nodeAt(source),to=nodeAt(dest)
+ const item=structuredClone(from)
+ delete item.box
+ if(source==='p')item.id=uid('pane')
+ const first=edge==='left'||edge==='top'
+ const node={axis,ratio:.5,a:first?item:to,b:first?to:item}
+ const next=structuredClone(layout)
+ if(dest)[...dest.slice(0,-1)].reduce((n,k)=>n[k],next)[dest.at(-1)]=node
+ if(dest.length>=32||minSize(dest?next:node,axis)>$('main')[axis==='x'?'clientWidth':'clientHeight']-12){
+  return toast('Недостаточно места у этой границы')
+ }
+ rememberLayout()
+ if(source==='p')copyPaneState(from.id,item.id)
+ forgetFloat(source)
+ if(dest)nodeAt(dest.slice(0,-1))[dest.at(-1)]=node
+ else layout=node
+ maximized=null;persistLayout();paint()
+}
+function dockTemp(e,path='p'){
+ const areas=[...document.querySelectorAll('#main .area:not([data-path=p]):not(.float13)')]
+ const list=areas.flatMap((a,i)=>['right','bottom','left','top'].map(edge=>[
+  ({right:'Справа от ',bottom:'Под ',left:'Слева от ',top:'Над '})[edge]+(i+1)+' · '+editors[a.dataset.view].title,
+  ()=>pinFloating(path,a.dataset.path,edge),'split']))
  dockPopup(e,list,'Встроить в раскладку')
 }
-function floatArea(path){
- const n=nodeAt(path)
- if(path&&maximized===null)closeArea(path)
- peek={...structuredClone(n),id:'quick_'+n.type}
- copyPaneState(n.id,peek.id)
- if(s.links[n.id])s.links[peek.id]=s.links[n.id]
- paint()
+function dockHint(ev,guide,ignore){
+ const node=document.elementsFromPoint(ev.clientX,ev.clientY).find(el=>el.matches('.area:not(.float13):not([data-path=p])'))
+ guide.hidden=true
+ if(!node||node===ignore||maximized!==null)return
+ const r=node.getBoundingClientRect(),x=ev.clientX-r.x,y=ev.clientY-r.y
+ const gaps=[x,r.width-x,y,r.height-y]
+ const gap=Math.min(...gaps)
+ if(gap>Math.min(54,Math.min(r.width,r.height)*.22))return
+ const edge=['left','right','top','bottom'][gaps.indexOf(gap)]
+ const h=edge==='left'||edge==='right'
+ guide.style.cssText=`left:${r.x+(edge==='right'?r.width/2:0)}px;top:${r.y+(edge==='bottom'?r.height/2:0)}px;width:${h?r.width/2:r.width}px;height:${h?r.height:r.height/2}px`
+ guide.textContent='Закрепить '+({right:'справа',left:'слева',top:'сверху',bottom:'снизу'})[edge]
+ guide.hidden=false
+ return {path:node.dataset.path,edge}
 }
+function beginFloat(e){
+ if(e.button||e.target.closest('button,input,select,textarea,a'))return
+ const header=e.currentTarget,el=header.closest('dialog,.area'),r=el.getBoundingClientRect()
+ const path=el.dataset.path
+ const hint=document.createElement('div')
+ hint.className='dockHint13';hint.hidden=true
+ document.body.append(hint)
+ let target,moved=false
+ header.setPointerCapture(e.pointerId)
+ const style=el.style.cssText
+ header.onpointermove=v=>{
+  if(!moved&&Math.hypot(v.clientX-e.clientX,v.clientY-e.clientY)<5)return
+  moved=true
+  const desk=$('main').getBoundingClientRect()
+  const x=clamp(r.left+v.clientX-e.clientX,0,innerWidth-r.width)
+  const y=path?clamp(r.top+v.clientY-e.clientY,desk.top,desk.bottom-r.height):clamp(r.top+v.clientY-e.clientY,0,innerHeight-r.height)
+  el.style.cssText=`position:fixed;margin:0;inset:${y}px auto auto ${x}px;width:${r.width}px;height:${r.height}px;`
+  if(path)target=dockHint(v,hint,el)
+ }
+ function finish(ok){
+  header.onpointermove=header.onpointerup=header.onlostpointercapture=cancelResize=null
+  hint.remove()
+  if(!ok){el.style.cssText=style;return}
+  if(!moved)return
+  if(target)return pinFloating(path,target.path,target.edge)
+  if(path&&path!=='p'){constrainFloat(el,nodeAt(path));persistLayout()}
+ }
+ header.onpointerup=()=>finish(true)
+ header.onlostpointercapture=cancelResize=()=>finish(false)
+}
+
 function rememberLine(area){
  if(!area?.isConnected||bound(area)||area.dataset.view!=='book')return
  const body=area.querySelector('.areaBody'),top=body.getBoundingClientRect().top
@@ -206,7 +295,10 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyJ')run=e.shiftKey?()=>jumpLine(s.resume):goBookmark
   if(e.code==='KeyX')run=swapSlots
   if(e.code==='KeyT')run=()=>openView('outline')
-  if(/^Digit[1-9]$/.test(e.code))run=()=>$('pad12').querySelectorAll('[data-pad]')[Number(e.code.at(-1))-1]?.click()
+  if(/^Digit[1-9]$/.test(e.code)){
+   const button=$(e.shiftKey?'soundPads':'pad12').querySelector('[data-key="'+e.code.at(-1)+'"]')
+   if(button)run=()=>button.click()
+  }
  }else if(['KeyG','KeyR','KeyS','KeyH'].includes(e.code)&&s.active.kind==='token')run=()=>transformToken(e.code)
  if(run){e.preventDefault();e.stopImmediatePropagation();run()}
 },true)
