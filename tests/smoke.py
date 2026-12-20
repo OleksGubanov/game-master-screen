@@ -179,6 +179,52 @@ def check_workspace(page):
     assert page.locator("#spaceBar [aria-pressed=true]").inner_text() == "Моя раскладка"
     assert page.locator('[data-uid=oldPane] .pinRow button').count() == 1
     assert notes.input_value() == "Мастер · мост закрыт"
+    # A pane must fit horizontally in any position, including the smallest
+    # supported window. Vertical scrolling belongs to the pane, never the page.
+    workspace("Ширма")
+    for width, height in ((1366, 768), (1093, 614), (860, 540)):
+        page.set_viewport_size({"width": width, "height": height})
+        overflows = page.evaluate("""() => {
+          const failures = []
+          for (const edit of [false,true]) {
+            editing=edit
+            for (const path of ['a','ba','bb']) {
+              const original=nodeAt(path).type
+              for (const [kind] of views) {
+                setView(path,kind)
+                const area=document.querySelector('[data-path='+path+']')
+                for (const el of area.querySelectorAll('.areaHead,.areaBody,.body7')) {
+                  if (el.scrollWidth > el.clientWidth+1)
+                    failures.push([edit,path,kind,el.className,el.scrollWidth-el.clientWidth])
+                }
+              }
+              setView(path,original)
+            }
+          }
+          editing=false
+          paint()
+          return failures
+        }""")
+        assert not overflows, (width, overflows)
+    for path, label in (("a", "Журнал"), ("bb", "Лист героя")):
+        page.locator(f"[data-path={path}] .pickType").click()
+        page.locator("#pop7").get_by_text(label, exact=True).click(button="right")
+        page.locator("#pop7").get_by_text("Закрепить в этом окне").click()
+    page.locator("[data-path=a] .pinRow button").click(button="right")
+    page.locator("#pop7").get_by_text("Открепить от окна").click()
+    assert page.locator(".pinRow button").count() == 1
+    assert page.locator("[data-path=bb] .pinRow button").get_attribute("aria-label") == "Лист героя"
+    reading = page.locator("[data-path=a] .areaBody")
+    reading.evaluate("el=>el.scrollTop=el.scrollHeight")
+    reading.hover()
+    positions = "[...document.querySelectorAll('[data-scroll]')].map(el=>el.scrollTop)"
+    previous = page.evaluate(positions)
+    assert previous[0] > 0
+    page.mouse.wheel(0, 800)
+    page.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
+    assert page.evaluate(positions) == previous
+    assert page.evaluate("scrollY") == 0
+    print("OK  216 pane combinations, independent pins and scroll containment")
     page.context.close()
     print("OK  Three panels, table, notes, shared editing, workspace copies, join, undo and migration")
 
