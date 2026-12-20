@@ -14,6 +14,10 @@ def check_workspace(page):
     def views():
         return page.locator(".area").evaluate_all("list=>list.map(el=>el.dataset.view)")
 
+    def pick(path, name):
+        page.locator(f'.area[data-path="{path}"] .pickType').click()
+        page.locator("#pop7").get_by_text(name, exact=True).click()
+
     def drag(selector, dx, dy):
         box = page.locator(selector).bounding_box()
         x, y = box["x"] + box["width"]/2, box["y"] + box["height"]/2
@@ -25,7 +29,7 @@ def check_workspace(page):
     def again():
         page.reload()
         page.locator("#projects").get_by_text("Играть", exact=True).click()
-        page.wait_for_selector("#board")
+        page.wait_for_selector("#main .area")
 
     page.get_by_text("Из шаблона", exact=True).click()
     page.get_by_text("Сохранить", exact=True).click()
@@ -38,32 +42,83 @@ def check_workspace(page):
     assert page.evaluate("board().tokens.length===1")
     for width, height in ((1366, 768), (1093, 614)):
         page.set_viewport_size({"width": width, "height": height})
-        for name in ("Чтение", "Показ", "Ширма"):
+        for name in ("Чтение", "Показ", "Карта", "Ширма"):
             workspace(name)
             page.wait_for_function("""()=>document.querySelector('#main').getBoundingClientRect().bottom<=innerHeight+1""")
             assert page.evaluate("""() => {
               const rect = id => document.getElementById(id).getBoundingClientRect()
               const area = document.querySelector('[data-view=map] .areaBody').getBoundingClientRect()
               return !scrollY && rect('board').height>50 && rect('board').bottom<=area.bottom+1 &&
-                [...document.querySelectorAll('#bar, .areaHead, .areaBody, .body7')].every(el=>el.scrollWidth<=el.clientWidth+1)
+                [...document.querySelectorAll('#bar, .areaHead, .areaBody')].every(el=>el.scrollWidth<=el.clientWidth+1)
             }"""), (width, name)
+    for width in (860, 1001, 1093, 1280, 1321, 1366):
+        page.set_viewport_size({"width": width, "height": 614})
+        assert page.locator("#spaceBar").evaluate("el=>el.scrollWidth<=el.clientWidth+1"), width
+    page.set_viewport_size({"width": 1093, "height": 614})
     assert views() == ["book", "map", "people"]
     drag("[data-path=ba] .bl", 8, -245)
     assert views() == ["book", "map", "map", "people"]
-    assert page.locator('.tableShelf.folded:visible').count() == 2
-    drag("[data-path=bab] .tr", -8, -45)
+    assert page.locator(".tableShelf,.body7,[data-notes]").count() == 0
+    page.locator('[data-path=bab] [aria-label="Рука"]').click()
+    assert page.locator('[data-path=baa] [aria-label="Жетоны и выбор"].picked').count() == 1
+    page.locator('[data-path=bab] [aria-label="Настройки карты"]').click()
+    page.locator('#prefs [aria-label="Край панели этого окна"]').select_option("right")
+    page.locator("#prefs [aria-label='Закрыть']").click()
+    assert page.locator(".mapZone").evaluate_all("els=>els.map(el=>el.dataset.edge)") == ["left", "right"]
+    # Change the lower copy to a different editor, then the map itself.
+    pick("bab", "Заметки")
+    notes = page.locator(".areaBody [data-notes]")
+    notes.fill("Мастер · мост закрыт")
+    pick("baa", "Журнал")
+    assert views() == ["book", "log", "notes", "people"]
+    assert notes.input_value() == "Мастер · мост закрыт"
+    page.locator('[data-path=baa] [aria-label="Меню области"]').click()
+    page.locator("#pop7").get_by_text("Закрыть область").click()
+    assert views() == ["book", "notes", "people"]
+    notes.fill("Мастер · мост закрыт до утра")
+    page.locator('[data-path=ba] [aria-label="Меню области"]').click()
+    page.locator("#pop7").get_by_text("Отменить изменение областей").click()
+    assert views() == ["book", "log", "notes", "people"]
+    assert notes.input_value() == "Мастер · мост закрыт до утра"
+    pick("baa", "Карта")
+    page.evaluate("window.stable=[$('board'),document.querySelector('.story7'),document.querySelector('[data-notes]')]")
+    page.locator(".actor .pick").first.click()
+    assert page.evaluate("stable.every(el=>el.isConnected)")
+    page.locator(".actor .pick").first.click()
+    drag("[data-path=baa] .br", -8, 45)
     assert views() == ["book", "map", "people"]
-    page.locator(".tableToggle:visible").click()
-    # A normal click exposes a point locally. A double click obeys the profile.
+    page.locator('[aria-label="Открыть лист героя"]').first.click()
+    page.locator("#spacesDialog").get_by_text("Чтение", exact=True).click()
+    assert views() == ["map", "book", "sheet"]
+    assert page.locator('[aria-label="Персонаж"]').input_value() == page.evaluate("s.current")
+    workspace("Карта")
+    assert views() == ["map"]
+    assert page.locator(".areaBody").evaluate("el=>el.clientHeight>innerHeight*.75")
+    # Cancel a link, then explicitly choose a new neighbor. No implicit replacements.
+    page.locator('[aria-label="К сценарию карты"]').click()
+    page.locator('#spacesDialog [aria-label="Закрыть"]').click()
+    assert views() == ["map"]
+    page.locator('[aria-label="К сценарию карты"]').click()
+    page.locator("#spacesDialog").get_by_text("Справа", exact=True).click()
+    assert views() == ["map", "book"]
+    page.locator('[data-path=b] [aria-label="Меню области"]').click()
+    page.locator("#pop7").get_by_text("Закрыть область").click()
+    assert views() == ["map"]
+    # A normal click selects a point. A double click uses the configured destination.
     page.locator("#mainMenu").click()
     page.locator("#pop7").get_by_text("Настройки приложения").click()
-    page.locator("#prefs [aria-label='Карточки точки']").select_option("table")
+    page.locator("#prefs [aria-label='Карточки точки']").select_option("area")
     page.locator("#prefs [aria-label='Закрыть']").click()
     page.locator('#frame [data-pin="0"]').dblclick()
-    page.wait_for_selector('.body7[data-tab=cards] .card')
-    assert page.evaluate("pinIndex===0 && !$('drawer').open && !win")
-    page.locator('.tableTabs [aria-label="Заметки"]').click()
-    assert views() == ["book", "map", "people"]
+    page.wait_for_selector('#drawer .card')
+    assert page.evaluate("pinIndex===0 && !win")
+    page.locator('#drawer [aria-label="Закрыть"]').click()
+    assert views() == ["map"]
+    workspace("Показ")
+    page.locator('#frame [data-pin="0"]').dblclick()
+    page.wait_for_selector('[data-view=cards] .card')
+    assert page.evaluate("!$('drawer').open && !win && $('cardPanel').dataset.group===d.m[s.map].points[0].open")
+    workspace("Ширма")
     page.locator(".zoomVal").click()
     page.locator('[aria-label="Приблизить карту"]').click()
     page.locator('[aria-label="Рука"]').click()
@@ -86,29 +141,38 @@ def check_workspace(page):
     page.keyboard.press("F1")
     assert page.locator("#helpPane").is_visible()
     page.locator("#helpPane [aria-label='Закрыть руководство']").click()
-    notes = page.locator(".body7 [data-notes]")
-    notes.fill("Мастер · мост закрыт")
-    page.evaluate("window.stable=[$('board'),document.querySelector('.story7'),document.querySelector('.body7 textarea')]")
-    page.locator(".actor .pick").first.click()
-    assert page.evaluate("stable.every(el=>el.isConnected)")
-    depth = page.locator(".tableShelf:visible").bounding_box()["height"]
-    drag(".tableGrip:visible", 0, -70)
-    assert page.locator(".tableShelf:visible").bounding_box()["height"] > depth + 50
-    page.locator(".tableToggle:visible").click()
-    assert not notes.is_visible()
-    page.locator(".tableToggle:visible").click()
-    assert notes.input_value() == "Мастер · мост закрыт"
-
-    for name, content in [("Участники", ".actor"), ("Лист героя", ".sheet7"),
-                          ("Карточки", ".card"), ("Журнал", "input[type=search]"),
-                          ("Быстрый показ", ".liveSide"), ("Точки", ".pinrow"), ("Сценарий", ".story7")]:
-        page.locator(f'.tableTabs [aria-label="{name}"]').click()
-        assert page.locator('.tableTabs [aria-pressed=true]').count() == 1
-        assert page.locator(".body7 " + content).first.is_visible(), name
-    assert page.locator(".body7 .story7").count() == 2
-    page.locator('.body7[data-tab=book]').evaluate("el=>el.scrollTop=10000")
-    assert page.locator('.body7[data-tab=book]').evaluate("el=>el.scrollTop>0")
-    page.locator('.tableTabs [aria-label="Заметки"]').click()
+    workspace("Записи")
+    assert views() == ["book", "notes", "log"]
+    assert notes.input_value() == "Мастер · мост закрыт до утра"
+    assert not page.locator(".story7 textarea,.mapZone").count()
+    page.locator('[aria-label="Действия сцены"]').click()
+    page.locator("#pop7").get_by_text("Заметки к сцене").click()
+    assert page.locator("[data-path=ba] select").input_value() == page.evaluate("s.page")
+    page.locator('[aria-label="Следовать за сценой"]').click()
+    pick("bb", "Заметки")
+    notes.last.fill("Мастер · два свидетеля")
+    assert notes.first.input_value() == notes.last.input_value()
+    page.locator("[data-path=bb] select").select_option(index=2)
+    notes.last.fill("Другая сцена")
+    assert notes.first.input_value() == "Мастер · два свидетеля"
+    assert page.evaluate("s.page===d.pages[0].id")
+    page.locator("[data-view=book] .primary").last.click()
+    assert notes.first.input_value() == "Другая сцена"
+    page.locator('[aria-label="Глава сценария"]').select_option(index=0)
+    again()
+    assert views() == ["book", "notes", "notes"]
+    assert notes.first.input_value() == "Мастер · два свидетеля"
+    assert notes.last.input_value() == "Другая сцена"
+    page.locator('[data-path=bb] [aria-label="Следовать за сценой"]').click()
+    assert notes.last.input_value() == notes.first.input_value()
+    pick("bb", "Журнал")
+    page.locator('[aria-label="Действия сцены"]').click()
+    page.locator("#pop7").get_by_text("На карту", exact=True).click()
+    page.locator("#spacesDialog").get_by_text("Ширма", exact=True).click()
+    assert views() == ["book", "map", "people"]
+    page.locator('[aria-label="Весь сценарий"]').click()
+    assert page.locator(".story7").count() == 2
+    page.locator('[aria-label="По главам"]').click()
     page.locator('[data-path=a] .areaBody').evaluate("el=>el.scrollTop=50")
     page.wait_for_function("document.querySelector('[data-path=a] .areaBody').scrollTop>0")
     page.keyboard.press("Alt+BracketRight")
@@ -138,7 +202,7 @@ def check_workspace(page):
     assert page.locator("#spaceBar [aria-pressed=true]").inner_text() == "Моя игра"
     drag("[data-path=a] .paneTitle", 360, 0)
     assert views() == ["map", "book", "people"]
-    assert notes.input_value() == "Мастер · мост закрыт"
+    assert not notes.count()
     page.locator("[data-path=a] [aria-label='Меню области']").click()
     page.locator("#pop7").get_by_text("Отменить изменение областей").click()
     drag("[data-path=a] .tr", 60, 10)
@@ -160,17 +224,42 @@ def check_workspace(page):
     workspace("Ширма")
     assert views() == ["book", "map", "people"]
     again()
-    assert notes.input_value() == "Мастер · мост закрыт"
+    assert views() == ["book", "map", "people"]
     assert "У моста виден свет." in page.locator(".story7").inner_text()
-    assert page.locator(".tableShelf:visible").bounding_box()["height"] > depth + 50
+    workspace("Записи")
+    assert notes.input_value() == "Мастер · два свидетеля"
     workspace("Моя игра")
     assert views() == ["book", "cards", "cards"]
     assert page.evaluate("layout.ratio>.25")
     page.locator("#spaceManage").click()
     page.get_by_text("Удалить раскладку", exact=True).click()
     page.locator(".confirmLocal .primary").click()
+    assert page.locator("#spaceBar button").count() == 5
+    page.locator("#spaceManage").click()
+    page.select_option("#spacePreset", "notes")
+    page.locator("#spacesDialog").get_by_text("Создать пространство").click()
+    assert views() == ["notes"]
+    assert notes.input_value() == "Мастер · два свидетеля"
+    page.evaluate("""()=>{
+      localStorage.setItem('мастер.пространства.9',JSON.stringify({active:0,items:[
+        {name:'Карта',tree:{id:'old',type:'people'}},
+        {name:'Моя ширма',tree:{axis:'y',ratio:.6,a:{type:'map',id:'keep',pins:['log'],lower:'log',folded:false,depth:.35},
+          b:{type:'book',id:'book',whole:true}}}]}))
+      localStorage.setItem('мастер.вид.6',JSON.stringify({points:'table'}))
+    }""")
+    again()
+    assert views() == ["people"]
+    assert page.evaluate("dock.points==='area' && spaces.items.length===4 && spaces.items[0].name==='Карта'")
+    workspace("Моя ширма")
+    assert views() == ["map", "book"]
+    assert page.evaluate("layout.a.id==='keep' && layout.a.pins[0]==='log' && !('lower' in layout.a) && layout.ratio===.6 && layout.b.whole")
+    workspace("Карта · 2")
+    assert views() == ["map"]
+    page.locator("#spaceManage").click()
+    page.get_by_text("Удалить раскладку", exact=True).click()
+    page.locator(".confirmLocal .primary").click()
+    again()
     assert page.locator("#spaceBar button").count() == 3
-    workspace("Ширма")
     page.evaluate("""()=>{
       localStorage.removeItem('мастер.пространства.9')
       localStorage.setItem('мастер.стол.8', JSON.stringify({type:'map',id:'oldPane',pins:['book']}))
@@ -178,10 +267,12 @@ def check_workspace(page):
     again()
     assert page.locator("#spaceBar [aria-pressed=true]").inner_text() == "Моя раскладка"
     assert page.locator('[data-uid=oldPane] .pinRow button').count() == 1
-    assert notes.input_value() == "Мастер · мост закрыт"
+    pick("", "Заметки")
+    assert notes.input_value() == "Мастер · два свидетеля"
     # A pane must fit horizontally in any position, including the smallest
     # supported window. Vertical scrolling belongs to the pane, never the page.
     workspace("Ширма")
+    assert page.evaluate("views.length") == 13
     for width, height in ((1366, 768), (1093, 614), (860, 540)):
         page.set_viewport_size({"width": width, "height": height})
         overflows = page.evaluate("""() => {
@@ -193,7 +284,7 @@ def check_workspace(page):
               for (const [kind] of views) {
                 setView(path,kind)
                 const area=document.querySelector('[data-path='+path+']')
-                for (const el of area.querySelectorAll('.areaHead,.areaBody,.body7')) {
+                for (const el of area.querySelectorAll('.areaHead,.areaBody')) {
                   if (el.scrollWidth > el.clientWidth+1)
                     failures.push([edit,path,kind,el.className,el.scrollWidth-el.clientWidth])
                 }
@@ -224,9 +315,9 @@ def check_workspace(page):
     page.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
     assert page.evaluate(positions) == previous
     assert page.evaluate("scrollY") == 0
-    print("OK  216 pane combinations, independent pins and scroll containment")
+    print("OK  234 pane combinations, independent pins and scroll containment")
     page.context.close()
-    print("OK  Three panels, table, notes, shared editing, workspace copies, join, undo and migration")
+    print("OK  Independent editors, navigation, note sync, workspace presets, join, undo and migration")
 
 
 def check(browser, tmp):
@@ -354,9 +445,14 @@ def check(browser, tmp):
     if page.evaluate("typeof splitArea === 'function'"):
         page.evaluate("pinCurrent(); splitArea('a','y'); closeArea('ab')")
         assert page.locator(".area").count() == 3
+        # A full-height map can fit without scrolling. Make a short area with
+        # independent overflow in both the viewport and the area around it.
+        page.evaluate("splitArea('ba','y',.32,false,'notes')")
         for zoom in (1, 1.25):
             page.evaluate("z=>{magnify(0,null,z);$('viewport').scrollTop=9999}", zoom)
             pane = page.locator('[data-view="map"] .areaBody')
+            assert pane.evaluate("el=>el.scrollHeight>el.clientHeight")
+            assert page.locator("#viewport").evaluate("el=>el.scrollHeight>el.clientHeight")
             pane.evaluate("el=>el.scrollTop=0")
             page.locator("#viewport").hover()
             page.mouse.wheel(0, 320)
@@ -364,7 +460,7 @@ def check(browser, tmp):
             assert page.evaluate("window.scrollY === 0")
             page.mouse.wheel(0, -750)
             page.wait_for_function("areaOf('map').querySelector('.areaBody').scrollTop===0")
-        page.evaluate("magnify(0);bookmark(d.pages[0].id,0)")
+        page.evaluate("closeArea('bab');magnify(0);bookmark(d.pages[0].id,0)")
         assert page.evaluate("tipData($('eventBtn'))[2]") == "Alt + E"
         page.locator("#eventBtn").focus()
         page.keyboard.press("Control+Alt+e")
@@ -394,9 +490,11 @@ def check(browser, tmp):
     player = popup.value
     page.wait_for_function("stage.live?.kind === 'map'")
     assert player.locator("#slot").is_visible()
+    assert page.locator("#broadcast").inner_text() == "В эфире"
     before = page.evaluate("stage.live.id")
     page.evaluate("mapTo(d.maps[1].id)")
     assert page.evaluate("s.map !== stage.live.id && stage.live.id") == before
+    assert not page.locator("#broadcast").is_visible()
     if page.evaluate("typeof pinCurrent === 'function'"):
         page.evaluate("showPlayer()")
         page.wait_for_function("stage.live.id===s.map && !stage.busy")
@@ -417,7 +515,7 @@ def check(browser, tmp):
         assert page.evaluate("s.events.at(-1).who===d.pcs[1].id && d.C[s.events.at(-1).card].for===d.pcs[1].id")
         page.evaluate("$('drawer').close()")
         live = page.evaluate("[stage.seq,stage.live.id]")
-        for name in ("Чтение", "Показ", "Ширма"):
+        for name in ("Чтение", "Показ", "Карта", "Ширма"):
             page.locator("#spaceBar").get_by_text(name, exact=True).click()
             assert page.evaluate("[stage.seq,stage.live.id]") == live
         page.evaluate("reloadPack()")
@@ -445,6 +543,8 @@ def check(browser, tmp):
     page.wait_for_selector("#board")
     assert page.evaluate("s.roles[d.pcs[0].id].hp") == 8
     assert page.locator('[data-path=a] .pinRow button').count() == 1
+    page.evaluate("switchSpace(4); selectNote(d.pages[1].id,layout.b.a.id)")
+    page.locator("[data-notes]").fill("Заметка в профиле")
     page.evaluate("switchSpace(1);setView('bb','toc');switchSpace(0)")
     export("packProfile().then(b => saveFile(b,'profile.zip'))", "profile.zip")
     page.context.close()
@@ -470,6 +570,10 @@ def check(browser, tmp):
     transfer.wait_for_selector("#board")
     assert transfer.evaluate("s.roles[d.pcs[0].id].hp") == 8
     assert transfer.evaluate("spaces.items[1].tree.b.b.type==='toc' && spaces.active===0")
+    transfer.evaluate("switchSpace(4)")
+    assert transfer.locator("[data-notes]").input_value() == "Заметка в профиле"
+    assert transfer.locator("[data-view=notes] select").input_value() == transfer.evaluate("d.pages[1].id")
+    transfer.evaluate("switchSpace(0)")
     assert transfer.evaluate("s.events.length") == 2
     assert transfer.locator('[data-path=a] .pinRow button').count() == 1
     transfer.evaluate("hp(s.target,-1); $('testProfile').value=''; $('profileLayout').checked=false; result=''")
