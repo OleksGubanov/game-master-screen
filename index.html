@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма мастера · 26.11.0</title>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма мастера · 26.12.0</title>
 <link rel="stylesheet" href="src/styles.css"><link rel="stylesheet" href="src/compact.css">
-<header id="bar" hidden oncontextmenu="if(!event.target.closest('button'))appMenu(event)">
+<link rel="stylesheet" href="src/workbench.css"><header id="bar" hidden oncontextmenu="if(!event.target.closest('button'))appMenu(event)">
 <button id="appPrefs" aria-label="Настройки приложения" onclick="appSettings()"></button>
 <button id="mainMenu" aria-label="Меню ширмы" data-tip="Партия, события, правка и справка" onclick="appMenu(event)"></button>
 <button id="projectMenu" aria-haspopup="dialog" onclick="quickProjects()"><span id="brand"></span></button>
@@ -14,31 +14,44 @@
 <button id="spaceManage" aria-label="Управление рабочими пространствами" aria-haspopup="dialog" data-tip="Создать, скопировать, переименовать, переместить или удалить раскладку" onclick="manageSpaces()"></button>
 </div>
 <span id="autosave" role="alert" hidden>Выгрузи партию</span>
+<button id="outline12" aria-label="Дерево сцены" data-tip="Дерево сцены · Alt+T" onclick="openView('outline')"></button>
+<button id="setup12" aria-label="Подготовка сцены" onclick="sceneSetup()"></button>
 <time id="localClock" aria-label="Местное время"></time>
 </header>
 <dialog id="spacesDialog"></dialog><dialog id="storageBox"></dialog><dialog id="prefs"></dialog><dialog id="give"></dialog><dialog id="noteBox"></dialog>
 <dialog id="propertiesDialog"></dialog>
 <main id="home"><section class="welcome">
-<div class="frontart"><div class="mark"></div><div class="k">Windows · Electron &nbsp; / &nbsp; 26.11.0</div><h1>Ширма мастера</h1><p>Карты &nbsp; · &nbsp; Сценарий &nbsp; · &nbsp; Герои</p></div>
+<div class="frontart"><div class="mark"></div><div class="k">Windows · Electron &nbsp; / &nbsp; 26.12.0</div><h1>Ширма мастера</h1><p>Карты &nbsp; · &nbsp; Сценарий &nbsp; · &nbsp; Герои</p></div>
 <div class="paper"><h2>Приключения</h2><p>Создай проект с нуля, попробуй пустой шаблон или подключи готовый пакет.</p><div class="bar gap" id="picks"></div><div class="feedback gap" role="status"></div><hr><div id="projects"></div></div></section></main><main id="main" hidden></main><div id="studio" hidden></div>
 <footer id="playBar" hidden aria-label="Показ игрокам">
+<span id="height12" title="Высота пульта" onpointerdown="resizeConsole(event)"></span>
+<div class="ribbon12">
+<button id="workScene" aria-label="Взять сцену в работу" onclick="quickScenes(event)"></button>
+<nav id="sceneTabs" aria-label="Сцены"></nav><div id="pad12"></div></div>
 <div class="imageControls" role="group" aria-label="Изображение">
-<button id="liveThumb" onclick="quickMenu()" aria-label="Быстрый показ"></button>
+<section class="frame12"><button id="liveThumb" onclick="chooseSlot('a')" aria-label="История эфира"></button><span id="slotTitle12">Эфир</span></section>
+<button id="swap12" aria-label="Обменять слоты" data-tip="Обменять слоты · Alt+X" onclick="swapSlots()"></button>
+<section class="frame12"><button id="standby12" onclick="chooseSlot('b')" aria-label="Подготовить в запасе"></button><span>Запас</span></section>
+<section class="transport12">
 <button id="previousFrame" aria-label="Назад" onclick="lastPicture()"></button>
 <button id="pauseFrame" hidden onclick="toggleFrame()"></button>
-<button id="nextFrame" aria-label="Вперёд" data-tip="Следующий материал в истории показа" onclick="nextPicture()"></button>
+<button id="nextFrame" aria-label="Вперёд" onclick="nextPicture()"></button>
 <button id="pinSlot" aria-label="Вернуть карту" onclick="restoreMap()"></button>
+<button id="cam12" aria-label="Передавать вид карты" onclick="followCamera()"></button>
+<button id="quick12" aria-label="Быстрый показ" onclick="quickMenu()"></button></section>
 </div>
-<div class="sceneControls" role="group" aria-label="Сцена и экран игроков">
-<button id="workScene" aria-label="Взять сцену в работу" onclick="quickScenes(event)"></button>
+<div class="sceneControls" role="group" aria-label="Сценарий и экран игроков">
 <button id="moment" aria-label="Мы здесь" onclick="goBookmark()"></button>
+<button class="return12" data-tip="К отметке · Alt+J" onclick="goBookmark()"><b id="where12"></b><span id="line12"></span></button>
+<section><button id="resume12" aria-label="Продолжить чтение" data-tip="Место чтения · Alt+Shift+J" onclick="jumpLine(s.resume)"></button>
 <button id="monitor" aria-label="Настроить экран" onclick="screenMenu()"></button>
-<button id="sendMap" aria-label="Показать карту игрокам" onclick="showPlayer()"></button>
+<button id="sendMap" aria-label="Показать карту игрокам" onclick="showPlayer()"></button></section>
 </div>
-<div id="soundControls" role="group" aria-label="Звук и медиа"></div></footer>
+<div id="levels12"></div><div id="soundControls" role="group" aria-label="Звук и медиа"></div></footer>
+<dialog id="arrange"></dialog><dialog id="history12"></dialog>
 <dialog id="quick"></dialog><input hidden type="file" accept="image/*" id="artFile" onchange="pasteFile(this.files[0]);this.value=''"><input hidden id="bring" type="file" accept=".json" onchange="importPerson(this.files[0]);this.value=''">
 <dialog id="loader" aria-label="Проекты"></dialog><input hidden id="archive" type="file" accept=".zip" onchange="inputFiles(this)"><input id="directory" hidden type="file" webkitdirectory multiple onchange="inputFiles(this)"><div class="status" id="toast" role="status"></div>
 <dialog id="screenBox"></dialog><dialog id="drawer"></dialog><dialog id="detail"></dialog>
 <input hidden type="file" id="restore" accept=".json" onchange="restore(this)">
-<dialog id="minor"></dialog><dialog id="helpPane"></dialog><button id="help7" aria-label="Руководство" onclick="help7Open(event)"></button><div id="hint7" role="tooltip" hidden></div><div id="pop7" hidden></div><script src="src/context.js"></script><script src="src/media.js"></script><script src="src/app.js"></script>
+<dialog id="minor"></dialog><dialog id="helpPane"></dialog><button id="help7" aria-label="Руководство" onclick="help7Open(event)"></button><div id="hint7" role="tooltip" hidden></div><div id="pop7" hidden></div><script src="src/context.js"></script><script src="src/media.js"></script><script src="src/scenes.js"></script><script src="src/console.js"></script><script src="src/workbench.js"></script><script src="src/tavern.js"></script><script src="src/app.js"></script>
 </body></html>

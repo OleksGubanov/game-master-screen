@@ -81,8 +81,8 @@ def check_workspace(page):
           const r=id=>$(id).getBoundingClientRect()
           return r('appPrefs').right<=r('mainMenu').left && r('projectMenu').right<=r('spaceBar').left &&
             r('spaceManage').right<=r('localClock').left && r('localClock').right>innerWidth-24 &&
-            r('bar').height===30 && r('main').bottom===r('playBar').top &&
-            r('playBar').height===36 && r('playBar').bottom===innerHeight
+            r('bar').height===38 && r('main').bottom===r('playBar').top &&
+            r('playBar').height===124 && r('playBar').bottom===innerHeight
         }"""), width
     page.set_viewport_size({"width": 1093, "height": 614})
     assert views() == ["book", "map", "people"]
@@ -123,7 +123,7 @@ def check_workspace(page):
     assert page.locator('[aria-label="Персонаж"]').input_value() == page.evaluate("s.current")
     workspace("Карта")
     assert views() == ["map"]
-    assert page.locator(".areaBody").evaluate("el=>el.clientHeight>innerHeight*.75")
+    assert page.locator(".areaBody").evaluate("el=>el.clientHeight>document.getElementById('main').clientHeight*.84")
     # Cancel a link, then explicitly choose a new neighbor. No implicit replacements.
     page.locator('[aria-label="К сценарию карты"]').click()
     page.locator('#spacesDialog [aria-label="Закрыть"]').click()
@@ -340,7 +340,7 @@ def check_workspace(page):
     # A pane must fit horizontally in any position, including the smallest
     # supported window. Vertical scrolling belongs to the pane, never the page.
     workspace("Ширма")
-    assert page.evaluate("views.length") == 15
+    assert page.evaluate("views.length") == 16
     for width, height in ((1366, 768), (1093, 614), (860, 540)):
         page.set_viewport_size({"width": width, "height": height})
         overflows = page.evaluate("""() => {
@@ -383,7 +383,7 @@ def check_workspace(page):
     page.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
     assert page.evaluate(positions) == previous
     assert page.evaluate("scrollY") == 0
-    print("OK  270 pane combinations, independent pins and scroll containment")
+    print("OK  288 pane combinations, independent pins and scroll containment")
     page.context.close()
     print("OK  Independent editors, navigation, note sync, workspace presets, join, undo and migration")
 
@@ -491,7 +491,7 @@ def check_linked(page):
     quick = page.locator('.area[data-path=p]')
     assert quick.get_attribute("data-view") == "sheet"
     assert page.evaluate("s.current===d.pcs[1].id && s.target===d.pcs[0].id && !$('spacesDialog').open")
-    assert quick.bounding_box()["y"] + quick.bounding_box()["height"] <= 578
+    assert quick.bounding_box()["y"] + quick.bounding_box()["height"] <= page.locator("#playBar").bounding_box()["y"]
     page.keyboard.press("Escape")
     assert page.evaluate("JSON.stringify(layout)") == original
     page.locator(".paragraph").first.click(button="right")
@@ -592,10 +592,10 @@ def check_media(page):
     page.locator('#soundControls [aria-label="Следующая композиция"]').click()
     page.wait_for_function("mediaEntry(mixer.track?.mediaId)?.name==='Лес.wav'&&mixer.track.currentTime>0")
     assert page.evaluate("""async ()=>{
-        const track=mixer.track,original=s.page,other=d.pages.find(p=>p.id!==original)
+        const track=mixer.track,original=s.page,queue=track.scene,other=d.pages.find(p=>p.id!==original)
         focusScene(other.id)
         nextTrack()
-        const paused=track===mixer.track&&track.paused&&track.scene===original
+        const paused=track===mixer.track&&track.paused&&track.scene===queue
         nextTrack()
         focusScene(original)
         return paused&&track===mixer.track&&!track.paused
@@ -641,7 +641,13 @@ def check_media(page):
     page.wait_for_function("stage.live?.kind==='map'")
     panel.get_by_text("Показать всем").click()
     page.wait_for_function("mixer.film&&!mixer.film.paused")
-    assert player.locator("canvas#slot").count() == 1 and page.evaluate("mixer.track.paused&&!mixer.film.muted")
+    assert player.locator("canvas#slot").count() == 1 and page.evaluate("!mixer.track.paused&&!mixer.film.muted")
+    page.get_by_label("Канал · Видео",exact=True).click()
+    assert page.evaluate("mixer.film.muted&&!mixer.film.paused&&!mixer.track.muted&&!mixer.track.paused")
+    page.get_by_label("Канал · Видео",exact=True).click()
+    assert page.evaluate("!mixer.film.muted&&!mixer.track.paused")
+    panel.get_by_label("Звук ролика").select_option("track")
+    assert page.evaluate("mixer.track.paused&&!mixer.film.muted")
     page.wait_for_function("stage.doc.querySelector('canvas#slot').getContext('2d').getImageData(10,10,1,1).data[0]>0")
     page.locator("#pauseFrame").click()
     page.wait_for_function("stage.paused&&mixer.film.paused")
@@ -679,6 +685,162 @@ def check_media(page):
 
 
 
+def check_tavern(page):
+    # Play through an interruption, a perception check and a split party.
+    page.get_by_text('Сыграть · Таверна', exact=True).click()
+    page.wait_for_selector('.outline12')
+    page.wait_for_function("mixer?.ready")
+    assert page.evaluate("sceneMaps(s.page).length===2&&s.boards[s.map].tokens.length===2")
+    assert page.locator('#spaceBar button:visible').all_inner_texts() == ['Ведение', 'Бой']
+    original = page.evaluate('spaces.active')
+    page.locator('#spaceManage').click()
+    page.locator('.spaceList').get_by_text('Карта', exact=True).click()
+    assert page.evaluate('spaces.active') == original
+    page.locator('#spacesDialog .planLeaf').click()
+    page.locator('#pop7').get_by_text('Разделить справа').click()
+    assert page.locator('#spacesDialog .planLeaf').count() == 2 and page.evaluate('spaces.active') == original
+    page.keyboard.press('Escape')
+    page.locator('#setup12').click()
+    page.locator('[name=style]').select_option('Этаж')
+    page.locator('#arrange button[type=submit]').click()
+    assert page.evaluate("mapInfo().style==='Этаж'")
+    page.locator('.paragraph').nth(4).locator('button').first.click()
+    assert page.evaluate("s.bookmark.id===d.pages[0].blocks[4].id")
+    page.evaluate("story(d.pages[1].id)")
+    page.keyboard.press("Alt+j")
+    page.wait_for_selector(".currentBlock")
+    assert "глухой удар" in page.locator(".currentBlock").inner_text()
+    assert page.locator(".currentBlock").evaluate("""el=>{
+     const a=el.getBoundingClientRect(),b=el.closest('.areaBody').getBoundingClientRect()
+     return a.bottom>b.top&&a.top<b.bottom
+    }""")
+    with page.expect_popup() as popup:
+        page.locator('#sendMap').click()
+    player=popup.value
+    page.wait_for_function("stage.live?.kind==='map'&&!stage.busy")
+    page.locator('[data-pad="0"]').click()
+    assert player.locator('.pulse12 i').count() == 1
+    assert not page.evaluate("s.boards[s.map].shown.length")
+    page.locator('[data-pin="0"]').click(button='right')
+    page.locator('#pop7').get_by_text('Передать · Ива',exact=True).click()
+    assert page.evaluate("s.cargo['сцена1/ключ']===d.pcs[0].id")
+    assert not page.locator('[data-pin="0"]').is_visible()
+    page.wait_for_function('!stage.busy')
+    page.locator('#cam12').click()
+    page.wait_for_function('stage.live?.camera?.uid&&!stage.busy')
+    page.locator('.mapActions [aria-label="Приблизить карту"]').click()
+    page.wait_for_function('stage.live?.camera?.rect.w<.97&&!stage.busy')
+    page.locator('#pauseFrame').click()
+    previous=page.evaluate('[stage.seq,stage.live.src.length]')
+    page.locator('.mapActions [aria-label="Приблизить карту"]').click()
+    assert page.evaluate('[stage.seq,stage.live.src.length]')==previous
+    page.locator('#pauseFrame').click()
+    page.wait_for_function('!stage.busy&&!stage.paused')
+    page.locator('.mapActions [aria-label="Вписать в область"]').click()
+    page.wait_for_function("stage.live?.camera?.rect.w>.98&&!stage.busy")
+    page.get_by_label('Отметить · Ива',exact=True).check()
+    page.locator('[data-pin="1"]').click()
+    page.wait_for_function("s.map==='этаж'&&!stage.busy")
+    assert page.evaluate("""s.boards.сцена1.tokens.length===1&&s.boards.этаж.tokens.length===3&&
+       s.boards.этаж.tokens.at(-1).id===d.pcs[0].id&&stage.live.id==='сцена1'""")
+    page.locator('#swap12').click()
+    page.wait_for_function("stage.live.id==='этаж'&&s.slotB.id==='сцена1'&&!stage.busy")
+    page.locator('[data-pad="1"]').click()
+    page.wait_for_function('!stage.busy')
+    assert page.evaluate("s.boards.этаж.tokens.every(t=>!t.hidden)")
+    page.locator('[data-pad="2"]').click()
+    assert page.evaluate("s.boards.этаж.tokens.filter(t=>t.hidden).length===2")
+    page.locator('#pad12 [aria-label="Отменить видимость"]').click()
+    assert page.evaluate("s.boards.этаж.tokens.every(t=>!t.hidden)")
+    page.wait_for_function('!stage.busy')
+    page.locator('#swap12').click()
+    page.wait_for_function("stage.live.id==='сцена1'&&!stage.busy")
+    assert page.evaluate("!!stage.live.camera&&!stage.live.camera.uid")
+    page.locator('#swap12').click()
+    page.wait_for_function("stage.live.id==='этаж'&&!stage.busy")
+    # Exclude a private token even when it matches a public tag.
+    page.locator('.treeToken').filter(has_text='Стрелок').click(button='right')
+    page.locator('#pop7').get_by_text('Теги и свойства токена',exact=True).click()
+    page.locator('#arrange input[name=private]').check()
+    page.locator('#arrange button[type=submit]').click()
+    page.locator('[data-pad="1"]').click()
+    page.wait_for_function('!stage.busy')
+    assert page.evaluate("""hitSet(s.map,{filter:'Разбойник'}).length===1&&
+        secret(s.map,'a_'+d.people[2].id)""")
+    page.locator('.treeToken').filter(has_text='Главарь').locator('button').first.click()
+    old=page.evaluate("JSON.stringify(resolveObject(s.active))")
+    page.keyboard.press('g')
+    page.mouse.move(550,300)
+    page.keyboard.press('Escape')
+    assert page.evaluate("JSON.stringify(resolveObject(s.active))")==old
+    page.keyboard.press('r')
+    page.mouse.move(650,330)
+    page.keyboard.press('Enter')
+    assert page.evaluate('resolveObject(s.active).angle!==0')
+    page.evaluate("mapPreferences()")
+    for shape in ("iso","hex"):
+        page.get_by_label('Форма сетки').select_option(shape)
+        page.evaluate("board().visible=true;paint()")
+        assert page.evaluate('board().shape')==shape
+    page.keyboard.press('Escape')
+    page.locator('#spaceBar').get_by_text('Бой',exact=True).click()
+    assert page.evaluate("s.page==='лист1'&&s.map==='этаж'")
+    page.locator('#spaceBar').get_by_text('Ведение',exact=True).click()
+    page.locator('[aria-label="Настроить быструю кнопку"]').click()
+    page.locator('#arrange input[name=title]').fill('Отступление')
+    page.locator('#arrange input[name=panel]').fill('Сражение')
+    page.get_by_label('Действие',exact=True).select_option('hide')
+    page.get_by_label('Группа или теги',exact=True).fill('Враг')
+    page.locator('#arrange button[type=submit]').click()
+    page.locator('#pad12').get_by_text('Отступление',exact=True).click()
+    assert page.evaluate("s.boards.этаж.tokens.filter(t=>t.hidden||secret(s.map,'a_'+t.id)).length===2")
+    page.locator('#standby12').click()
+    page.locator('#history12 .strip12').last.get_by_text('Ива',exact=True).click()
+    assert page.evaluate("stage.live.id==='этаж'&&s.slotB.kind==='face'")
+    page.wait_for_function('!stage.busy')
+    page.keyboard.press('Alt+x')
+    page.wait_for_function("stage.live.kind==='face'&&s.slotB.id==='этаж'")
+    page.locator('#swap12').click()
+    page.wait_for_function("stage.live.id==='этаж'")
+    import base64
+    page.locator('#standby12').click()
+    page.locator('#history12 input[type=file]').set_input_files({
+        'name':'Искра.gif','mimeType':'image/gif',
+        'buffer':base64.b64decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==')})
+    assert page.evaluate("stage.live.id==='этаж'&&s.slotB.kind==='image'")
+    page.locator('#swap12').click()
+    page.wait_for_function("stage.live.kind==='image'&&!stage.busy")
+    assert player.locator('#slot').evaluate('el=>el.naturalWidth===1')
+    page.locator('#swap12').click()
+    page.wait_for_function("stage.live.id==='этаж'&&!stage.busy")
+    assert page.evaluate("""async ()=>{
+        const roundtrip=await parsePack(await compile(draft(d)))
+        prepareObjects(roundtrip)
+        const fresh=normalize(roundtrip,null)
+        const ok=fresh.director.pages.лист1.pads.at(-1).title==='Отступление'&&
+             fresh.boards.сцена1.tokens.length===2&&fresh.boards.этаж.tokens.length===2&&
+             Object.keys(fresh.cargo).length===0
+        dispose(roundtrip)
+        return ok
+    }""")
+    page.evaluate("openView('sheet')")
+    page.locator('[aria-label="Встроить окно"]').click()
+    page.locator('#pop7 button').nth(1).click()
+    assert page.locator('[data-path=p]').count()==0
+    assert page.locator('[data-view=sheet]').count()==1
+    player.close()
+    page.wait_for_function('!win')
+    page.reload()
+    page.locator("#projects").get_by_text("Играть",exact=True).click()
+    page.wait_for_selector('.outline12')
+    page.wait_for_function("mixer?.ready&&describeSlot(s.slotB)?.name==='Искра.gif'")
+    assert page.evaluate("""s.map==='этаж'&&s.cargo['сцена1/ключ']===d.pcs[0].id&&s.bookmark.id&&
+       sceneInfo().pads.at(-1).title==='Отступление'&&!win&&!audioActive()""")
+    page.context.close()
+    print("OK  Tavern, spatial links, inventory, pause, camera crop, two slots, pulses, action panels, bookmark, tabs and docking")
+
+
+
 def check(browser, tmp):
     errors = []
     network = []
@@ -693,6 +855,7 @@ def check(browser, tmp):
         page.wait_for_selector("#projects h3")
         return page
 
+    check_tavern(open_app())
     check_linked(open_app())
     check_workspace(open_app())
     check_project_switch(open_app())

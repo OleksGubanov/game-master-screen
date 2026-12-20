@@ -1,7 +1,7 @@
 'use strict'
 // Ссылки принадлежат партии. Узлы раскладки хранят только тип окна и геометрию.
 const objectKinds={scene:'Сцена',map:'Карта',person:'Персонаж',token:'Жетон',pin:'Точка',block:'Абзац',card:'Карточка',event:'Событие'}
-const linkedTypes={map:'map',mini:'map',people:'map',pins:'map',sheet:'person',book:'scene',properties:'*',media:'scene'}
+const linkedTypes={outline:'map',map:'map',mini:'map',people:'map',pins:'map',sheet:'person',book:'scene',properties:'*',media:'scene'}
 function localIds(items,prefix,identity){
  const used=new Set()
  for(const item of items){
@@ -130,7 +130,7 @@ function focusScene(id,map=s.lastMaps[id]||d.book[id].map){
  s.page=id;s.reading=id;s.map=map;s.lastMaps[id]=map
  selected=null;pinIndex=-1
  chooseObject('scene',id,'',false)
- paint()
+ markedTokens.clear();recallTab();paint()
 }
 function activePoint(){
  const ref=s.active
@@ -290,7 +290,7 @@ function objectActions(e){
 // Временная область не изменяет дерево и закрывается без отмены правок.
 let peek=null
 function mapEntryMenu(e,id){
- ctx7(e,[['Карта в работу',()=>focusScene(d.m[id].page,id),'layers'],
+ ctx7(e,[['Карта в работу',()=>focusScene(mapInfo(id).scene,id),'layers'],
   ['Свойства карты',()=>{chooseObject('map',id);openView('properties')},'controls'],
   ['Закрепить для возврата',()=>{s.pinned=id;s.follow=false;paint()},'pin'],
   ['Показать карту игрокам',()=>present('map',id),'tv']])
@@ -328,7 +328,7 @@ function openView(type,select,after){
  }
  const count=choices.length
  const path=origin.dataset.path
- const method=dock['open_'+type]||(['sheet','cards','properties','media'].includes(type)?'peek':'space')
+ const method=dock['open_'+type]||(['sheet','cards','properties','media','outline'].includes(type)?'peek':'space')
  if(method!=='ask'){
   if(method==='space'&&count)choices[0][1]()
   else if(method==='new')createSpace(type)
@@ -354,7 +354,7 @@ function destinationSettings(){
  const choices=[['peek','Временно справа'],['space','Готовая раскладка'],['right','Разделить справа'],['below','Разделить снизу'],['new','Новое пространство'],['ask','Спрашивать']]
  return '<div class="k">Если свободного окна нет</div><div class="destinationGrid">'+['sheet','cards','book','map','properties','media','notes','toc'].map(type=>{
   const name=editors[type].title
-  return `<label>${name}${option(choices,dock['open_'+type]||(['sheet','cards','properties','media'].includes(type)?'peek':'space'),"dock.open_"+type+"=this.value;storeDock()","Открытие · "+name)}</label>`
+  return `<label>${name}${option(choices,dock['open_'+type]||(['sheet','cards','properties','media','outline'].includes(type)?'peek':'space'),"dock.open_"+type+"=this.value;storeDock()","Открытие · "+name)}</label>`
  }).join('')+'</div>'
 }
 function quickScenes(e){
@@ -373,7 +373,7 @@ function spaceContext(e,index){
   spaces.active=spaces.items.indexOf(active);persistLayout();spaceBar()
  }
  ctx7(e,[['Создать копию',()=>duplicateSpace(index),'copy'],
-  ['Переименовать',()=>{switchSpace(index);manageSpaces();$('spaceName').select()},'pen'],
+  ['Переименовать',()=>{manageSpaces(index);$('spaceName').select()},'pen'],
   ...(index?[['Переместить влево',()=>move(-1),'left']]:[]),
   ...(index<spaces.items.length-1?[['Переместить вправо',()=>move(1),'right']]:[]),
   ['Управление пространствами',manageSpaces,'gear']])
@@ -386,33 +386,6 @@ function duplicateSpace(index,name){
  const i=spaces.items.push({name:name||uniqueName(item.name.slice(0,24)+' · копия'),tree})-1
  $('spacesDialog').close();switchSpace(i)
 }
-function spaceDiagram(tree){
- if(!tree.axis)return `<span data-tip="${editors[tree.type].title}">${svg(editors[tree.type].icon)}</span>`
- return `<div style="flex-direction:${tree.axis==='x'?'row':'column'}"><div style="flex:${tree.ratio}">${spaceDiagram(tree.a)}</div><div style="flex:${1-tree.ratio}">${spaceDiagram(tree.b)}</div></div>`
-}
-function manageSpaces(){
- const name=spaces.items[spaces.active].name
- modal('spacesDialog','Рабочие пространства',`<div class="spaceGrid">
- <section><div class="k">На панели</div><div class="spaceList">${spaceList()}</div></section>
- <section><div class="diagram">${spaceDiagram(layout)}</div>
- <form onsubmit="event.preventDefault();saveSpace(false)">
- <div class="spaceLine"><input id="spaceName" aria-label="Название" value="${esc(name)}" required maxlength="32">
- <button id="moveLeft" type="button" aria-label="Переместить раскладку влево" onclick="moveSpace(-1)" ${spaces.active===0?'disabled':''}>${svg('left')}</button>
- <button id="moveRight" type="button" aria-label="Переместить раскладку вправо" onclick="moveSpace(1)" ${spaces.active===spaces.items.length-1?'disabled':''}>${svg('right')}</button></div>
- <p id="spaceError" role="alert"></p>
- <div class="bar"><button class="tiny" type="submit">Переименовать</button><button class="tiny" type="button" onclick="saveSpace(true)">Создать копию</button>
- ${spaces.items.length>1?iconBtn('x','Удалить раскладку','removeSpace()','danger push'):''}</div></form>
- <hr><div class="k">Создать из шаблона или окна</div>
- <div class="spaceLine"><select id="spacePreset" aria-label="Основа пространства" onchange="previewSpace(this)">
- <optgroup label="Три створки">${Object.entries(presets).map(([key,[name]])=>`<option value="${key}">${name}</option>`).join('')}</optgroup>
- <optgroup label="Одно окно">${views.map(([key,title])=>`<option value="${key}">${title}</option>`).join('')}</optgroup></select>
- ${btn('Создать пространство',"createSpace($('spacePreset').value)",'tiny primary')}</div></section></div>`)
-}
-function previewSpace(select){
- $('spacesDialog').querySelector('.diagram').innerHTML=spaceDiagram(newSpace(select.value).tree)
-}
-
-
 // Быстрый выбор меняет ровно одно значение. ПКМ открывает команды предмета.
 function enableChoiceSearch(menu){
  const rows=[...menu.querySelectorAll('button')]
