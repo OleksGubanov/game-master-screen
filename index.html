@@ -1,16 +1,17 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма мастера · 26.9.1</title>
 <link rel="stylesheet" href="src/styles.css">
-<header id="bar" hidden>
+<header id="bar" hidden oncontextmenu="if(!event.target.closest('button'))appMenu(event)">
 <button id="mainMenu" aria-label="Меню ширмы" data-tip="Проекты, партия и настройки приложения" onclick="appMenu(event)"></button><strong id="brand"></strong>
+<div class="spaceSwitch"><nav id="spaceBar" aria-label="Рабочие пространства"></nav><button id="spaceManage" aria-label="Рабочие пространства" data-tip="Копировать, переименовать или удалить раскладку" onclick="manageSpaces()">•••</button></div>
 <button id="moment" data-tip="Вернуться к отметке «Мы здесь»" onclick="goBookmark()"></button>
-<button id="pinSlot" data-tip="Вернуть закреплённую карту игрокам" onclick="restoreMap()"></button>
+<button id="pinSlot" aria-label="Вернуть карту" data-tip="Вернуть закреплённую карту игрокам" onclick="restoreMap()"></button>
 <div class="liveDock"></div>
 <div class="bar push"><span id="autosave"></span>
 <button id="eventBtn" data-tip="Записать событие" onclick="eventBox()"></button>
-<button id="editBtn" onclick="toggleEdit()">Правка</button>
+<button id="editBtn" aria-label="Переключить режим игры и правки" onclick="toggleEdit()">Правка</button>
 </div></header>
-<dialog id="storageBox"></dialog><dialog id="prefs"></dialog><dialog id="give"></dialog><dialog id="noteBox"></dialog>
+<dialog id="spacesDialog"></dialog><dialog id="storageBox"></dialog><dialog id="prefs"></dialog><dialog id="give"></dialog><dialog id="noteBox"></dialog>
 <dialog id="propertiesDialog"></dialog>
 <main id="home"><section class="welcome">
 <div class="frontart"><div class="mark"></div><div class="k">Windows · Electron &nbsp; / &nbsp; 26.9.1</div><h1>Ширма мастера</h1><p>Карты &nbsp; · &nbsp; Сценарий &nbsp; · &nbsp; Герои</p></div>
