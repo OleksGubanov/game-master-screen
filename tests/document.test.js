@@ -24,16 +24,6 @@ test('Saving is atomic and rejects stale revisions, invalid data and other exten
   assert.deepEqual(await fs.readdir(dir), [name])
 })
 
-test('Calendar version and Windows outputs agree', async () => {
-  const pkg = require('../package.json')
-  assert.match(pkg.version, /^\d{2}\.\d+\.\d+$/)
-  for (const name of ['index.html', 'src/app.js']) {
-    assert.ok((await fs.readFile(path.join(__dirname,'..',name),'utf8')).includes(pkg.version))
-  }
-  assert.deepEqual(pkg.build.win.target,['nsis','zip'])
-  assert.deepEqual(pkg.build.fileAssociations.map(x=>x.ext),['gmadv'])
-})
-
 const { storage, profileMode } = require('../src/storage')
 
 test('Recent documents persist, deduplicate and clear independently of backups', async t => {
@@ -42,9 +32,10 @@ test('Recent documents persist, deduplicate and clear independently of backups',
   const lib = storage(dir)
   const files = Array.from({ length: 12 }, (_, i) => path.join(dir, String(i), 'Мыс.gmadv'))
   await Promise.all(files.map(file => lib.remember(file)))
-  await lib.remember(files[2])
+  const current = await lib.remember(files[2])
   const { recent } = await storage(dir).list()
   assert.equal(recent.length, 10)
+  assert.equal(recent[0].id, current)
   assert.equal(recent[0].file, files[2])
   assert.equal(new Set(recent.map(x => x.file)).size, 10)
   await lib.forget(recent[0].id)

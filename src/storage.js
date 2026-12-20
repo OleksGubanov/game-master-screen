@@ -68,11 +68,13 @@ function storage(root) {
     tail = operation.catch(() => {})
     return operation
   }
-  function remember(file) {
-    return change(state => {
-      state.recent = [{ id: randomUUID(), file, time: Date.now() },
+  async function remember(file) {
+    const id = randomUUID()
+    await change(state => {
+      state.recent = [{ id, file, time: Date.now() },
         ...state.recent.filter(item => !sameFile(item.file, file))].slice(0, maxRecent)
     })
+    return id
   }
   function forget(id) {
     return change(state => {

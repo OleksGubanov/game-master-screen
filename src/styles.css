@@ -438,6 +438,18 @@ dialog .inner{margin:4px 4px 6px;padding:16px}
 #bar #projectMenu{max-width:clamp(145px,20vw,300px);padding-inline:8px}
 #brand{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #projectMenu .ic7:last-child{width:13px}
+#loader.quickProjects[open]{display:flex;flex-direction:column;gap:8px;margin:0;inset:36px auto auto 64px;padding:6px 8px 10px;width:min(405px,100vw - 72px);max-height:calc(100dvh - 46px);border:1px solid var(--line);border-radius:10px}
+#loader.quickProjects::backdrop{background:#0d232635}
+.quickProjects .flow{padding-left:8px}
+.quickProjects .choices{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.quickProjects .choices button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;padding:8px 10px;border:0;background:transparent;font-size:14px}
+.quickProjects .choices button[aria-current]{background:var(--soft)}
+.quickProjects .choices button[aria-current] b:before{content:'✓ ';color:var(--green)}
+.quickProjects .choices button:hover{background:#d3e6dc}
+.quickProjects .choices button:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.quickProjects .choices small{display:block;font-size:12px;font-weight:400}
+.quickProjects .bar{border-top:1px solid var(--line);padding-top:9px}
+.quickProjects .feedback:empty,.quickProjects #help7{display:none}
 #bar #editBtn{color:#153a35;background:#ffdb8c}
 #bar #autosave{color:#ffdb8c;white-space:nowrap;font-size:12px}
 #localClock{margin-left:auto;padding:0 6px 0 10px;font-size:14px;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}

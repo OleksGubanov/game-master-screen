@@ -37,6 +37,10 @@ def check_workspace(page):
     assert page.locator("#brand").inner_text() == page.evaluate("d.a.title")
     page.locator("#projectMenu").click()
     assert page.locator("#loader").is_visible()
+    page.locator("#loader [aria-current=true]").click()
+    assert not page.locator("#loader").is_visible()
+    page.locator("#projectMenu").click()
+    page.locator("#loader").get_by_text("Управление проектами", exact=True).click()
     page.locator("#loader .project").get_by_text("Играть", exact=True).click()
     assert not page.locator("#loader").is_visible()
     page.locator("#appPrefs").click()
@@ -376,6 +380,97 @@ def check_workspace(page):
     print("OK  Independent editors, navigation, note sync, workspace presets, join, undo and migration")
 
 
+def check_project_switch(page):
+    page.set_viewport_size({"width": 1093, "height": 614})
+    page.get_by_text("Из шаблона", exact=True).click()
+    page.locator("#studio").get_by_text("Сохранить", exact=True).click()
+    page.wait_for_selector("#board")
+    local_id = page.evaluate("d.a.id")
+    page.locator("#spaceBar").get_by_text("Записи", exact=True).click()
+    notes = page.locator("[data-notes]")
+    notes.fill("Первая партия")
+    with page.expect_popup() as popup:
+        page.locator("#sendMap").click()
+    player = popup.value
+    page.wait_for_function("stage.live?.kind==='map'&&!stage.busy")
+    page.locator("#pauseFrame").click()
+    before = page.evaluate("[d.a.id,stage.seq,stage.live.id,stage.paused]")
+    assert before[3]
+    # Electron supplies two equally named files. Only one is available.
+    disk_id = page.evaluate("""async () => {
+      const other=sample(true)
+      const bytes=new Uint8Array(await (await makeZip(await compile(other))).arrayBuffer())
+      const name=d.a.title+'.gmadv'
+      const recent=['A','B'].map(id=>({id,name,file:id+':/Игры/'+name}))
+      window.desktop={
+        read:async ({recent})=>{
+          if(recent==='B')throw Error('Файл недоступен')
+          return {key:'document1',name,bytes}
+        },
+        storage:async ()=>({recent,backups:[]}),
+        remember:async ()=>'A'
+      }
+      await refreshDisk()
+      return other.a.id
+    }""")
+    assert disk_id != local_id
+    menu = page.locator("#loader")
+    open_menu = page.locator("#projectMenu")
+    choices = menu.locator(".choices button")
+    target = choices.filter(has_text="A:/Игры/")
+    page.evaluate("eventBox()")
+    page.fill("#eventText", "Событие в работе")
+    page.evaluate("openDocument({recent:'A'})")
+    assert page.locator("#eventText").input_value() == "Событие в работе"
+    page.keyboard.press("Escape")
+    page.locator("#noteBox .confirmLocal .danger").click()
+    open_menu.click()
+    assert "Черновик" in choices.first.inner_text()
+    assert choices.count() == 3
+    page.evaluate("""() => {
+      const read = desktop.read
+      desktop.read=key=>new Promise(resolve=>{
+        window.finishRead=()=>{desktop.read=read; resolve(read(key))}
+      })
+    }""")
+    target.click()
+    page.keyboard.press("Escape")
+    assert not menu.is_visible()
+    page.evaluate("finishRead()")
+    open_menu.click()
+    choices.filter(has_text="B:/Игры/").click()
+    menu.get_by_text("Файл недоступен", exact=True).wait_for()
+    target.click()
+    menu.locator(".confirmLocal").get_by_text("Нет", exact=True).click()
+    page.wait_for_function("!loading")
+    page.evaluate("() => { window.originalWrite=Storage.prototype.setItem; Storage.prototype.setItem=()=>{throw Error('quota')} }")
+    target.click()
+    menu.locator(".confirmLocal .primary").click()
+    menu.get_by_text("Не удалось сохранить партию", exact=False).wait_for()
+    page.evaluate("() => { Storage.prototype.setItem=window.originalWrite }")
+    assert page.evaluate("[d.a.id,stage.seq,stage.live.id,stage.paused]") == before
+    assert player.locator("#slot").is_visible() and notes.input_value() == "Первая партия"
+    target.click()
+    menu.locator(".confirmLocal .primary").click()
+    page.wait_for_function("id=>!loading&&d.a.id===id", arg=disk_id)
+    assert not player.locator("#slot").is_visible()
+    assert page.evaluate("!stage.live&&!stage.busy&&!stage.paused&&!stage.history.length")
+    assert notes.input_value() == ""
+    notes.fill("Вторая партия")
+    open_menu.click()
+    assert target.count() == 1 and target.get_attribute("aria-current") == "true"
+    choices.filter(has_text="Черновик").click()
+    page.wait_for_function("id=>!loading&&d.a.id===id", arg=local_id)
+    assert notes.input_value() == "Первая партия"
+    assert not player.locator("#slot").is_visible()
+    open_menu.click()
+    target.click()
+    page.wait_for_function("id=>!loading&&d.a.id===id", arg=disk_id)
+    assert notes.input_value() == "Вторая партия"
+    page.context.close()
+    print("OK  Project switch, matching titles, cancellation, read and save failures, paused player")
+
+
 def check(browser, tmp):
     errors = []
     network = []
@@ -391,6 +486,7 @@ def check(browser, tmp):
         return page
 
     check_workspace(open_app())
+    check_project_switch(open_app())
     page = open_app()
     page.get_by_text("Из шаблона", exact=True).click()
     assert page.locator("#studio").get_by_text("Сохранить как…", exact=True).count() == 0

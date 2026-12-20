@@ -24,10 +24,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: npm test
+        env:
+          GMS_VERSION_BASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before || '' }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -87,25 +90,17 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Проверить смену версии в main
+      - name: Проверить тег выпуска
         id: version
-        env:
-          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           version=$(node -p 'require("./package.json").version')
-          [[ "$version" =~ ^[0-9]{2}\.[0-9]+\.[0-9]+$ ]]
-          git cat-file -e "$BEFORE^{commit}"
-          if git cat-file -e "$BEFORE:package.json" 2>/dev/null; then
-            previous=$(git show "$BEFORE:package.json" | jq -er .version)
-            if [[ "$previous" == "$version" ]]; then
-              echo "Версия $version не изменилась, выпуск пропущен"
-              exit 0
-            fi
-            [[ "$(printf '%s\n' "$version" "$previous" | sort -V | tail -1)" == "$version" ]] || exit 1
-          fi
           tag="v$version"
           if git show-ref --verify --quiet "refs/tags/$tag"; then
+            if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$GITHUB_SHA" ]]; then
+              echo "::error::Тег $tag занят другим коммитом. Повысьте номер версии."
+              exit 1
+            fi
             echo "Тег $tag уже существует, сохраняем исходный выпуск"
             exit 0
           fi
@@ -130,7 +125,9 @@ jobs:
             mv "$asset" "GameMasterScreen_${asset#Ширма_мастера_}"
           done
           sha256sum *_Setup.exe *_Portable.zip > SHA256.txt
+          git log -1 --format=%s > release.md
+          printf '\nWindows x64. Для установки скачайте Setup.exe. Для запуска без установки распакуйте Portable.zip целиком и откройте «Ширма мастера.exe». Файлы приключений имеют расширение .gmadv.\n' >> release.md
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Ширма мастера ${TAG#v}" --generate-notes \
-            --notes 'Windows x64. Для установки скачайте Setup.exe. Для запуска без установки распакуйте Portable.zip целиком и откройте «Ширма мастера.exe». Файлы приключений имеют расширение .gmadv.' \
+            --notes-file release.md \
             *_Setup.exe *_Portable.zip SHA256.txt
