@@ -2,7 +2,11 @@
 
 Автономное приложение Windows x64 на Electron для настольных ролевых игр. На одном экране мастер готовит карту, читает сценарий и раздаёт карточки. На втором игроки видят выбранный мастером участок карты с участниками, иллюстрацию, GIF или видео.
 
-**26.16.0 · Компоновщик экрана, панели и папки проекта** · [Скачать последнюю версию для Windows](https://github.com/OleksGubanov/game-master-screen/releases/latest) · [Все выпуски](https://github.com/OleksGubanov/game-master-screen/releases) · [Тестовые сборки](https://github.com/OleksGubanov/game-master-screen/actions) · [План](docs/ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Версии](VERSIONING.md)
+**26.16.1 · Аудит интерфейса и план переработки** · [Скачать последнюю версию для Windows](https://github.com/OleksGubanov/game-master-screen/releases/latest) · [Все выпуски](https://github.com/OleksGubanov/game-master-screen/releases) · [Тестовые сборки](https://github.com/OleksGubanov/game-master-screen/actions) · [План](docs/ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Версии](VERSIONING.md)
+
+[Аудит 26.16.1 с 279 снимками](docs/ux-26.16/README.md) · [Схема связей](docs/ux-26.16/FLOW.md) · [Десять приоритетов](docs/ux-26.16/PRIORITIES.md). Пакет документации сохраняет поведение 26.16.0.
+
+**Перед игрой.** Личную карточку можно показать одним нажатием «На экран». Пока не введена дополнительная защита, проверяйте получателя. Для скрытия Alt+H верните фокус на стол мастера вне ввода, диалогов и активного жеста. Проверьте результат на экране игроков.
 
 ## Что попробовать в 26.16.0
 
