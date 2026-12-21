@@ -4,6 +4,8 @@
 
 **26.16.2 · Предложения по развитию интерфейса** · [Скачать последнюю версию для Windows](https://github.com/OleksGubanov/game-master-screen/releases/latest) · [Все выпуски](https://github.com/OleksGubanov/game-master-screen/releases) · [Тестовые сборки](https://github.com/OleksGubanov/game-master-screen/actions) · [План](docs/ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Версии](VERSIONING.md)
 
+[ТЗ 26.17 · Скрытие экрана и защита секретов](docs/SPEC-26.17.md) — проект на согласование. [Версия для чтения в PDF](docs/SPEC-26.17.pdf).
+
 План десяти обновлений по принципам Blender и OBS — [PDF с макетами](docs/GMS_Blender_OBS.pdf) и [требования в Markdown](docs/GMS_Blender_OBS.md).
 
 [Аудит 26.16.1 с 279 снимками](docs/ux-26.16/README.md) · [Схема связей](docs/ux-26.16/FLOW.md) · [Десять приоритетов](docs/ux-26.16/PRIORITIES.md). Пакет документации сохраняет поведение 26.16.0.
