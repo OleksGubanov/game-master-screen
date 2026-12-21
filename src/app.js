@@ -2340,9 +2340,11 @@ function view(){
 // Общие команды, меню типа окна и локальные закрепления.
 function dockPopup(e,items,caption){
  const anchor=e.currentTarget
- const pos=(anchor.classList.contains('parked17')?anchor.parentElement.querySelector('.more17'):anchor).getBoundingClientRect()
+ const trigger=anchor.classList.contains('parked17')?anchor.parentElement.querySelector('.more17'):anchor
+ const pos=trigger.getBoundingClientRect()
  ctx7(e,items)
  const box=contextPopup
+ box.origin17={trigger,pos}
  box.className='selectorMenu'
  if(caption){
   const title=document.createElement('div');title.className='menuCaption';title.textContent=caption;box.prepend(title)
@@ -2982,6 +2984,7 @@ function pinMenu(e,j){
  let p=d.m[mapId()].points[j];ctx7(e,[...tokenMenu(e,mapId(),'p_'+p.id),['Выбрать',()=>focusPin(j)],...(p.open?[['Открыть · '+d.groups[p.open].title,()=>{focusPin(j);openDeck(p.open)},'cards']]:p.go?[['Перейти на карту',()=>mapTo(p.go)]]:[])])
 }
 function ctx7(e,items){
+ contextPopup.origin17=null
  e.preventDefault();let el=contextPopup;el.scrollTop=0;el.className="";el.innerHTML='';el.hidden=false
  if(!editing)items=items.filter(([,fn,icon])=>icon!=='author')
  const owner=e.target.closest('dialog')||document.body
@@ -3551,7 +3554,17 @@ document.addEventListener('mouseover',hint7For)
 document.addEventListener('focusin',e=>{if(keyboard7)hint7For(e)})
 document.addEventListener('mouseout',e=>{if(anchor7&&!anchor7.contains(e.relatedTarget))removeTip()})
 document.addEventListener('focusout',removeTip)
-document.addEventListener('scroll',e=>{removeTip();if(!contextPopup.contains(e.target))contextPopup.hidden=true},true)
+document.addEventListener('scroll',e=>{
+ removeTip()
+ if(contextPopup.hidden||contextPopup.contains(e.target))return
+ // A pending scroll from revealing a focused button can arrive after its click.
+ const origin=contextPopup.origin17
+ if(origin?.trigger.isConnected){
+  const now=origin.trigger.getBoundingClientRect()
+  if(now.x===origin.pos.x&&now.y===origin.pos.y)return
+ }
+ contextPopup.hidden=true
+},true)
 let keyboard7=false
 document.addEventListener('pointerdown',e=>{keyboard7=false;removeTip();if(!e.target.closest('#pop7'))contextPopup.hidden=true},true)
 window.addEventListener('blur',()=>{heldSpace=false;removeTip()})

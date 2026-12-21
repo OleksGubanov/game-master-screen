@@ -37,12 +37,14 @@ def check_adaptive(page):
             row=>row.scrollWidth<=row.clientWidth+1&&row.scrollHeight<=row.clientHeight+1)
         }"""),(w,height)
     # A custom split must retain a usable mode selector and the same roll parameters.
-    page.locator('[data-module=roll]').evaluate("e=>e.style.flex='0 0 8rem'")
+    page.locator('[data-module=roll]').evaluate("e=>e.style.flex='0 0 5.5rem'")
     page.wait_for_selector('#roll15 .more17')
     assert page.get_by_label('Режим на пульте').evaluate(
         "e=>e.clientWidth>=e.closest('.unit16').clientWidth*.9")
     assert not page.locator('#roll15').get_by_text('d100', exact=True).is_visible()
-    roll_from_panel(page, 'd100')
+    page.locator('#roll15 .more17').click()
+    page.locator('[data-module=roll]').dispatch_event('scroll')
+    page.locator('#pop7').get_by_text('Бросить d100', exact=True).click()
     assert page.evaluate("lastDice.args[0]===100 && lastDice.args[1]===4")
     page.keyboard.press('Escape')
     page.locator('#spaceBar').get_by_text("За столом",exact=True).click()
