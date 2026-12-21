@@ -34,6 +34,8 @@
 
 ## 26.17.1 · Узкая панель бросков
 
+**Выпущено 21 декабря 2026.** [Коммит 13d77c5](https://github.com/OleksGubanov/game-master-screen/commit/13d77c577937bbd3a987eac70addccad2521ea5c) · [Проверка и сборка Windows](https://github.com/OleksGubanov/game-master-screen/actions/runs/50845469046) · [Установщик, ZIP и контрольные суммы](https://github.com/OleksGubanov/game-master-screen/releases/tag/v26.17.1). Проверены сценарии интерфейса, запуск обеих поставок и контрольные суммы опубликованных файлов.
+
 [Пакет 26.17.0](https://github.com/OleksGubanov/game-master-screen/commit/c11352ba0255253a9ca079a774ca548b4bb7ccec) попал в main. [Проверка](https://github.com/OleksGubanov/game-master-screen/actions/runs/50843849327) остановила выпуск до сборки Windows. После деления пульта тест искал d6 среди постоянно видимых кнопок. На узкой панели эта команда доступна через «Ещё», а поле выбора режима сжималось до стрелки.
 
 В 26.17.1 отвели режиму отдельную строку при нехватке места. Проверяем количество и результат броска через обе точки входа. [Описание и снимки интерфейса](INTERFACE-26.17.md).

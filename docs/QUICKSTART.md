@@ -1,5 +1,7 @@
 # First session
 
+**[26.17.1 for Windows](https://github.com/OleksGubanov/game-master-screen/releases/tag/v26.17.1)** · Your existing layouts are preserved. In **Бой**, pick a count and a roll mode. When the dice panel is narrow, choose a die under **Ещё**. If you have a custom console and want the new combat layout, select **Для боя** in the console settings for that workspace.
+
 **26.17.0** · Start **Сыграть · Таверна**. Resize a pane to see secondary commands under **Ещё**. Use **F2 → … → Редактор · Карты и точки** in the map pane. Select a marker to focus its fields or drag it to change the coordinates. In **Компоновщик экрана**, publish a draft with **Показать макет игрокам**. [Screenshots and workflow](INTERFACE-26.17.md).
 
 **26.16.0** · Use **+ → Режиссёрская** for the audience layout. Drag a divider, select a source in the top-left corner and click **В эфир**. For audio routing open **+ → Материалы**, select a folder and assign a channel. Hover the map and press B, L or C to select, Shift to add, Ctrl to subtract, A to clear and W to return to the pointer. **+ → Броски** opens dice and roll history. See the [illustrated walkthrough](ZONES.md).
