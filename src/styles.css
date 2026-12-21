@@ -372,10 +372,9 @@ dialog .inner{margin:4px 4px 6px;padding:16px}
 .mapShell.autoMap{flex:1;min-height:125px}
 .autoMap .mapZone{min-height:0}
 .autoMap .mapZone :is(#viewport,[data-local=viewport]){
- container-type:size;flex:1;align-self:stretch;max-height:none;min-height:0;display:grid;place-items:center;
- grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);background:#e6ebe3
+ container-type:size;flex:1;align-self:stretch;max-height:none;min-height:0;display:block;background:#e6ebe3
 }
-.autoMap :is(#frame,[data-local=frame]){width:min(100%,calc(100cqh * var(--aspect)))!important}
+.autoMap :is(#frame,[data-local=frame]){width:calc(max(100%,100cqh * var(--aspect)) * var(--zoom,1));aspect-ratio:var(--aspect);margin:0}
 .mapZone:is([data-edge=left],[data-edge=right]) .toolShelf{flex-wrap:nowrap;overflow:auto;max-height:100%;scrollbar-width:thin}
 .toolShelf .icBtn{flex:none}
 .areaBody [data-local=broadcast]{color:#842442;font-weight:700;font-size:12px;margin-right:4px}

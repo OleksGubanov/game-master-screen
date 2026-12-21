@@ -54,8 +54,9 @@ function recoverScenes(D,x,y){
  if(D.a.tavern&&!x.v)for(const r of Object.values(y.roles))r.active=true
  if(Number.isFinite(x.alarm?.until))y.alarm={until:x.alarm.until,title:lineOf(x.alarm.title),done:!!x.alarm.done,chime:!!x.alarm.chime}
  y.resume=D.book[x.resume?.page]&&safe(x.resume?.id)?{page:x.resume.page,id:x.resume.id}:null
+ if(Number.isFinite(x.watch?.elapsed))y.watch={elapsed:Math.max(0,x.watch.elapsed),start:Number.isFinite(x.watch.start)?x.watch.start:0}
  y.slotB=readSlot(D,x.slotB)
- y.reserve=listOf(x.reserve).map(t=>readSlot(D,t)).filter(Boolean).slice(0,32)
+ y.reserve=listOf(x.reserve).map(t=>readSlot(D,t)).filter(Boolean)
 }
 // Сохранение расстановки — отдельная команда автора. Случайные ходы партии
 // не становятся исходными координатами для следующей группы.
@@ -181,7 +182,7 @@ function moveTravelers(row,action){
   }
  }
  enterView(target)
- if(action==='send')present('map',target)
+ if(action==='send')present('map',target,undefined,null)
  else if(action!=='look')updateStageMap(row.id)
 }
 function itemOwner(id,key,actor){
@@ -235,29 +236,27 @@ function editToken(id,key){
  if(!canPrepare())return
  const r=findToken(id,key)
  if(!r)return
- const t=r.data,to=t.to||r.v.go||''
+ const t=r.data
  modal('arrange','Токен · '+r.name,`<form onsubmit="event.preventDefault();saveToken(this,'${id}','${key}')">
  <label>Папка<input name="folder" maxlength="90" placeholder="Засада / Лучники" value="${esc(r.folder)}"></label>
  <label>Теги через запятую<input name="tags" maxlength="120" placeholder="Внимательность, Драгоценность" value="${esc(t.tags)}"></label>
  <label>Быстрая кнопка токена${option([['','Без команды'],...sceneInfo().pads.map(p=>[p.id,p.title])],t.pad,'','Быстрая кнопка токена').replace('<select','<select name="pad"')}</label>
  <label class="tick12"><input type="checkbox" name="private"  ${t.private?'checked':''}>Только мастеру · исключить из показа</label>
- ${r.actor?'':`<label>Назначение${option(['Предмет','Метка','Переход'].map(v=>[v,v]),r.type,'','Назначение').replace('<select','<select name="kind"')}</label>
- <label>Куда ведёт точка${option([['','Без перехода'],...d.maps.filter(m=>m.id!==id).map(m=>[m.id,m.name])],to,'entryOptions(this.value)','Куда ведёт точка').replace('<select','<select name="to"')}</label>
- <label>Место выхода<select id="entrance12" name="entrance"></select></label>
- <label>Действие по нажатию${option([['look','Открыть вид у мастера'],['selected','Перевести отмеченных'],['party','Перевести отряд'],['send','Перевести отмеченных и показать этаж']],t.action,'','Действие перехода').replace('<select','<select name="action"')}</label>`}
+ ${r.actor?'':tokenDoor(r)?`<small>Переход · ${esc(d.m[tokenDoor(r)].name)}. Изменить выход можно в меню «Точка · координаты и открытие».</small>`:
+ `<label>Назначение${option(['Предмет','Метка'].map(v=>[v,v]),r.type,'','Назначение').replace('<select','<select name="kind"')}</label>`}
  <div class="bar gap"><button type="submit" class="primary">Готово</button></div></form>`)
- if(!r.actor)entryOptions(to,t.entrance)
 }
-function entryOptions(id,pick){
+function pointExit(value,pick){
+ const id=value.startsWith('m')?value.slice(1):''
+ $('pointExit14').hidden=!id
  $('entrance12').innerHTML='<option value="">Центр карты</option>'+listOf(d.m[id]?.points).map(p=>`<option value="${p.id}" ${p.id===pick?'selected':''}>${esc(p.title)}</option>`).join('')
 }
 function saveToken(form,id,key){
  if(!canPrepare())return
  const t=Object.fromEntries(new FormData(form))
  t.private=!!t.private
- if(t.to)t.kind='Переход'
  t.folder=t.folder.split('/').map(v=>v.trim()).filter(Boolean).join('/')
- mapInfo(id).tokens[key]=t
+ mapInfo(id).tokens[key]={...mapInfo(id).tokens[key],...t}
  $('arrange').close();updateStageMap(id)
 }
 function tokenMenu(e,id,key){
@@ -268,6 +267,7 @@ function tokenMenu(e,id,key){
  return [
  ...(pad?[[pad.title,()=>runPad(sceneInfo().pads.indexOf(pad)),'play']]:[]),
  ['Приблизить на карте',()=>focusToken13(id,key),'fit'],
+ ...(editing&&!r.actor?[['Точка · координаты и открытие',()=>smallEdit('pin',id,r.index),'marker']]:[]),
  ...(editing?[['Теги и свойства токена',()=>editToken(id,key),'controls']]:[]),
  ...(!r.data.private&&!r.owner?[[r.visible?'Скрыть у игроков':'Показать игрокам',()=>tokenEye(id,key),'tv'],
  ['Подсветить',()=>runBatch(id,{op:'pulse',filter:key}),'ping']]:[]),
@@ -286,7 +286,7 @@ function runPoint(id,index){
  }
  tapPoint(index)
 }
-function outliner(){
+function sceneTree(viewOnly){
  const id=mapId(),scene=bound()?mapInfo(id).scene:s.page,p=sceneInfo(scene),views=sceneMaps(scene),rows=tokenRows(id)
  const visited=new Set()
  function branch(k,depth=0){
@@ -300,12 +300,12 @@ function outliner(){
  const folders=[...new Set(rows.map(r=>r.folder))]
  return `<div class="outline12">
  <div class="slimLine"><b>${esc(d.book[scene].title)}</b>${editing?iconBtn('gear','Подготовка сцены',`sceneSetup('${id}')`):''}</div>
- <details open><summary>Виды · ${views.length}</summary>
+ ${viewOnly?`<button class="viewLink current" onclick="mapTo('${id}')">${svg('map')}${esc(d.m[id].name)}</button>`:`<details open><summary>Виды · ${views.length}</summary>
  ${[...views.filter(k=>!views.includes(mapInfo(k).parent)),...views].map(k=>branch(k)).join('')}</details>
  <details><summary>Сценарий и состав · ${p.cast.length}</summary>
  ${[scene,...p.refs].map(v=>btn(d.book[v].title,`story('${v}')`,'tiny')).join('')}
  ${p.cast.map(k=>btn(who(k),`inspectActor('${k}')`,'tiny')).join('')}
- ${btn('Добавить состав на карту',`addCast('${id}')`,'tiny')}</details>
+ ${btn('Добавить состав на карту',`addCast('${id}')`,'tiny')}</details>`}
  <div class="slimLine"><span class="k">Токены · ${rows.length}</span>${iconBtn('ping','Подсветка и видимость',`filterMenu(event,'${id}')`)}
  ${editing?iconBtn('plus','Добавить точку',`smallEdit('pin','${id}',-1)`):''}</div>
  <input type="search" placeholder="Имя, группа или тег" aria-label="Поиск токенов" oninput="filterTree(this)">
@@ -359,7 +359,7 @@ function padButtons(kind){
   const hint=sound?(mediaEntry(v.target)?.name||'Файл отсутствует'):v.steps.map(q=>effects12[q.op]+' '+q.filter).join(' → ')
   const active=sound&&mixer?.effects.has(v.target)
   return `<button class="pad12${active?' activeSound':''}" style="--pad:${palette[v.tone]}" data-${sound?'sound':'pad'}="${i}" data-key="${key}"
-  data-tip="${esc(v.title+' · '+hint+(key?' · Alt+'+(sound?'Shift+':'')+key:''))}"
+  aria-label="${esc(v.title)}" data-tip="${esc(v.title+' · '+hint+(key?' · Alt+'+(sound?'Shift+':'')+key:''))}"
   ${editing?`draggable="true" ondragstart="startPad(event,'${kind}',${i})" oncontextmenu="event.preventDefault();${sound?'editSound':'editPad'}(${i})"`:''}
   onclick="${sound?'triggerSound':'runPad'}(${i})">${svg(active?'stop':fallbackIcon(v))}<span>${esc(v.title)}</span>${key?`<kbd>${key}</kbd>`:''}</button>`
  }).join('')
@@ -432,7 +432,10 @@ function drawSounds(){
  const buttons=padButtons('sounds')
  fillPart($('soundPads'),`<div class="padList">${buttons||`<button onclick="${editing?'editSound()':"openView('media')"}" data-tip="В режиме редактирования перетащите сюда эффект">${svg('wave')}Быстрые звуки</button>`}</div>
  ${editing?iconBtn('plus','Закрепить эффект','editSound()'):''}
+ <button id="bottomTime14" onclick="showTimer()" ${dock.bottomClock?'':'hidden'}>Таймер</button>
+ ${iconBtn('gear','Настройки пульта',"appSettings('desk')")}
  ${iconBtn('vertical',dock.vertical?'Горизонтальный микшер':'Вертикальный микшер','toggleMixerAxis()',dock.vertical?'picked':'')}`)
+ if(dock.bottomClock)tickWatch(Date.now())
 }
 function toggleMixerAxis(){
  dock.vertical=!dock.vertical
@@ -548,7 +551,7 @@ function runPad(i){
   const k=step.target
   if(['show','hide','pulse'].includes(step.op))runBatch(id,step)
   if(step.op==='view'&&d.m[k])enterView(k)
-  if(step.op==='broadcast'&&d.m[k])present('map',k)
+  if(step.op==='broadcast'&&d.m[k])present('map',k,undefined,null)
   if(step.op==='swap')swapSlots()
   if(['video','image'].includes(step.op))cueSlot({kind:step.op,id:k})
   if(['music','sound'].includes(step.op)){

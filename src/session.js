@@ -19,26 +19,17 @@ function renderSessionMode(){
  document.body.classList.toggle('noMoment',!!dock.hideMoment)
  document.body.classList.toggle('noSounds',!!dock.hideSounds)
  document.body.classList.toggle('verticalMix',!!dock.vertical)
-}
-function sessionSettings(){
- const toggle=(k,title)=>`<label class="toggle"><input type="checkbox" ${dock[k]?'checked':''} onchange="dock['${k}']=this.checked;storeDock();paint()">${title}</label>`
- return `<div class="k">Пульт и карта</div>
- ${toggle('vertical','Вертикальный микшер')}
- ${toggle('hideMoment','Свернуть текст отметки «Мы здесь»')}
- ${toggle('hideSounds','Скрыть панель быстрых звуков')}
- ${toggle('hideOutline','Скрыть ярлык дерева сцены')}
- ${toggle('allTools','Все инструменты карты при ведении')}
- ${toggle('zoomWheel','Колесо приближает карту без Alt')}
- <label>Подсветка по умолчанию${durationChoice(durationKey(),'dock.flash=this.value;storeDock()')}</label>`
+ layoutDesk()
 }
 function tickAlarm(now){
  const count=$('count13')
  const alarm=s?.alarm
  count.hidden=!alarm
- if(!alarm)return
+ if(!alarm)return tickWatch(now)
  const left=Math.max(0,Math.ceil((alarm.until-now)/1000))
  const text=left?timecode(left):'Время!'
  if(count.textContent!==text)count.textContent=text
+ tickWatch(now)
  count.classList.toggle('expired',!left)
  if($('alarmRemaining'))$('alarmRemaining').textContent=text
  if(!left&&!alarm.done){
@@ -56,9 +47,8 @@ function ringBell(){
  }catch{}
 }
 function showTimer(){
- modal('timer13','Время за столом',`
+ modal('timer13','Время за столом',`<div class="clockGrid14"><section><div class="k">Таймер</div>
  ${s.alarm?`<div class="bar"><b>${esc(s.alarm.title)}</b><output id="alarmRemaining"></output>${btn('Снять',"setAlarm(0)",'tiny')}</div><hr>`:''}
- <label>Название<input id="alarmTitle" maxlength="48" placeholder="Проверка на время"></label>
  <div class="bar gap">${[30,60,180,300,600].map(v=>btn(v<60?v+' с':v/60+' мин','setAlarm('+v+')','tiny')).join('')}</div>
  <form class="timerForm" onsubmit="event.preventDefault();setAlarm(+this.minutes.value*60 + +this.seconds.value)">
  <label>Минуты<input name="minutes" type="number" min="0" max="1440" value="1"></label>
@@ -66,7 +56,10 @@ function showTimer(){
  <button class="primary">Запустить</button></form>
  <form class="bar gap" onsubmit="event.preventDefault();setAlarm(null,this.when.value)">
  <label>По местному времени<input name="when" type="time" required></label><button>Завести будильник</button></form>
- <label class="tick12"><input type="checkbox" id="chime13">Звуковой сигнал в комнате</label>`)
+ <label class="tick12"><input type="checkbox" id="chime13">Звуковой сигнал в комнате</label></section>
+ <section><div class="k">Секундомер</div><output id="elapsed14"></output>
+ <button id="watchToggle14" onclick="watchAction()">${s.watch?.start?'Остановить':s.watch?'Продолжить':'Старт'}</button>
+ ${btn('Сбросить','watchAction(true)','tiny')}</section></div>`)
  tickAlarm(Date.now())
 }
 function setAlarm(sec,at){
@@ -78,7 +71,7 @@ function setAlarm(sec,at){
   until=+t
  }
  if(!at&&!sec&&!s.alarm)return toast('Задайте длительность')
- s.alarm=at||sec?{until,title:$('alarmTitle').value.trim()||(at?'Будильник':'Таймер'),chime:$('chime13').checked}:null
+ s.alarm=at||sec?{until,title:(at?'Будильник':'Таймер'),chime:$('chime13').checked}:null
  $('timer13').close();tickAlarm(Date.now());save()
 }
 function playerKey(e){

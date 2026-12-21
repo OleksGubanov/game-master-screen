@@ -52,7 +52,9 @@ function importMedia(input,kind,scene){
 function itemScene(e){return e.target.closest('.area[data-view=media]')?mediaScene():s.page}
 function mediaMenu(e,id){
  const item=mediaEntry(id),scene=itemScene(e)
- ctx7(e,[...(editing&&item.kind==='effect'?[['На панель звуков',()=>pinSound(id),'wave']]:[]),[item.scene?'Во всём проекте':'Только в сцене · '+d.book[scene].title,()=>{
+ ctx7(e,[
+  ...(['image','video'].includes(item.kind)?[['В запас',()=>{slotSet('b',{kind:item.kind,id});renderConsole()},'tv']]:[]),
+  ...(editing&&item.kind==='effect'?[['На панель звуков',()=>pinSound(id),'wave']]:[]),[item.scene?'Во всём проекте':'Только в сцене · '+d.book[scene].title,()=>{
    item.scene=item.scene?'':scene;if(item.scene&&item.kind==='music'){sceneInfo(scene).playlist=scene;save()}saveMedia();drawMedia()
   },'layers'],['Убрать из медиатеки',async()=>{
    const state=mixer
@@ -71,7 +73,7 @@ function mediaMenu(e,id){
 }
 function drawMedia(){
  if(!d||!mixer)return
- for(const area of document.querySelectorAll('.area[data-view=media]')){
+ for(const area of document.querySelectorAll('.area[data-view=media],.area[data-view=outline]:has(.library14)')){
   inPane(area,()=>renderArea(area))
  }
  syncMixer()
@@ -195,7 +197,7 @@ function endFilm(){
   const slot=stage.doc.getElementById('slot')
   slot.replaceWith(previous.frame)
   stage.live=previous.item;stage.paused=previous.item.kind==='map'
-  screenView()
+  slotSet('a',copySlot(stage.live));screenView()
  }else hidePlayer()
 }
 async function broadcastFilm(id,button,swapFrom=null,offset=0){
@@ -281,7 +283,7 @@ function mediaUI(){
    ${iconBtn('dots','Действия с файлом',`mediaMenu(event,'${item.id}')`)}</div>`
  }).join('')
  return `<div class="mediaBox">
- <nav>${tabs}</nav>
+ <nav>${iconBtn('folder','Все медиа проекта',"openLibrary('media')")}${tabs}</nav>
  <label class="toggle"><input type="checkbox" ${filter?'checked':''} onchange="scopeMedia(this.checked)">Для сцены · ${esc(d.book[scene].title)}</label>
  <div class="mediaOptions"><label class="button tiny">＋ Добавить<input type="file" hidden multiple accept="${kind==='video'?'video/*':'audio/*'}" onchange="importMedia(this,'${kind}','${filter?scene:''}')" ${mixer.ready?'':'disabled'}></label>
  <input type="range" data-level="${kind}" min="0" max="100" aria-label="Громкость · ${channels[kind]}" oninput="mediaLevel('${kind}',this.value)"></div>

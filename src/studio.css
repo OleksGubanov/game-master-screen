@@ -1,0 +1,93 @@
+/* 26.14 · выбор инструмента и проекта */
+#pop7.groups14{width:min(768px,97vw);max-height:94vh;padding:10px}
+.tools14{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.tools14 section{min-width:0;padding:4px 0}
+.tools14 b{display:block;padding:7px;color:#647570;font-size:12px}
+#pop7 .tools14 button{padding:7px;font-size:13px;gap:6px;white-space:normal}
+#pop7.groups14 .menuCaption{display:flex;align-items:center;gap:10px;min-height:34px}
+#pop7.groups14 .menuCaption button{width:auto;background:#225849;color:white}
+#pop7 .tools14 button svg+svg{margin-left:auto;color:#cb8740}
+.treeBar14{display:flex;align-items:center;flex-wrap:wrap;gap:3px;padding:4px 0 7px}
+.treeBar14 button{padding:5px 7px;display:flex;align-items:center;gap:3px;font-size:12px}
+.treeBar14 .primary{margin-left:auto}
+.library14 input,.library14 select{min-width:0;padding:6px;font-size:12px;width:100%}
+.library14>.bar{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:5px 0}
+.library14 summary{font-weight:650;color:#34534b;background:#e0ebe5;border-radius:4px;padding:5px;margin:5px 0;cursor:pointer;font-size:13px}
+.library14 summary svg{height:15px;vertical-align:middle}
+.resource14{display:flex;align-items:center;border-bottom:1px solid #dbe4db}
+.resource14 button{background:none;border:0;display:flex;align-items:center;gap:7px;text-align:left;min-width:0;padding:5px;font-size:13px}
+.resource14 button:hover{background:#edf2e9}
+.resource14 button:first-child{flex:1}
+.resource14 img{width:40px;height:34px;object-fit:cover;border-radius:4px;flex:none}
+.resource14 span{min-width:0;overflow-wrap:anywhere}
+.resource14 small{display:block;font-size:11px;color:#657570}
+.patterns14{display:flex;gap:5px;margin:5px 0 12px}
+.patterns14 button{flex:1;height:43px;padding:4px;min-width:0}
+.patterns14 span{display:flex;width:100%;height:100%;gap:2px}
+.patterns14 i{flex:1;background:#629186;border-radius:2px}
+.patterns14 button:hover i{background:#18453e}
+.point14{display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-column:1/-1;min-width:0;border:1px solid #cfdbd4;border-radius:6px}
+.point14 legend{font-size:13px}
+.point14 input{width:100%}
+/* Чтение, настройка профиля и часы */
+#prefs:has(.settings14){width:min(740px,95vw)}
+.settings14{display:grid;grid-template-columns:128px minmax(0,1fr);gap:18px;min-height:308px}
+.settings14 aside{display:flex;flex-direction:column;gap:5px;border-right:1px solid #cedcd6;padding-right:10px}
+.settings14 aside button{text-align:left}
+.settings14 .prefs{margin-top:13px}
+#timer13{width:min(680px,95vw)}
+.clockGrid14{display:grid;grid-template-columns:1.65fr 1fr;gap:18px}
+.clockGrid14 section+section{border-left:1px solid #b4cbc3;text-align:center;padding-left:12px}
+#elapsed14{display:block;margin:18px 0;color:#154e44;font:600 36px system-ui;font-variant-numeric:tabular-nums}
+#bar :is(#watch14,#timer14),#bottomTime14{color:#c2eddf;font-variant-numeric:tabular-nums;gap:3px}
+#bar #watch14{margin-right:3px}
+#bar #watch14 .ic7{width:13px}
+#bar #projectMenu{max-width:14vw}
+#bar #outline12{margin-left:0}
+#reading14{width:min(550px,94vw)}
+.readText14{white-space:pre-wrap;max-height:40vh;min-height:82px;overflow:auto;font:19px/1.5 Georgia,serif}
+#history12[open]{position:fixed;inset:auto 1.5vw calc(var(--play-height) + 6px);margin:0 auto;min-height:0;width:97vw;max-width:97vw;resize:none}
+#history12 .inner{padding:0 12px}
+#history12 .dhead{padding:7px 12px}
+#history12 .status{display:none}
+#history12 .timeline14 button{position:relative;grid-template-rows:52px 17px 14px;width:104px;gap:1px}
+.timeline14 :is(img,video){width:94px;height:52px;object-fit:contain;background:#183333;border-radius:4px}
+.timeline14 i{position:absolute;top:5px;left:5px;display:flex;background:#163834bf;color:white;border-radius:4px;padding:2px}
+.timeline14 time{font:11px system-ui;color:#5f736c}
+#history12 .timeline14{padding:5px 0 7px;overscroll-behavior:contain}
+/* Пульт. Отдельные дорожки для кнопок и живых регуляторов. */
+body #playBar{padding-inline:8px;column-gap:10px}
+#playBar .grip14{grid-row:2;width:10px;margin-left:-10px;cursor:ew-resize;z-index:2;touch-action:none;display:flex;align-items:center;justify-content:center}
+#playBar .grip14:after{content:'';height:74%;width:2px;background:#63817d;border-radius:3px}
+#playBar .grip14:is(:hover,:active,:focus-visible):after{background:#ffcf89;width:4px}
+#playBar #soundControls{border-left:none;padding-left:0}
+#playBar .frame12 span{max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#playBar[data-labels=icons] .pad12 span,#playBar[data-labels=names] .pad12 svg,#playBar[data-labels=icons] .pad12 kbd,#playBar[data-labels=names] .pad12 kbd{display:none}
+#playBar[data-labels=icons] .pad12{padding-inline:6px}
+#playBar.tiles14 #soundPads{grid-column:1/3}
+#playBar.tiles14 .ribbon12{min-height:0;overflow:hidden;border:0;align-items:stretch}
+#playBar.tiles14 #pad12{display:grid;grid-template-columns:1fr auto auto;grid-template-rows:26px minmax(0,1fr);gap:4px;overflow:hidden;align-items:stretch}
+#playBar.tiles14 .panel12{grid-row:1;justify-self:start;min-width:0;overflow:hidden}
+#playBar.tiles14 #pad12>.padList{grid-row:2;grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(70px,100%),1fr));grid-auto-rows:minmax(62px,1fr);gap:3px;scrollbar-width:thin}
+#playBar.tiles14[data-labels=icons] #pad12>.padList{grid-template-columns:repeat(auto-fit,minmax(36px,1fr))}
+#playBar.tiles14 #pad12 .pad12{height:100%;max-width:100%;min-width:0;display:flex;position:relative;flex-flow:column nowrap;gap:4px;padding:4px 3px}
+#playBar .pad12 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#playBar.tiles14 #pad12 .pad12 span{white-space:normal;max-width:100%;overflow-wrap:anywhere;line-height:1.1}
+#playBar.tiles14 #pad12 .pad12 kbd{position:absolute;top:3px;right:3px}
+#playBar.tiles14 #pad12 .pad12 svg{width:19px;height:19px}
+#playBar.tiles14 #pad12 .pad12:active{background:#286659}
+#playBar.tiles14 .target13{display:none}
+#playBar.tiles14 #levels12,#playBar.tiles14 #soundControls{grid-row:1/3!important}
+#playBar.tiles14 .fader13{max-height:100%}
+#playBar.tiles14 #levels12 .channel12{max-height:100%}
+@media(max-width:1120px){
+ #bar{gap:2px;padding-inline:5px}
+ #bar #projectMenu{max-width:11vw}
+ #bar #workScene{max-width:95px}
+ #bar :is(#watch14,#timer14){padding-inline:2px}
+ #playBar .imageControls{grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr) 88px;gap:3px}
+}
+@media(max-width:700px){
+ .tools14{grid-template-columns:1fr 1fr}
+ .clockGrid14{grid-template-columns:1fr}
+}

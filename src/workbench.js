@@ -54,7 +54,8 @@ function manageSpaces(index=spaces.active){
  modal('spacesDialog','Рабочие пространства',`<div class="spaceGrid">
  <section><div class="k">Раскладки профиля</div><div class="spaceList">${spaceList()}</div></section>
  <section><div class="diagram">${spaceDiagram(item.tree)}</div>
- <small>Нажмите окно на схеме для замены инструмента или разделения.</small>
+ <small>Нажмите область для замены инструмента или разделения.</small>
+ <div class="k">Новая раскладка по форме</div>${patternGallery()}
  <form onsubmit="event.preventDefault();saveSpace(false)">
  <div class="spaceLine gap"><input id="spaceName" aria-label="Название" value="${esc(item.name)}" required maxlength="32">
  <button id="moveLeft" type="button" aria-label="Переместить раскладку влево" onclick="moveSpace(-1)" ${index===0?'disabled':''}>${svg('left')}</button>
@@ -90,6 +91,7 @@ function editPlan(e,path){
  dockPopup(e,[['Разделить справа',()=>split('x'),'split'],['Разделить снизу',()=>split('y'),'split'],
  ...(path?[['Объединить с соседним',()=>replace(path.slice(0,-1),at(path.slice(0,-1))[path.endsWith('a')?'b':'a']),'return']]:[]),
  ...views.map(([key,title])=>[title,()=>{if(node.type!==key)replace(path,leaf(key))},editors[key].icon])],'Область · '+editors[node.type].title)
+ groupPicker(e)
 }
 // Временный просмотр и откреплённые редакторы используют общую механику.
 const floating=()=>spaces.items[spaces.active].floating??=[]

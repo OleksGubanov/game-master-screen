@@ -45,6 +45,7 @@ def check_workspace(page):
     assert not page.locator("#loader").is_visible()
     page.locator("#appPrefs").click()
     assert page.locator("#prefs").is_visible()
+    page.locator("#prefs aside").get_by_text("Окна", exact=True).click()
     page.get_by_label("Открытие · Лист героя",exact=True).select_option("ask")
     page.get_by_label("Открытие · Сценарий",exact=True).select_option("ask")
     page.keyboard.press("Escape")
@@ -71,7 +72,8 @@ def check_workspace(page):
             assert page.evaluate("""() => {
               const rect = id => document.getElementById(id).getBoundingClientRect()
               const area = document.querySelector('[data-view=map] .areaBody').getBoundingClientRect()
-              return !scrollY && rect('board').height>50 && rect('board').bottom<=area.bottom+1 &&
+              return !scrollY && rect('board').height>50 && rect('viewport').bottom<=area.bottom+1 &&
+                rect('board').width>=rect('viewport').width-1 && rect('board').height>=rect('viewport').height-1 &&
                 [...document.querySelectorAll('#bar, .areaHead, .areaBody')].every(el=>el.scrollWidth<=el.clientWidth+1)
             }"""), (width, name)
     for width in (860, 1001, 1093, 1280, 1321, 1366):
@@ -137,6 +139,7 @@ def check_workspace(page):
     # A normal click selects a point. A double click uses the configured destination.
     page.locator("#mainMenu").click()
     page.locator("#pop7").get_by_text("Настройки приложения").click()
+    page.locator("#prefs aside").get_by_text("Окна", exact=True).click()
     page.locator("#prefs [aria-label='Карточки точки']").select_option("area")
     page.locator("#prefs [aria-label='Закрыть']").click()
     page.locator('#frame [data-pin="0"]').dblclick()
@@ -156,7 +159,7 @@ def check_workspace(page):
     drag("#viewport", -42, 0)
     assert page.locator("#viewport").evaluate("el=>el.scrollLeft>0")
     page.locator('[aria-label="Жетоны и выбор"]').click()
-    page.locator('[aria-label="Вписать в область"]').click()
+    page.locator('[aria-label="По центру · заполнить область"]').click()
     assert page.locator(".zoomVal").inner_text() == "Авто"
     page.locator('[aria-label="Список карт с поиском"]').click()
     page.locator('.atlas input').fill("Сцена 2")
@@ -742,8 +745,8 @@ def check_tavern(page):
     assert page.evaluate('[stage.seq,stage.live.src.length]')==previous
     page.locator('#pauseFrame').click()
     page.wait_for_function('!stage.busy&&!stage.paused')
-    page.locator('.mapActions [aria-label="Вписать в область"]').click()
-    page.wait_for_function("stage.live?.camera?.rect.w>.98&&!stage.busy")
+    page.locator('.mapActions [aria-label="По центру · заполнить область"]').click()
+    page.wait_for_function("stage.live?.camera?.rect && Math.abs(stage.live.camera.rect.w-cameraRect(areaOf('map')).w)<.005&&!stage.busy")
     page.get_by_label('Отметить · Ива',exact=True).check()
     page.locator('[data-pin="1"]').click()
     page.wait_for_function("s.map==='этаж'&&!stage.busy")
@@ -801,7 +804,8 @@ def check_tavern(page):
     page.locator('#pad12').get_by_text('Отступление',exact=True).click()
     assert page.evaluate("s.boards.этаж.tokens.filter(t=>t.hidden||secret(s.map,'a_'+t.id)).length===2")
     page.locator('#standby12').click()
-    page.locator('#history12 .strip12').last.get_by_text('Ива',exact=True).click()
+    page.locator('#history12').get_by_text('Выбрать в запас').click()
+    page.locator('#quick .pool13').get_by_text('Ива',exact=True).click()
     assert page.evaluate("stage.live.id==='этаж'&&s.slotB.kind==='face'")
     page.wait_for_function('!stage.busy')
     page.keyboard.press('Alt+x')
@@ -810,7 +814,8 @@ def check_tavern(page):
     page.wait_for_function("stage.live.id==='этаж'")
     import base64
     page.locator('#standby12').click()
-    page.locator('#history12 input[type=file]').set_input_files({
+    page.locator('#history12').get_by_text('Выбрать в запас').click()
+    page.locator('#quick input[type=file]').set_input_files({
         'name':'Искра.gif','mimeType':'image/gif',
         'buffer':base64.b64decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==')})
     assert page.evaluate("stage.live.id==='этаж'&&s.slotB.kind==='image'")
@@ -844,6 +849,150 @@ def check_tavern(page):
        sceneInfo().pads.at(-1).title==='Отступление'&&!win&&!audioActive()""")
     page.context.close()
     print("OK  Tavern, spatial links, inventory, pause, camera crop, two slots, pulses, action panels, bookmark, tabs and docking")
+
+
+
+def check_studio(page):
+    page.get_by_text('Сыграть · Таверна',exact=True).click()
+    page.wait_for_selector('.outline12')
+    page.wait_for_function("mixer?.ready")
+
+    def drag(selector,dx,dy,shift=False):
+        r=page.locator(selector).bounding_box()
+        x,y=r['x']+r['width']/2,r['y']+r['height']/2
+        if shift:
+            page.keyboard.down('Shift')
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x+dx,y+dy,steps=5)
+        page.mouse.up()
+        if shift:
+            page.keyboard.up('Shift')
+
+    page.locator('#watch14').click()
+    page.wait_for_function('s.watch?.start && Date.now()-s.watch.start>1050')
+    page.locator('#watch14').click()
+    assert page.evaluate('s.watch.elapsed>=1000&&!s.watch.start')
+    page.locator('#timer14').click()
+    assert not page.locator('#alarmTitle').count()
+    page.locator('#timer13').get_by_text('30 с',exact=True).click()
+    assert page.evaluate("s.alarm&&!s.alarm.done&&s.watch.elapsed>=1000")
+    before=page.locator('.imageControls').bounding_box()['width']
+    drag('#grip14_1',-55,0)
+    assert page.locator('.imageControls').bounding_box()['width']<before-48
+    page.get_by_label('Настройки пульта',exact=True).click()
+    page.get_by_label('Подписи кнопок').select_option('icons')
+    page.get_by_label('Действия сеткой',exact=False).check()
+    page.get_by_label('Показывать таймер',exact=False).check()
+    page.locator('#prefs').get_by_label('Вертикальный микшер',exact=True).check()
+    page.keyboard.press('Escape')
+    assert page.locator('#playBar.tiles14 .pad12 span:visible').count()==0
+    assert page.locator('#bottomTime14').is_visible()
+    page.locator('#appPrefs').click()
+    page.locator('#prefs aside').get_by_text('Пульт').click()
+    assert page.get_by_label('Подписи кнопок').input_value()=='icons'
+    page.get_by_label('Подписи кнопок').select_option('both')
+    page.keyboard.press('Escape')
+    for width in (860,950,1366):
+        page.set_viewport_size({'width':width,'height':768})
+        page.wait_for_function("w=>document.querySelector('#playBar').classList.contains('tiles14')===(w>=950)",arg=width)
+        page.wait_for_function('''() => {
+          const r=sel=>document.querySelector(sel).getBoundingClientRect()
+          const v=r('#viewport'),b=r('#board'),pads=r('.ribbon12'),levels=r('#levels12')
+          return pads.right<=levels.left+1 && (innerWidth>=950||pads.bottom<=r('.imageControls').top+1) &&
+             Math.abs(v.x+v.width/2-b.x-b.width/2)<2 && Math.abs(v.y+v.height/2-b.y-b.height/2)<2
+        }''')
+    page.evaluate('consoleHeight(180)')
+    page.locator('#library14').click()
+    page.wait_for_selector('.resource14')
+    assert page.evaluate("document.querySelectorAll('.resource14').length===d.maps.length+d.pages.length+d.people.length+Object.keys(d.C).length+mixer.items.length")
+    page.get_by_label('Ресурсы',exact=True).select_option('media')
+    page.get_by_label('Сортировка ресурсов').select_option('name')
+    assert page.locator('.resource14').count()==4
+    page.get_by_label('Искать в проекте').fill('гром')
+    assert page.locator('.resource14:visible').count()==1
+    page.get_by_label('Искать в проекте').fill('')
+    page.locator('.treeBar14').get_by_text('Вид',exact=True).click()
+    assert page.locator('.outline12 .viewLink').count()==1
+    page.locator('.treeBar14').get_by_text('Сцена',exact=True).click()
+    assert page.locator('.outline12 .viewLink').count()==2
+    page.keyboard.press('F2')
+    page.locator('.treeBar14').get_by_text('Добавить').click()
+    page.locator('#pop7').get_by_text('Переход',exact=True).click()
+    assert page.locator('#minor optgroup').count()==2
+    assert page.get_by_label('При открытии',exact=True).input_value().startswith('m')
+    page.locator('#minor input').first.fill('Лестница 2')
+    page.locator('#minor input[type=number]').first.fill('36')
+    page.get_by_label('Действие перехода',exact=True).select_option('party')
+    page.locator('#save7').click()
+    page.wait_for_function("d.m[s.map].points.at(-1).title==='Лестница 2'")
+    i=page.evaluate("d.m[s.map].points.length-1")
+    drag(f'[data-pin="{i}"]',48,29)
+    assert float(page.locator('#minor input[type=number]').first.input_value())>36
+    page.locator('#save7').click()
+    page.wait_for_function("d.m[s.map].points.at(-1).x>36 && !$('minor').open")
+    page.keyboard.press('F2')
+    assert page.evaluate("tokenRows(s.map).at(-1).data.action==='party'")
+    page.locator('[aria-label^="Линия · Shift"]').click()
+    drag('#viewport',80,18,True)
+    assert page.evaluate("strokes.at(-1).points[0][1]===strokes.at(-1).points[1][1]")
+    for label,tool in [('Прямоугольник','box14'),('Эллипс','oval14')]:
+        page.locator(f'[aria-label^="{label} · Shift"]').click()
+        drag('#viewport',65,45)
+        assert page.evaluate("strokes.at(-1).tool")==tool
+    page.locator('[aria-label="Жетоны и выбор"]').click()
+    page.locator('[data-view=map] .pickType').click()
+    assert page.locator('.tools14 section').count()==4
+    page.locator('.tools14').get_by_text('Заметки',exact=True).click(button='right')
+    page.locator('#pop7').get_by_text('Закрепить в этом окне',exact=True).click()
+    assert page.locator('.tools14').is_visible()
+    assert page.locator('[data-view=map] .pinRow [aria-label="Заметки"]').count()==1
+    page.keyboard.press('Escape')
+    page.locator('#spaceManage').click()
+    page.locator('.patterns14 button').last.click()
+    assert page.locator('.diagram .planLeaf').count()==4
+    assert page.evaluate("inspected!==spaces.active")
+    page.keyboard.press('Escape')
+    page.evaluate("s.resume={page:s.page,id:d.book[s.page].blocks[0].id}")
+    page.locator('#resume12').click()
+    first=page.locator('.readText14').inner_text()
+    page.get_by_label('Следующий абзац').click()
+    assert page.locator('.readText14').inner_text()!=first
+    page.keyboard.press('Escape')
+    page.locator('[aria-label^="К карте сцены"]').first.click()
+    with page.expect_popup() as popup:
+        page.locator('.camera13').click()
+    page.wait_for_function('stage.live?.camera?.uid&&!stage.busy')
+    assert page.locator('.camera13.picked').count()==1
+    history=page.evaluate('s.airHistory.length')
+    page.locator('[aria-label="Приблизить карту"]').click()
+    page.wait_for_function("stage.live.camera.rect.w<.99 && !stage.busy")
+    assert page.evaluate('s.airHistory.length')==history
+    page.locator('.outline12 .viewLink').last.click()
+    assert not page.locator('.camera13.picked,#cam12.picked').count()
+    assert 'Кадр' in page.locator('#slotTitle12').inner_text()
+    page.locator('.camera13').click()
+    page.wait_for_function('stage.live.id===s.map&&!stage.busy')
+    page.locator('.camera13').click()
+    page.wait_for_function('!stage.live.camera&&!stage.busy')
+    page.locator('#liveThumb').click()
+    assert page.locator('#history12 .timeline14 button').count()>=3
+    assert page.locator('#history12').bounding_box()['y']<page.locator('#playBar').bounding_box()['y']
+    assert not page.locator('#history12 .pool13').count()
+    page.keyboard.press('Escape')
+    page.evaluate('''()=>{for(let i=0;i<40;i++)slotSet('b',{id:s.map,kind:'map'})}''')
+    page.locator('#standby12').click()
+    row=page.locator('#history12 .timeline14')
+    row.evaluate('el=>el.scrollLeft=el.scrollWidth')
+    page.wait_for_function("document.querySelectorAll('.timeline14 button').length===s.reserve.length")
+    page.keyboard.press('Escape')
+    popup.value.close()
+    page.reload()
+    page.locator('#projects').get_by_text('Играть',exact=True).click()
+    page.wait_for_selector('#board')
+    assert page.evaluate("s.watch.elapsed>=1000 && s.reserve.length>=40 && dock.padGrid && dock.barWidth.length===4")
+    page.context.close()
+    print("OK  Project library, points, shapes, slot timeline, live camera, console, watch, reading and layouts")
 
 
 
@@ -1019,6 +1168,7 @@ def check(browser, tmp):
         page.wait_for_selector("#projects h3")
         return page
 
+    check_studio(open_app())
     check_session_controls(open_app())
     check_tavern(open_app())
     check_linked(open_app())
@@ -1134,8 +1284,9 @@ def check(browser, tmp):
     if page.evaluate("typeof splitArea === 'function'"):
         page.evaluate("pinCurrent(); splitArea('a','y'); closeArea('ab')")
         assert page.locator(".area").count() == 3
-        # A full-height map can fit without scrolling. Make a short area with
-        # independent overflow in both the viewport and the area around it.
+        # Exercise scroll propagation in a very short pane. At normal heights
+        # the viewport now fills the remaining space without any outer scroll.
+        tight = page.add_style_tag(content='.area[data-view=map] .mapShell.autoMap{min-height:190px}')
         page.evaluate("splitArea('ba','y',.32,false,'notes')")
         for zoom in (1, 1.25):
             page.evaluate("z=>{magnify(0,null,z);$('viewport').scrollTop=9999}", zoom)
@@ -1149,6 +1300,7 @@ def check(browser, tmp):
             assert page.evaluate("window.scrollY === 0")
             page.mouse.wheel(0, -750)
             page.wait_for_function("areaOf('map').querySelector('.areaBody').scrollTop===0")
+        tight.evaluate("el=>el.remove()")
         page.evaluate("closeArea('bab');magnify(0);bookmark(d.pages[0].id,0)")
         page.locator("#mainMenu").click()
         event = page.locator("#pop7").get_by_text("Записать событие", exact=True)

@@ -293,7 +293,7 @@ function mapEntryMenu(e,id){
  ctx7(e,[['Карта в работу',()=>focusScene(mapInfo(id).scene,id),'layers'],
   ['Свойства карты',()=>{chooseObject('map',id);openView('properties')},'controls'],
   ['Закрепить для возврата',()=>{s.pinned=id;s.follow=false;paint()},'pin'],
-  ['Показать карту игрокам',()=>present('map',id),'tv']])
+  ['Показать карту игрокам',()=>present('map',id,undefined,null),'tv']])
 }
 function closePeek(){
  if(!peek)return

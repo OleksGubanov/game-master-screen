@@ -28,6 +28,14 @@ function mapFrame(id,camera){
  }
  return {src:out.toDataURL('image/jpeg',.92),camera,frame:{x,y,w,h,width:out.width,height:out.height,ratio:rail?1-rail/cv.height*out.height/out.width:1}}
 }
+function isCameraLive(area){
+ return !!area&&!!stage.live?.camera?.uid&&!stage.paused&&panelState()&&
+  stage.live.camera.uid===area.dataset.uid&&stage.live.id===mapId(area)
+}
+function switchCamera(area=areaOf('map')){
+ if(isCameraLive(area))return present('map',mapId(area),undefined,null)
+ followCamera(area)
+}
 function followCamera(area=areaOf('map')){
  if(!area)return toast('Откройте карту для передачи вида')
  const id=mapId(area),rect=cameraRect(area)
@@ -108,9 +116,11 @@ function pulseRows(id,items,duration){
 }
 
 function readSlot(D,item){
+ if(item?.kind==='cover'&&D.splash)return {kind:'cover',at:Number.isFinite(item.at)?item.at:0}
  if(!validAsset(D,item)&&!(safe(item?.id)&&['video','image'].includes(item.kind)))return null
  const {kind,id}=item,slot={kind,id}
  if(kind==='video')slot.time=clamp(item.time,0,86400)
+ if(Number.isFinite(item.at)&&item.at>0&&item.at<8640000000000000)slot.at=item.at
  const r=item.camera?.rect
  if(kind==='map'&&r&&[r.x,r.y,r.w,r.h].every(Number.isFinite)&&r.x>=0&&r.y>=0&&r.w>.01&&r.h>.01&&r.w+r.x<=1.001&&r.h+r.y<=1.001){
   slot.camera={rect:{x:r.x,y:r.y,w:r.w,h:r.h}}
@@ -120,6 +130,7 @@ function readSlot(D,item){
 function describeSlot(item){
  if(!item)return
  const {kind,id}=item
+ if(kind==='cover'&&d.splash)return {src:d.splash.url,name:'Заставка'}
  if(['video','image'].includes(kind)){
   const m=mediaEntry(id)
   if(m?.kind===kind)return {src:m.url,name:m.name}
@@ -136,15 +147,20 @@ function copySlot(item){
 function slotSet(key,item){
  if(!item)return
  const history=key==='a'?s.airHistory:s.reserve
- const other=history.filter(t=>t.id!==item.id||t.kind!==item.kind)
- if(key==='a')s.airHistory=[item,...other].slice(0,32)
- else{s.slotB=item;s.reserve=[item,...other].slice(0,32)}
+ const entry={...item,at:Date.now()}
+ history.unshift(entry)
+ if(key==='b')s.slotB=entry
  save()
 }
 function slotDone(item){
  if(item.camera?.uid){
   const area=[...document.querySelectorAll('.area[data-view=map]')].find(a=>a.dataset.uid===item.camera.uid)
   if(area)cameraTick(area)
+ }
+ if(item.refresh){
+  const latest=s.airHistory[0]
+  if(item.camera&&latest?.camera&&latest.id===item.id)latest.camera.rect={...item.camera.rect}
+  return
  }
  if(item.swapFrom)slotSet('b',item.swapFrom)
  slotSet('a',copySlot(item))
@@ -153,6 +169,7 @@ function cueSlot(item,swap=false){
  const info=describeSlot(item)
  if(!info)return toast('Материал недоступен')
  const from=swap&&copySlot(stage.live)
+ if(item.kind==='cover')return sendAsset({kind:'cover',src:info.src,title:info.name,swapFrom:from})
  if(item.kind==='video')return broadcastFilm(item.id,null,from,item.time)
  if(item.kind==='image')return sendAsset({kind:item.kind,id:item.id,src:info.src,title:info.name,swapFrom:from})
  return present(item.kind,item.id,undefined,item.camera||null,from)
@@ -168,7 +185,7 @@ function chooseSlot(which,dialog='history12'){
  if(slotDialog!==dialog&&$(slotDialog).open)$(slotDialog).close()
  slotDialog=dialog
  const history=which==='b'?s.reserve:s.airHistory
- const pool=[...d.maps.map(v=>({kind:'map',id:v.id})),...mixer.items.filter(v=>['image','video'].includes(v.kind)),
+ const pool=dialog==='history12'?[]:[...d.maps.map(v=>({kind:'map',id:v.id})),...mixer.items.filter(v=>['image','video'].includes(v.kind)),
   ...d.people.map(v=>({kind:'face',id:v.id})),...Object.values(d.C).filter(v=>isPublic(d,v.id)).map(v=>({kind:'note',id:v.id}))]
  slotOptions=[]
  function strip(items,css){
@@ -176,13 +193,34 @@ function chooseSlot(which,dialog='history12'){
    const info=describeSlot(item)
    if(!info)return ''
    const i=slotOptions.push(item)-1
-   const label=(item.kind==='note'&&!isPublic(d,item.id)?'Личная · ':'')+info.name
+   const label=(item.camera?'Кадр · ':'')+(item.kind==='note'&&!isPublic(d,item.id)?'Личная · ':'')+info.name
    return `<button data-kind="${item.kind}" data-tip="${esc(label)}" onclick="selectSlot('${which}',${i})" ${item.kind==='image'?`oncontextmenu="mediaMenu(event,'${item.id}')"`:''}>
     ${item.kind==='video'?`<video muted preload="metadata" src="${esc(info.src)}"></video>`:`<img loading="lazy" alt="" src="${esc(info.src)}">`}
-    <span>${esc(label)}</span><i>${svg(item.camera?'cam':{video:'film',image:'layers',face:'people',note:'cards',map:'map'}[item.kind])}</i></button>`
+    <span>${esc(label)}</span>${item.at?`<time>${new Date(item.at).toLocaleTimeString('ru-RU')}</time>`:''}<i>${svg(item.camera?'cam':{video:'film',image:'layers',cover:'layers',face:'people',note:'cards',map:'map'}[item.kind])}</i></button>`
   }).join('')}</div>`
  }
  const hot=which==='a'
+ if(dialog==='history12'){
+  modal(dialog,hot?'История эфира':'История запаса',
+   history.some(describeSlot)?'<div class="strip12 timeline14"></div>':'<p>Слот пока пуст. Выберите первый кадр из проекта.</p>',
+   btn(hot?'Показать из проекта':'Выбрать в запас',`chooseSlot('${which}','quick')`,'tiny primary'))
+  const row=$(dialog).querySelector('.timeline14')
+  if(row){
+   // Новые кадры идут первыми. Старые миниатюры строим при приближении к концу ленты.
+   let next=0
+   row.onwheel=e=>{if(e.deltaY){row.scrollLeft+=e.deltaY;e.preventDefault()}}
+   row.onscroll=()=>{
+    while(next<history.length&&row.scrollWidth-row.scrollLeft<=row.clientWidth+320){
+     const batch=history.slice(next,next+32);next+=batch.length
+     const holder=document.createElement('div')
+     holder.innerHTML=strip(batch,'')
+     row.append(...holder.firstElementChild.children)
+    }
+   }
+   row.onscroll()
+  }
+  return
+ }
  const camera=areaOf('map')
  modal(dialog,hot?'Эфир · выбор сразу увидят игроки':'Запас · подготовить следующий кадр',`
  <div class="switch13">
@@ -196,7 +234,7 @@ function chooseSlot(which,dialog='history12'){
  </div>
  <div class="filter13"><input type="search" placeholder="Найти материал" aria-label="Поиск материалов" oninput="filterSlots(this)">
  ${Object.entries(slotTypes).map(([k,title])=>`<button data-type="${k}" aria-pressed="${k==='all'}" onclick="filterSlots(this)">${title}</button>`).join('')}</div>
- ${history.length?'<div class="k">Недавние</div>'+strip(history,'last13'):''}
+ ${history.length?'<div class="k">Недавние</div>'+strip(history.slice(0,24),'last13'):''}
  <div class="k">Проект</div>${strip(pool,'pool13')}<p class="empty13" hidden>Ничего не найдено</p></div>`)
  $(dialog).querySelector('input[type=search]').focus()
 }
@@ -242,10 +280,13 @@ function renderConsole(){
  const info=describeSlot(s.slotB)
  fillPart($('standby12'),info?s.slotB.kind==='video'?svg('film'):`<img src="${esc(info.src)}" alt="">`:svg('plus'))
  $('standby12').dataset.tip='Запас · '+(info?.name||'Выбрать материал')
- $('slotTitle12').textContent=stage.paused?'Пауза':stage.live?.camera?'Камера':stage.live?'В эфире':'Эфир'
+ const source=[...document.querySelectorAll('.area[data-view=map]')].find(isCameraLive)
+ const camera=isCameraLive(areaOf('map'))
+ $('slotTitle12').textContent=stage.paused?'Пауза':source?'Камера · '+d.m[stage.live.id].name:stage.live?.camera?'Кадр · '+d.m[stage.live.id].name:stage.live?'В эфире':'Эфир'
  $('slotTitle12').classList.toggle('lit',!!stage.live&&!stage.paused)
- $('cam12').dataset.tip='Камера · повторять масштаб и перемещение открытой карты'
- $('cam12').classList.toggle('picked',!!stage.live?.camera?.uid)
+ $('cam12').dataset.tip=camera?'Камера в эфире · вернуть общий план':'Передавать вид · '+(d.m[mapId(areaOf('map'))]?.name||'откройте карту')
+ $('cam12').classList.toggle('picked',camera)
+ $('cam12').setAttribute('aria-pressed',camera)
  const mark=s.bookmark
  $('where12').textContent=mark?d.book[mark.page].title+(mark.block>=0?' · абз. '+(mark.block+1):''):s.resume?'К месту чтения':'Мы здесь'
  $('line12').textContent=mark?d.book[mark.page].blocks[mark.block]?.text||'К началу сцены':'Отметить абзац — флаг у текста'
@@ -280,6 +321,7 @@ function showLevels(){
 function consoleHeight(height){
  dock.footer=clamp(height,106,Math.min(220,Math.floor(innerHeight*.38)))
  document.body.style.setProperty('--play-height',dock.footer+'px')
+ layoutDesk()
 }
 function resizeConsole(e){
  const grip=e.currentTarget
