@@ -2,7 +2,7 @@ name: Windows · Проверка и сборка
 on:
   pull_request:
   push:
-    branches: [main, 'feature/**', 'fix/**']
+    branches: [main, 'docs/**', 'feature/**', 'fix/**', 'prototype/**']
   workflow_dispatch:
     inputs:
       target:
@@ -20,6 +20,8 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      release: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.changes.outputs.kind == 'product' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,19 +30,36 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: npm test
+      - name: Определить состав изменений
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node tests/changes.cjs
+      - name: Проверить структуру документации и ссылки на файлы
+        run: node tests/docs.cjs
+      - name: Проверить номера и выполнить тесты пакета
         env:
           GMS_VERSION_BASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before || '' }}
+          KIND: ${{ steps.changes.outputs.kind }}
+        run: |
+          if [[ "$KIND" == "docs" ]]; then
+            node --test tests/version.test.js
+          else
+            npm test
+          fi
       - uses: actions/setup-python@v6
+        if: steps.changes.outputs.ui == 'true'
         with:
           python-version: '3.12'
       - run: python -m pip install -r tests/requirements.txt
+        if: steps.changes.outputs.ui == 'true'
       - name: Проверить интерфейс и совместимость данных
+        if: steps.changes.outputs.ui == 'true'
         run: CHROMIUM_PATH="$(command -v google-chrome)" python tests/smoke.py
 
   build:
     needs: check
-    if: github.event_name != 'pull_request' && inputs.target != 'tests'
+    if: needs.check.outputs.release == 'true' || (github.event_name == 'workflow_dispatch' && inputs.target != 'tests')
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -80,8 +99,8 @@ jobs:
             dist/*.zip
             dist/SHA256.txt
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.release == 'true'
+    needs: [check, build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
