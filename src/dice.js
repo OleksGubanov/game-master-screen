@@ -171,7 +171,7 @@ function diceUI(){
  <div class="rollBar15"><label>Кости<input type="number" required min="1" max="20" value="1" aria-label="Число костей"></label>
  <label>Бонус<input type="number" required min="-999" max="999" value="0" aria-label="Бонус броска"></label>
  ${option(diceModes,'normal','setRollMode(this.value)','Режим броска').replace('<select','<select data-dmode')}
- ${btn('Повторить','repeatDice()','tiny')}</div>
+ ${btn('Бросить снова','repeatDice()','tiny')}</div>
  <form class="formula16" onsubmit="event.preventDefault();formulaRoll(this)"><input maxlength="90" name="expr" aria-label="Формула" placeholder="2d6 + 1d4 + 3" required>
  <button class="primary tiny">Бросить</button></form>
  <div class="tray16"><div><canvas aria-label="Трёхмерные кости"></canvas>
@@ -247,7 +247,7 @@ function rollDice(n,count=1,bonus=0,hero='',action='Бросок',pool=null,mode
  lastDice={game:s,args:[n,count,bonus,hero,action,pool,mode],time:performance.now(),dice,label,total,results,formula}
  paint()
  const trays=[...document.querySelectorAll('.area[data-view=dice] .areaBody')].filter(el=>el.offsetWidth&&el.offsetHeight)
- if(!trays.length)modal('dice15',hero?who(hero):'Бросок костей',`<div class="result15"><strong>${total}</strong><span>${esc(text)}</span></div>`,btn('Игрокам','shareRoll()','tiny primary')+btn('Повторить','repeatDice()','tiny'))
+ if(!trays.length)modal('dice15',hero?who(hero):'Бросок костей',`<div class="result15"><strong>${total}</strong><span>${esc(text)}</span></div>`,btn('Игрокам','shareRoll()','tiny primary')+btn('Бросить снова','repeatDice()','tiny'))
 }
 function shareRoll(){
  if(lastDice?.game!==s)return toast('Сначала бросьте кости')

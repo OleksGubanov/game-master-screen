@@ -376,7 +376,7 @@ function spaceContext(e,index){
   ['Переименовать',()=>{manageSpaces(index);$('spaceName').select()},'pen'],
   ...(index?[['Переместить влево',()=>move(-1),'left']]:[]),
   ...(index<spaces.items.length-1?[['Переместить вправо',()=>move(1),'right']]:[]),
-  ['Управление пространствами',manageSpaces,'gear']])
+  ['Управление пространствами',()=>manageSpaces(index),'gear']])
 }
 function duplicateSpace(index,name){
  const item=spaces.items[index],tree=structuredClone(item.tree),floats=structuredClone(item.floating||[])
@@ -384,7 +384,7 @@ function duplicateSpace(index,name){
  for(const n of [...leaves(tree),...floats]){
   const id=n.id;n.id=uid('pane');copyPaneState(id,n.id)
  }
- const i=spaces.items.push({name:name||uniqueName(item.name.slice(0,24)+' · копия'),tree,floating:floats,deck16:structuredClone(item.deck16)})-1
+ const i=addWorkspace({name:name||uniqueName(item.name.slice(0,24)+' · копия'),tree,floating:floats,deck16:structuredClone(item.deck16)})
  $('spacesDialog').close();switchSpace(i)
 }
 // Быстрый выбор меняет ровно одно значение. ПКМ открывает команды предмета.

@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма мастера · 26.16.2</title>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма мастера · 26.17.0</title>
 <link rel="stylesheet" href="src/styles.css"><link rel="stylesheet" href="src/compact.css">
-<link rel="stylesheet" href="src/workbench.css"><link rel="stylesheet" href="src/session.css"><link rel="stylesheet" href="src/studio.css"><link rel="stylesheet" href="src/table.css"><link rel="stylesheet" href="src/zones.css"><header id="bar" hidden oncontextmenu="if(!event.target.closest('button'))appMenu(event)">
+<link rel="stylesheet" href="src/workbench.css"><link rel="stylesheet" href="src/session.css"><link rel="stylesheet" href="src/studio.css"><link rel="stylesheet" href="src/table.css"><link rel="stylesheet" href="src/zones.css"><link rel="stylesheet" href="src/interface.css"><header id="bar" hidden oncontextmenu="if(!event.target.closest('button'))appMenu(event)">
 <button id="appPrefs" aria-label="Настройки приложения" onclick="appSettings()"></button>
 <button id="mainMenu" aria-label="Меню ширмы" data-tip="Партия, события, правка и справка" onclick="appMenu(event)"></button>
 <button id="projectMenu" aria-haspopup="dialog" onclick="quickProjects()"><span id="brand"></span></button>
@@ -26,25 +26,25 @@
 <dialog id="spacesDialog"></dialog><dialog id="storageBox"></dialog><dialog id="prefs"></dialog><dialog id="give"></dialog><dialog id="noteBox"></dialog>
 <dialog id="propertiesDialog"></dialog>
 <main id="home"><section class="welcome">
-<div class="frontart"><div class="mark"></div><div class="k">Windows · Electron &nbsp; / &nbsp; 26.16.2</div><h1>Ширма мастера</h1><p>Карты &nbsp; · &nbsp; Сценарий &nbsp; · &nbsp; Герои</p></div>
+<div class="frontart"><div class="mark"></div><div class="k">Windows · Electron &nbsp; / &nbsp; 26.17.0</div><h1>Ширма мастера</h1><p>Карты &nbsp; · &nbsp; Сценарий &nbsp; · &nbsp; Герои</p></div>
 <div class="paper"><h2>Приключения</h2><p>Создай проект с нуля, попробуй пустой шаблон или подключи готовый пакет.</p><div class="bar gap" id="picks"></div><div class="feedback gap" role="status"></div><hr><div id="projects"></div></div></section></main><main id="main" hidden></main><div id="studio" hidden></div>
-<footer id="playBar" hidden aria-label="Показ игрокам">
+<footer id="playBar" hidden aria-label="Пульт мастера">
 <span id="height12" title="Высота пульта" onpointerdown="resizeConsole(event)"></span>
 <div class="ribbon12"><div id="pad12" ondragover="dragOverPad(event,'pads')" ondrop="dropPad(event,'pads')"></div></div>
 <div id="soundPads" class="ribbon13" ondragover="dragOverPad(event,'sounds')" ondrop="dropPad(event,'sounds')"></div>
 <div class="imageControls" role="group" aria-label="Изображение">
 <section class="frame12"><button id="liveThumb" onclick="chooseSlot('a')" aria-label="История эфира"></button><span id="slotTitle12">Эфир</span></section>
-<button id="swap12" aria-label="Обменять слоты" data-tip="Обменять слоты · Alt+X" onclick="swapSlots()"></button>
-<section class="frame12"><button id="standby12" onclick="chooseSlot('b')" aria-label="Подготовить в запасе"></button><span>Запас</span></section>
+<button id="swap12" aria-label="Поменять эфир и запас" data-tip="Показать запас игрокам, отправить эфир в запас" onclick="swapSlots()"></button>
+<section class="frame12"><button id="standby12" onclick="chooseSlot('b')" aria-label="История запаса · подготовить без показа"></button><span>Запас</span></section>
 <section class="transport12">
-<button id="previousFrame" aria-label="Назад" onclick="lastPicture()"></button>
+<button id="previousFrame" aria-label="Предыдущий кадр эфира" onclick="lastPicture()"></button>
 <button id="pauseFrame" hidden onclick="toggleFrame()"></button>
-<button id="nextFrame" aria-label="Вперёд" onclick="nextPicture()"></button>
-<button id="pinSlot" aria-label="Вернуть карту" onclick="restoreMap()"></button>
+<button id="nextFrame" aria-label="Следующий кадр эфира" onclick="nextPicture()"></button>
+<button id="pinSlot" aria-label="Вернуть закреплённую карту игрокам" onclick="restoreMap()"></button>
 <button id="cam12" aria-label="Передавать вид карты" onclick="switchCamera()"></button>
-<button id="quick12" aria-label="Быстрый показ" data-tip="Выбрать материал для эфира · Alt+Q" onclick="quickMenu()"></button></section>
+<button id="quick12" aria-label="Показать материал игрокам" data-tip="Выбрать и сразу показать игрокам" onclick="quickMenu()"></button></section>
 </div>
-<div class="sceneControls" role="group" aria-label="Сценарий и экран игроков">
+<div class="sceneControls" role="group" aria-label="Место чтения">
 <button class="return12" onclick="goBookmark()" data-tip="К отметке · Alt+J"><span id="moment"></span><b id="where12"></b><span id="line12"></span></button>
 <button id="resume12" aria-label="Продолжить чтение" onclick="readingPreview()"></button></div>
 <div id="stage16"><button id="monitor" aria-label="Настроить экран" onclick="screenMenu()"></button>
@@ -58,5 +58,5 @@
 <dialog id="loader" aria-label="Проекты"></dialog><input hidden id="archive" type="file" accept=".zip" onchange="inputFiles(this)"><input id="directory" hidden type="file" webkitdirectory multiple onchange="inputFiles(this)"><div class="status" id="toast" role="status"></div>
 <dialog id="screenBox"></dialog><dialog id="drawer"></dialog><dialog id="detail"></dialog>
 <input hidden type="file" id="restore" accept=".json" onchange="restore(this)">
-<dialog id="minor"></dialog><dialog id="helpPane"></dialog><button id="help7" aria-label="Руководство" onclick="help7Open(event)"></button><div id="hint7" role="tooltip" hidden></div><div id="pop7" hidden></div><script src="src/context.js"></script><script src="src/media.js"></script><script src="src/scenes.js"></script><script src="src/console.js"></script><script src="src/workbench.js"></script><script src="src/session.js"></script><script src="src/tavern.js"></script><script src="src/studio.js"></script><script src="src/table.js"></script><script src="src/dice.js"></script><script src="src/channels.js"></script><script src="src/zones.js"></script><script src="src/selection.js"></script><script src="src/folders.js"></script><script src="src/composer.js"></script><script src="src/app.js"></script>
+<dialog id="minor"></dialog><dialog id="helpPane"></dialog><button id="help7" aria-label="Руководство" onclick="help7Open(event)"></button><div id="hint7" role="tooltip" hidden></div><div id="pop7" hidden></div><script src="src/context.js"></script><script src="src/media.js"></script><script src="src/scenes.js"></script><script src="src/console.js"></script><script src="src/workbench.js"></script><script src="src/session.js"></script><script src="src/tavern.js"></script><script src="src/studio.js"></script><script src="src/table.js"></script><script src="src/dice.js"></script><script src="src/channels.js"></script><script src="src/zones.js"></script><script src="src/selection.js"></script><script src="src/folders.js"></script><script src="src/composer.js"></script><script src="src/interface.js"></script><script src="src/app.js"></script>
 </body></html>

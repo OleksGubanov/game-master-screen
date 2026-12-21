@@ -50,10 +50,10 @@ function zoneTree(n,leafUI,saveChange){
  return el
 }
 const controls16={
- picture:['Эфир и запас','layers','.imageControls',244],
- moment:['Сценарий','book','.sceneControls',81],
+ picture:['Показ','layers','.imageControls',244],
+ moment:['Закладка','book','.sceneControls',81],
  stage:['Экран','tv','#stage16',62],
- actions:['Действия сцены','bolt','.ribbon12',128],
+ actions:['Действия','bolt','.ribbon12',128],
  levels:['Микшер','controls','#levels12',158],
  pads:['Звуки','wave','#soundPads',155],
  sound:['Музыка','music','#soundControls',91],
@@ -64,7 +64,7 @@ const validControl=key=>typeof key==='string'&&Object.hasOwn(controls16,key)
 function standardDeck(grid){
  const top=grid?{type:'pads'}:zonePair('x',{type:'actions'},{type:'pads'},.6)
  const bottom=grid?zoneRow(['picture','actions','moment','stage','levels','sound'],[35,20,13,8,23,10]):
-  zoneRow(['picture','moment','stage','levels','sound'],[37,20,9,24,10])
+  zoneRow(['picture','stage','moment','levels','sound'],[34,10,18,26,12])
  return {tree:zonePair('y',top,bottom,.25),floats:[],standard:true,grid}
 }
 function migrateDesk(item){
@@ -190,7 +190,7 @@ function initDesk(){
  const bar=$('playBar')
  bar.insertAdjacentHTML('beforeend',`<div id="roll15">${rollPanel()}</div>
  <div id="groups16">${btn('Видимость','filterMenu(event,padTarget())','tiny')}${iconBtn('folder','Файлы проекта',"openView('library')")}</div>
- <div id="shelf16"></div><div id="pool16" hidden></div>`)
+ <div id="shelf16"></div>${iconBtn('gear','Настройки пульта',"appSettings('desk')",'deskPrefs')}<div id="pool16" hidden></div>`)
  $('stage16').lastElementChild.innerHTML=svg('split')
  for(const [type,[label,icon,sel,min]] of Object.entries(controls16)){
   const node=bar.querySelector(sel),cell=document.createElement('div')
@@ -199,11 +199,13 @@ function initDesk(){
   cell.innerHTML=`<div class="cap16">${iconBtn(icon,'Тип панели · '+label,`panelPicker(event,'${type}')`)}
    <span onpointerdown="dragControl(event,'${type}')">${label}</span></div>`
   cell.firstElementChild.oncontextmenu=e=>{e.preventDefault();panelPicker(e,type)}
+  if(type==='levels')cell.firstElementChild.insertAdjacentHTML('beforeend','<div class="mixTools"></div>')
   cell.append(node);panelCells.set(type,cell);$('pool16').append(cell)
  }
  bar.addEventListener('contextmenu',e=>{
   if(e.target===bar||e.target.closest('.split16,#height12')){e.preventDefault();modulesDialog()}
  })
+ watchCommands($('roll15').querySelector('.rollBar15'))
  new ResizeObserver(layoutDesk).observe(bar)
 }
 window.addEventListener('DOMContentLoaded',initDesk)
@@ -213,8 +215,15 @@ function layoutDesk(){
  const space=spaces.items[spaces.active],deck=deckOf(space),bar=$('playBar'),grid=deckGrid()&&deck.standard
  bar.classList.toggle('tiles14',grid)
  bar.dataset.labels=dock.padLabels||'both'
- const key=JSON.stringify([space.key,spaces.active,deck,grid,innerWidth,innerHeight])
- if(root.layout16===key)return
+ const key=JSON.stringify([space.key,spaces.active,deck,grid])
+ function place(cell,n){
+  cell.style.left=clamp(n.x,0,innerWidth-cell.offsetWidth)+'px'
+  cell.style.top=clamp(n.y,0,innerHeight-cell.offsetHeight)+'px'
+ }
+ if(root.layout16===key){
+  for(const n of deck.floats)place(panelCells.get(n.type),n)
+  return
+ }
  root.layout16=key
  for(const cell of panelCells.values())$('pool16').append(cell)
  const leafUI=n=>{
@@ -234,14 +243,15 @@ function layoutDesk(){
  for(const n of deck.floats){
   const cell=leafUI(n)
   cell.classList.add('lift16')
-  cell.style.left=clamp(n.x,0,innerWidth-330)+'px';cell.style.top=clamp(n.y,0,innerHeight-166)+'px'
-  bar.append(cell)
+  bar.append(cell);place(cell,n)
  }
 }
 function deskPreset(i){
- const types=[['picture','actions','roll','pads','levels','stage'],['picture','stage','levels','pads','sound']][i]
+ if(i===0)return {tree:zonePair('y',zonePair('x',{type:'actions'},{type:'pads'},.6),
+  zoneRow(['picture','stage','roll','levels'],[34,10,26,30]),.26),floats:[]}
+ const types=i===1?['picture','stage','levels','pads','sound']:null
  if(!types)return null
- return {tree:zoneRow(types,types.map(type=>controls16[type][3]+(type==='roll'?60:0))),floats:[]}
+ return {tree:zoneRow(types,types.map(type=>controls16[type][3])),floats:[]}
 }
 function modulesDialog(index=spaces.active){
  const space=spaces.items[index],deck=deckOf(space),nodes=deckNodes(deck)

@@ -29,7 +29,7 @@ function checkPackage(paths, before, after) {
 }
 
 test('Только изменение поставки в main требует следующей версии', () => {
-  const docs = ['AGENTS.md', 'VERSIONING.md', 'docs/SPEC-26.17.md', 'docs/images/example.png']
+  const docs = ['AGENTS.md', 'VERSIONING.md', 'docs/SPEC-26.18.md', 'docs/images/example.png']
   const internal = [...docs, 'tests/version.test.js', '.github/workflows/check.yml']
   assert.equal(classify(docs), 'docs')
   assert.equal(classify(internal), 'internal')

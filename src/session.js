@@ -125,11 +125,10 @@ function mapViews13(e,id){
 }
 function mapMore(e,id){
  dockPopup(e,[
-  ['Сетка',()=>gridEdit('visible',!board().visible),'grid'],
+  [board().visible?'Скрыть сетку':'Показать сетку',()=>gridEdit('visible',!board().visible),'grid'],
   [board().noPins?'Показать метки у мастера':'Скрыть метки у мастера',()=>gridEdit('noPins',!board().noPins),'marker'],
   [board().rail?'Скрыть список игроков':'Показать список игроков',()=>gridEdit('rail',!board().rail),'people'],
-  ['Закрепить для возврата',pinCurrent,'pin'],
-  ['Настройки карты',mapPreferences,'gear']
+  [s.pinned===id?'Закреплена для возврата':'Закрепить для возврата',pinCurrent,s.pinned===id?'check':'pin']
  ],d.m[id].name)
 }
 function aimCamera(area,id,x,y){

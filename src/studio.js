@@ -61,7 +61,7 @@ function projectTree(n){
  for(const v of mixer.items)if(groups[v.kind])put(v.kind,v,v.name,d.book[v.scene]?.title||'Весь проект',v.kind==='image'?v.url:null)
  const types=[['all','Все ресурсы'],['media','Все медиа'],...Object.entries(resourceKinds).map(([k,[t]])=>[k,t])]
  const category=types.some(([k])=>k===n.category)?n.category:'all'
- return `<div class="library14">${btn('Открыть папки',"openView('library')",'tiny')}
+ return `<div class="library14">
  <input type="search" placeholder="Имя, набор или сцена" aria-label="Искать в проекте" oninput="searchLibrary(this)">
  <div class="bar">${option(types,category,"treeOption('category',this.value)",'Ресурсы')}
  ${option([['normal','Порядок проекта'],['name','А → Я'],['reverse','Я → А']],n.sort,"treeOption('sort',this.value)",'Сортировка ресурсов')}</div>
@@ -192,7 +192,7 @@ function createPattern(i){
   if(!Array.isArray(p))return leaf(types[p]||['map','book','outline','media'][p])
   return {axis:p[1],ratio:p[2],a:build(p[3]),b:build(p[4])}
  }
- spaces.items.push({key:uid('space'),name:uniqueName(pattern[0]),tree:build(pattern),floating:[]})
+ addWorkspace({key:uid('space'),name:uniqueName(pattern[0]),tree:build(pattern),floating:[]})
  persistLayout();paint();manageSpaces(spaces.items.length-1)
 }
 function readingPreview(page=s.resume?.page||s.bookmark?.page||s.page,block){

@@ -243,6 +243,10 @@ async function broadcastFilm(id,button,swapFrom=null,offset=0){
    const k=Math.min(panel.width/screen.width,panel.height/screen.height)
    panel.getContext('2d').drawImage(screen,(panel.width-screen.width*k)/2,(panel.height-screen.height*k)/2,screen.width*k,screen.height*k)
   }
+  if(!stage.layout16)for(const copy of document.querySelectorAll('.videoMonitor')){
+   if(copy.width!==screen.width||copy.height!==screen.height){copy.width=screen.width;copy.height=screen.height}
+   copy.getContext('2d').drawImage(screen,0,0)
+  }
   const large=!stage.layout16&&$('screenBox').open&&$('screenBox').querySelector('.live15 canvas')
   if(large){
    const k=Math.min(large.width/screen.width,large.height/screen.height)

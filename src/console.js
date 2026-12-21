@@ -56,8 +56,10 @@ function projectPlayer(){
  Object.assign(slot.style,{position:'absolute',width:width+'px',height:height+'px',left:left+'px',top:top+'px',objectFit:'fill'})
  item.frame={left,top,width,height,mapWidth:w,viewHeight:h}
  const preview=item.preview||document.createElement('canvas'),c=preview.getContext('2d')
- preview.width=320;preview.height=clamp(Math.round(320*H/W),1,1600)
- c.scale(320/W,320/W)
+ const views=document.querySelectorAll('.liveSide .tv,#screenBox[open] .live15')
+ preview.width=Math.max(320,...Array.from(views,el=>Math.min(el.clientWidth,W)))
+ preview.height=clamp(Math.round(preview.width*H/W),1,1600)
+ c.scale(preview.width/W,preview.height/H)
  c.save();c.beginPath();c.rect(air.x,air.y,w,h);c.clip()
  c.drawImage(slot,air.x+left,air.y+top,width,height);c.restore()
  if(cast)c.drawImage(rail,cast.x,cast.y,cast.w,cast.h)
@@ -265,13 +267,10 @@ function chooseSlot(which,dialog='history12'){
  <label class="button tiny">＋ Фото / GIF<input hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="addStill(this,'${which}')"></label>
  ${btn('Видео и звук',"$(slotDialog).close();openView('media')",'tiny')}
  ${btn('Слои',"$(slotDialog).close();layerMenu()",'tiny')}
- ${iconBtn('tv','Настроить монитор','screenMenu()')}
- ${iconBtn('expand','Во весь экран · F11','togglePlayerFull()')}
  </div>
  <div class="filter13"><input type="search" placeholder="Найти материал" aria-label="Поиск материалов" oninput="filterSlots(this)">
  ${Object.entries(slotTypes).map(([k,title])=>`<button data-type="${k}" aria-pressed="${k==='all'}" onclick="filterSlots(this)">${title}</button>`).join('')}</div>
- ${history.length?'<div class="k">Недавние</div>'+strip(history.slice(0,24),'last13'):''}
- <div class="k">Проект</div>${strip(pool,'pool13')}<p class="empty13" hidden>Ничего не найдено</p></div>`)
+ ${strip(pool,'pool13')}<p class="empty13" hidden>Ничего не найдено</p></div>`)
  $(dialog).querySelector('input[type=search]').focus()
 }
 function filterSlots(el){

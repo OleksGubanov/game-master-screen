@@ -14,15 +14,15 @@ function readScreen(value,depth=0,seen=new Set()){
 }
 const screenDraft=()=>sceneInfo().screen16??=zonePair('x',{type:'air'},{type:'cast'},.8)
 function composerUI(){
- return `<div class="compose16"><div class="bar">
+ return `<div class="compose16"><div class="bar"><b>Черновик · ${esc(d.book[s.page].title)}</b>
  <select aria-label="Макет игроков"><option value="">Выбрать макет…</option>
  <option value="one">Одна область</option><option value="cast">Эфир и отряд</option><option value="pair">Два кадра</option>
  <option value="story">Эфир и два плана</option></select>
- ${btn('В эфир','applyScreen16()','tiny primary')}</div>
+ ${btn('Показать макет игрокам','applyScreen16()','tiny primary')}</div>
  <div class="preview16"></div><div class="stash16" aria-label="Отложенные окна игроков"></div><div class="bar">
- ${btn('Обычный показ','stopScreen16()','tiny')}
+ ${btn('Вернуть обычный показ','stopScreen16()','tiny')}
  ${btn('Настроить дисплей','screenMenu()','tiny')}</div>
- <small>Черновик · ${esc(d.book[s.page].title)}. Выберите источник в левом углу. Перенесите заголовок на соседнюю область для обмена или за пределы макета для открепления. Публикация только по кнопке «В эфир».</small></div>`
+ <details><summary>Как собрать макет</summary><small>Выберите источник слева в заголовке области. Меню справа делит область и меняет заполнение. Перетащите заголовок на соседнюю область для обмена или за пределы макета для открепления. Правки увидят игроки после нажатия «Показать макет игрокам».</small></details></div>`
 }
 function saveScreen16(value){
  sceneInfo().screen16=value;save()
@@ -134,6 +134,7 @@ function mountComposer(panel){
   }
   head.firstElementChild.onclick=choose
   head.lastElementChild.onclick=settings
+  if(n.type==='blank')cell.lastElementChild.onclick=choose
   cell.oncontextmenu=settings
   dragSource(head.querySelector('span'),n,false)
   return cell
@@ -143,12 +144,26 @@ function mountComposer(panel){
 }
 function choosePublicAsset(type,callback){
  const options=libraryItems().filter(v=>type==='portrait'?['hero','npc'].includes(v.kind):v.kind===type)
- modal('choice16',audienceTypes[type][0],`<input type="search" placeholder="Имя или папка" autofocus>
- <div class="assets16">${options.map(v=>`<button data-id="${v.id}">${v.src?`<img src="${esc(v.src)}" alt="">`:svg('film')}<span>${esc(v.name)}<small>${esc(pathOf(v.key))}</small></span></button>`).join('')||'<small>Добавьте материал в «Файлы проекта».</small>'}</div>`)
+ const title=audienceTypes[type][0]
+ const folders=Map.groupBy(options,v=>pathOf(v.key))
+ modal('choice16',title+' · файлы проекта',options.length?`
+ <input type="search" aria-label="Поиск по проекту" placeholder="Найти по имени или папке" autofocus>
+ <div class="sourceList17">${Array.from(folders,([path,items])=>`<section><h4>${esc(path||'Корень проекта')}</h4>
+ <div class="assets16">${items.map(v=>`<button data-id="${esc(v.id)}">${v.src?`<img src="${esc(v.src)}" alt="">`:svg('film')}<span>${esc(v.name)}</span></button>`).join('')}</div></section>`).join('')}
+ <p hidden role="status">Совпадений нет. Измените запрос.</p></div>`:
+ `<p>В проекте пока нет материалов этого типа. ${type==='map'?'Добавьте карту в редакторе проекта.':type==='portrait'?'Добавьте персонажа в редакторе проекта.':'Добавьте файл в окне «Медиа».'}</p>`)
+ if(!options.length)return
  const dialog=$('choice16')
- const buttons=dialog.querySelectorAll('[data-id]')
- for(const el of buttons)el.onclick=()=>{dialog.close();callback({type,asset:el.dataset.id})}
- dialog.querySelector('input').oninput=e=>{for(const b of buttons)b.hidden=!b.textContent.toLowerCase().includes(e.target.value.toLowerCase())}
+ for(const el of dialog.querySelectorAll('[data-id]'))el.onclick=()=>{dialog.close();callback({type,asset:el.dataset.id})}
+ dialog.querySelector('input').oninput=e=>{
+  const query=e.target.value.trim().toLowerCase()
+  for(const folder of dialog.querySelectorAll('section')){
+   const match=folder.querySelector('h4').textContent.toLowerCase().includes(query)
+   for(const b of folder.querySelectorAll('button'))b.hidden=!match&&!b.textContent.toLowerCase().includes(query)
+   folder.hidden=!folder.querySelector('button:not([hidden])')
+  }
+  dialog.querySelector('.sourceList17 [role=status]').hidden=!!dialog.querySelector('section:not([hidden])')
+ }
 }
 function publicAsset(n){
  if(n.type==='map'&&Object.hasOwn(d.m,n.asset))return {src:mapFrame(n.asset).src}
@@ -186,7 +201,9 @@ function refreshDraft(preview){
     const frame=projectRect(canvas.width,canvas.height,w/h,item.camera?.rect,n.fill||item.kind==='map'&&dock.fillMap15)
     canvas.getContext('2d').drawImage(source,frame.left,frame.top,frame.width,frame.height)
    }
-  }else if(n.type==='blank')el.innerHTML=svg('hide')
+  }else if(n.type==='blank'){
+   if(!el.firstChild)el.innerHTML='<button class="emptySource17">Выбрать источник</button>'
+  }
   else surfaceAsset(el,n)
  }
 }

@@ -7,6 +7,83 @@ from playwright.sync_api import sync_playwright
 APP = (Path(__file__).resolve().parents[1] / "index.html").as_uri()
 
 
+def check_adaptive(page):
+    page.get_by_text("Сыграть · Таверна", exact=True).click()
+    page.wait_for_function("mixer?.ready && areaOf('map')!==undefined")
+    page.locator('#spaceBar').get_by_text("Бой", exact=True).click()
+    count = page.get_by_label('Количество на пульте')
+    count.fill('4')
+    for w, height in [(861,106), (1173,128), (1579,207), (906,134)]:
+        page.set_viewport_size(dict(width=w, height=752))
+        page.evaluate("size=>consoleHeight(size)",height)
+        page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))")
+        assert count.input_value()=='4' and count.evaluate('el=>el===document.activeElement')
+        assert page.evaluate("""()=>{
+          const box=e=>e.getBoundingClientRect()
+          const roll=box(document.querySelector('[data-module=roll]'))
+          return [...$('roll15').querySelectorAll('select,input,button')].filter(b=>b.offsetWidth).every(b=>{
+            const r=box(b)
+            return r.width>10&&r.left>=roll.left-1&&r.right<=roll.right+1&&r.top>=roll.top-1&&r.bottom<=roll.bottom+1
+          })&&[...document.querySelectorAll('#pad12 .padList,#soundPads .padList,.mapActions,#roll15 .rollBar15')].every(
+            row=>row.scrollWidth<=row.clientWidth+1&&row.scrollHeight<=row.clientHeight+1)
+        }"""),(w,height)
+    page.locator('#spaceBar').get_by_text("За столом",exact=True).click()
+    page.evaluate("""()=>{
+      const pads=sceneInfo().pads
+      pads.push(...Array.from({length:12},(_,i)=>({...pads[1],title:'Сцена '+i})))
+      drawPads()
+    }""")
+    page.locator('#pad12 .more17').click()
+    page.locator('#pop7').get_by_text('Сцена 11',exact=True).click()
+    assert page.locator('#pop7').is_hidden()
+    # The narrow map uses the same command via overflow without losing context.
+    page.locator(".mapActions").evaluate("el=>el.style.maxWidth='20em'")
+    page.locator('.mapActions .more17').click()
+    page.locator('#pop7').get_by_text('Список карт с поиском').click()
+    page.locator('#give input').fill('этаж')
+    assert page.locator('#give .mapItem:visible').count()==1
+    page.keyboard.press('Escape')
+    page.evaluate("toggleEdit();smallEdit('pin',s.map,1)")
+    title=page.locator('#minor input[type=text]').first
+    title.fill('Путь в погреб')
+    page.locator('#minor').evaluate("el=>el.style.width='22rem'")
+    assert title.evaluate("el=>el===document.activeElement && el.value==='Путь в погреб'")
+    assert page.locator('#minor').evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    title.fill('   ')
+    title.press('Enter')
+    assert title.get_attribute('aria-invalid')=='true'
+    title.fill('Лестница')
+    page.locator('#pointTarget').select_option('')
+    assert not page.locator('#pointExit14').is_visible()
+    page.locator('#minor .point14 input').first.fill('124')
+    page.locator('#save7').click()
+    assert page.locator('#minor .point14 input').first.evaluate("el=>el===document.activeElement")
+    page.evaluate("editHere('maps')")
+    marker=page.locator('#studio .edmap button').first
+    marker.click()
+    assert page.locator('#pin0 input').first.evaluate('el=>el===document.activeElement')
+    x=page.locator('#pin0 input[type=number]').first
+    x.fill('45.2')
+    assert marker.evaluate("el=>el.style.left==='45.2%'")
+    marker.scroll_into_view_if_needed()
+    r=marker.bounding_box()
+    page.mouse.move(r['x']+10,r['y']+10)
+    page.mouse.down()
+    page.mouse.move(r['x']+41,r['y']+10,steps=5)
+    page.mouse.up()
+    assert float(x.input_value())>45.2
+    assert page.evaluate("ed.maps[ix].points[0].x===parseFloat(document.querySelector('.edmap button').style.left)")
+    page.evaluate("""()=>{
+      endEditor()
+      const tab=addWorkspace(newSpace('map'))
+      switchSpace(tab);switchSpace(0)
+      if(!s.workspaceTabs.includes(spaceKey(spaces.items[tab])))throw Error('tab disappeared')
+    }""")
+    page.close()
+    print("OK  Adaptive battle controls, overflow, draft focus, pin coordinates and pinned tabs")
+
+
+
 def check_workspace(page):
     def workspace(name):
         page.locator("#spaceBar").get_by_text(name, exact=True).click()
@@ -83,8 +160,8 @@ def check_workspace(page):
           const r=id=>$(id).getBoundingClientRect()
           return r('appPrefs').right<=r('mainMenu').left && r('projectMenu').right<=r('spaceBar').left &&
             r('spaceManage').right<=r('localClock').left && r('localClock').right<=r('watch14').left && r('watch14').right>innerWidth-24 &&
-            r('bar').height===38 && r('main').bottom===r('playBar').top &&
-            r('playBar').height===124 && r('playBar').bottom===innerHeight
+            r('bar').height>0 && r('bar').bottom===r('main').top && r('main').bottom===r('playBar').top &&
+            r('playBar').height===dock.footer && Math.abs(r('playBar').bottom-innerHeight)<1
         }"""), width
     page.set_viewport_size({"width": 1093, "height": 614})
     assert views() == ["book", "map", "people"]
@@ -166,9 +243,9 @@ def check_workspace(page):
     assert page.locator(".atlas .mapItem:visible").count() == 1
     page.locator(".atlas .mapItem:visible").click()
     assert page.evaluate("s.map===d.maps[1].id && !win")
-    page.locator('[data-view=map] [aria-label="Меню области"]').click()
-    page.locator("#pop7").get_by_text("Найти карту").click()
-    page.locator("#give .mapItem").first.click()
+    # The same list remains available for the return trip.
+    page.locator('.atlas input').fill("")
+    page.locator('.atlas .mapItem').first.click()
     page.locator('[aria-label="Список карт с поиском"]').click()
     assert page.evaluate("s.map===d.maps[0].id && !win")
     page.keyboard.press("F1")
@@ -916,7 +993,7 @@ def check_zones(page):
     dest = page.locator('[data-module=picture]').bounding_box()
     drag([(r['x']+10,r['y']+6),(dest['x']+8,dest['y']+dest['height']/2)])
     assert page.locator("#shelf16 #levels12").is_visible()
-    page.locator('[data-module=levels] .cap16 button').click()
+    page.locator('[data-module=levels] .cap16>button').click()
     page.get_by_text("Разделить по ширине",exact=True).click()
     page.locator("#pop7").get_by_text("Бросок",exact=True).click()
     page.get_by_label("Количество на пульте").fill("3")
@@ -928,12 +1005,20 @@ def check_zones(page):
         page.locator("#sendMap").click()
     page.wait_for_function("stage.live?.kind==='map'")
     second=output.value
-    page.evaluate("setView(areaOf('map').dataset.path,'composer')")
+    page.evaluate("setView(areaOf('map').dataset.path,'show')")
+    page.wait_for_selector('.liveSide .mapMonitor')
+    assert page.locator('.mapMonitor').evaluate('canvas=>canvas.toDataURL()===stage.live.preview.toDataURL()')
+    page.evaluate("setView(areaOf('show').dataset.path,'composer')")
     page.get_by_label("Макет игроков").select_option("story")
     page.locator("[data-player=blank] button").first.click()
     page.locator("#pop7").get_by_text("Портрет",exact=True).click()
-    page.locator("#choice16 [data-id]").first.click()
-    page.locator("[data-player=blank] button").last.click()
+    search=page.get_by_label("Поиск по проекту",exact=True)
+    search.fill('Нет такого портрета')
+    assert page.locator('#choice16 .sourceList17 [role=status]').is_visible()
+    search.fill('Ива')
+    assert page.locator('#choice16 [data-id]:visible').count()==1
+    page.locator("#choice16 [data-id]:visible").click()
+    page.locator('[data-player=blank] [aria-label="Разделить или закрыть"]').last.click()
     page.locator("#pop7").get_by_text("Разделить по высоте",exact=True).click()
     title=page.locator("[data-player=portrait] span").bounding_box()
     drag([(title["x"]+4,title["y"]+6),(60,240)])
@@ -1059,7 +1144,7 @@ def check_table(page):
     page.locator('.noteBar15 button').click()
     assert page.evaluate("s.events.at(-1).text==='Тайник'")
     assert note.input_value() == 'Тайник за стойкой'
-    page.locator('#soundPads [aria-label="Каналы микшера"]').click()
+    page.locator('[data-module=levels] [aria-label="Каналы микшера"]').click()
     buses = page.locator('#buses15')
     buses.locator('[name=name15]').fill('Дождь')
     buses.get_by_text('Добавить канал').click()
@@ -1453,6 +1538,7 @@ def check(browser, tmp):
         page.wait_for_selector("#projects h3")
         return page
 
+    check_adaptive(open_app())
     check_zones(open_app())
     check_table(open_app())
     check_studio(open_app())

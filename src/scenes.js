@@ -303,7 +303,7 @@ function sceneTree(viewOnly){
  }
  const folders=[...new Set(rows.map(r=>r.folder))]
  return `<div class="outline12">
- <div class="slimLine"><b>${esc(d.book[scene].title)}</b>${editing?iconBtn('gear','Подготовка сцены',`sceneSetup('${id}')`):''}</div>
+ <div class="slimLine"><b>${esc(d.book[scene].title)}</b>${editing&&bound()?iconBtn('gear','Подготовка закреплённой сцены',`sceneSetup('${id}')`):''}</div>
  ${viewOnly?`<button class="viewLink current" onclick="mapTo('${id}')">${svg('map')}${esc(d.m[id].name)}</button>`:`<details open><summary>Виды · ${views.length}</summary>
  ${[...views.filter(k=>!views.includes(mapInfo(k).parent)),...views].map(k=>branch(k)).join('')}</details>
  <details><summary>Сценарий и состав · ${p.cast.length}</summary>
@@ -311,7 +311,7 @@ function sceneTree(viewOnly){
  ${p.cast.map(k=>btn(who(k),`inspectActor('${k}')`,'tiny')).join('')}
  ${btn('Добавить состав на карту',`addCast('${id}')`,'tiny')}</details>`}
  <div class="slimLine"><span class="k">Токены · ${rows.length}</span>${iconBtn('ping','Подсветка и видимость',`filterMenu(event,'${id}')`)}
- ${editing?iconBtn('plus','Добавить точку',`smallEdit('pin','${id}',-1)`):''}</div>
+ </div>
  <input type="search" placeholder="Имя, группа или тег" aria-label="Поиск токенов" oninput="filterTree(this)">
  ${folders.map(f=>`<details open><summary>${esc(f)}</summary>${rows.filter(r=>r.folder===f).map(r=>`<div class="treeToken" data-match="${esc([r.name,r.tags,r.folder].join(' '))}" oncontextmenu="ctx7(event,tokenMenu(event,'${id}','${r.key}'))">
  ${r.actor?`<input aria-label="Отметить · ${esc(r.name)}" type="checkbox" ${markedMap===id&&markedTokens.has(r.v.id)?'checked':''} onchange="selectGroup('${id}','${r.v.id}')">`:svg(tokenDoor(r)?'forward':'pin')}
@@ -434,11 +434,12 @@ function saveSound(form,i){
 function drawSounds(){
  if(!s?.director||!mixer)return
  const buttons=padButtons('sounds')
- fillPart($('soundPads'),`<div class="padList">${buttons||`<button onclick="${editing?'editSound()':"openView('media')"}" data-tip="В режиме редактирования перетащите сюда эффект">${svg('wave')}Быстрые звуки</button>`}</div>
- ${editing?iconBtn('plus','Закрепить эффект','editSound()'):''}
- ${iconBtn('controls','Каналы микшера','busPanel()')}
- ${iconBtn('gear','Настройки пульта',"appSettings('desk')")}
- ${iconBtn('vertical',dock.vertical?'Горизонтальный микшер':'Вертикальный микшер','toggleMixerAxis()',dock.vertical?'picked':'')}`)
+ fillPart($('soundPads'),`<div class="padList">${buttons||(!editing?btn('Медиа',"openView('media')",'tiny'):'')}
+ ${editing?iconBtn('plus','Закрепить эффект','editSound()'):''}</div>`)
+ watchCommands($('soundPads').querySelector('.padList'))
+ const mixerHead=panelCells.get('levels')?.querySelector('.mixTools')
+ if(mixerHead)fillPart(mixerHead,iconBtn('controls','Каналы микшера','busPanel()')+
+  iconBtn('vertical',dock.vertical?'Горизонтальный микшер':'Вертикальный микшер','toggleMixerAxis()',dock.vertical?'picked':''))
 }
 function toggleMixerAxis(){
  dock.vertical=!dock.vertical
@@ -482,17 +483,19 @@ function activePanel(){
 }
 function panelMenu(e){
  const p=sceneInfo()
- dockPopup(e,[...[...new Set(p.pads.map(v=>v.panel))].map(t=>[t,()=>{p.panel=t;paint()},'layers']),...(editing?[['Новая кнопка',()=>editPad(),'plus']]:[])],'Панели сцены')
+ dockPopup(e,[...new Set(p.pads.map(v=>v.panel))].map(t=>[t,()=>{p.panel=t;paint()},t===activePanel()?'check':'layers']),'Панели сцены')
 }
 function drawPads(){
  const p=sceneInfo(),id=padTarget()
  const buttons=padButtons('pads')
- fillPart($('pad12'),`<button onclick="panelMenu(event)" class="panel12" data-tip="Панели сцены">${svg('layers')}${esc(activePanel())}${svg('down')}</button>
+ const switchable=new Set(p.pads.map(v=>v.panel)).size>1
+ fillPart($('pad12'),`${switchable?`<button onclick="panelMenu(event)" class="panel12" data-tip="Сменить панель сцены">${svg('layers')}${esc(activePanel())}${svg('down')}</button>`:''}
  <div class="padList">${buttons}
  ${editing?iconBtn('plus','Настроить быструю кнопку','editPad()'):''}</div>
  ${activePulse?iconBtn('x','Снять подсветку','clearPulse()','picked'):''}
  ${lastBatch?iconBtn('back','Отменить видимость','undoBatch()'):''}
  <button class="target13" onclick="filterMenu(event,'${id}')" data-tip="Видимость и подсветка · ${esc(d.m[id].name)}">${svg('ping')}<span>${stage.live?.kind==='map'?'Эфир':'Карта'} · ${esc(d.m[id].name)}</span></button>`)
+ watchCommands($('pad12').querySelector('.padList'))
  drawSounds()
 }
 function stepUI(q={}){

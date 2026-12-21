@@ -36,7 +36,7 @@ function moveSpace(step){
 function createSpace(key){
  const item=newSpace(key)
  item.name=uniqueName(item.name)
- const i=spaces.items.push(item)-1
+ const i=addWorkspace(item)
  $('spacesDialog').close();switchSpace(i)
 }
 function saveSpace(copy){
@@ -72,7 +72,7 @@ function manageSpaces(index=spaces.active){
  <p id="spaceError" role="alert"></p>
  <div class="bar"><button class="tiny" type="submit">Переименовать</button><button class="tiny" type="button" onclick="saveSpace(true)">Создать копию</button>
  ${spaces.items.length>1?iconBtn('x','Удалить раскладку','removeSpace()','danger push'):''}</div></form>
- <label class="tick12"><input type="checkbox" onchange="pinTab(${index},this.checked)" ${s.workspaceTabs.includes(spaceKey(item))?'checked':''}>Показывать на панели во всех сценах</label>
+ <label class="tick12"><input type="checkbox" onchange="pinTab(${index},this.checked)" ${s.workspaceTabs.includes(spaceKey(item))?'checked':''}>Закрепить вкладку в шапке</label>
  ${index===spaces.active?'<small>Текущая раскладка</small>':btn('Перейти в раскладку',`$('spacesDialog').close();switchSpace(${index})`,'primary tiny')}
  <hr><div class="k">Новая вкладка из шаблона или окна</div>
  <div class="spaceLine"><select id="spacePreset" aria-label="Основа пространства">
