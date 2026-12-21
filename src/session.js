@@ -108,46 +108,15 @@ window.addEventListener('keydown',e=>{
  if(e.code==='F2'&&!e.shiftKey){e.preventDefault();toggleEdit()}
 },true)
 
-// Выбор рамкой касается только фигурок открытого вида. Рамка остаётся у мастера.
-function boxSelect(e,area,id){
- const canvas=area.querySelector('[data-local=board]'),rect=canvas.getBoundingClientRect()
- const box=document.createElement('div')
- box.className='box13';document.body.append(box)
- canvas.setPointerCapture(e.pointerId)
- const tokenSet=new Set(markedMap===id?markedTokens:[])
- const rectAt=v=>({x:Math.min(e.clientX,v.clientX),y:Math.min(e.clientY,v.clientY),w:Math.abs(e.clientX-v.clientX),h:Math.abs(e.clientY-v.clientY)})
- const move=v=>{
-  const r=rectAt(v)
-  box.style.cssText=`left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`
- }
- function finish(v){
-  box.remove();cancelResize=null
-  canvas.removeEventListener('pointermove',move)
-  canvas.removeEventListener('pointerup',finish)
-  canvas.removeEventListener('lostpointercapture',cancel)
-  if(!v||!canvas.isConnected)return
-  const r=rectAt(v)
-  markedMap=id;markedTokens=r.w+r.h<7?new Set():tokenSet
-  for(const token of s.boards[id].tokens){
-   const x=rect.left+rect.width*token.x,y=rect.top+rect.height*token.y
-   if(r.x<=x&&x<=r.x+r.w&&r.y<=y&&y<=r.y+r.h)markedTokens.add(token.id)
-  }
-  paint()
- }
- const cancel=()=>finish(null)
- canvas.addEventListener('pointermove',move)
- canvas.addEventListener('pointerup',finish)
- canvas.addEventListener('lostpointercapture',cancel)
- cancelResize=cancel
-}
+// Групповые команды действуют на выделение открытого вида.
 function markedAction(id,op){
  if(op==='clear'){markedTokens.clear();paint();return}
- const rows=tokenRows(id).filter(r=>r.actor&&markedTokens.has(r.v.id)&&!r.data.private)
+ const rows=selectedRows(id).filter(r=>!r.data.private)
  batchRows(id,{op},rows)
 }
 function selectionTools(id){
  if(markedMap!==id||!markedTokens.size)return ''
- return `<div class="selected13"><b>Выбрано · ${markedTokens.size}</b>
+ return `<div class="selected13"><b>Выбрано · ${markedTokens.size}</b>${editing?iconBtn('tags15','Теги выделения',`bulkTags('${id}')`):''}
  ${[['ping','Подсветить','pulse'],['tv','Показать','show'],['hide','Скрыть','hide'],['x','Снять выделение','clear']].map(([icon,title,op])=>iconBtn(icon,title,`markedAction('${id}','${op}')`)).join('')}</div>`
 }
 function mapViews13(e,id){

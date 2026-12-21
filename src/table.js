@@ -9,13 +9,13 @@ function readCatalog(values){
  return [...result.values()]
 }
 function tagUses(){
- const slots=[]
+ const slots=tagSets().map(p=>[p,'tags'])
  for(const meta of Object.values(s.director.maps))for(const t of Object.values(meta.tokens))slots.push([t,'tags'])
  for(const p of Object.values(s.director.pages))for(const pad of p.pads)for(const step of pad.steps)slots.push([step,'filter'],[step,'except'])
  return slots
 }
 function tagCatalog(){
- const used=tagUses().filter(([,key])=>key==='tags').flatMap(([t])=>tagsOf(t.tags))
+ const used=tagUses().filter(([t,key])=>key==='tags'&&!tagSets().includes(t)).flatMap(([t])=>tagsOf(t.tags))
  return readCatalog([...used.map(name=>({name,group:'Из приключения'})),...s.director.catalog])
 }
 function tagField(key,title,value){
@@ -50,7 +50,9 @@ function tagsDialog(field){
  modal('tags15',field?'Выбор тегов':'База тегов проекта',`
  <div class="tagBar15"><input type="search" aria-label="Искать теги" placeholder="Найти тег или категорию">
  <button class="tiny add15">＋ Новый тег</button></div>
- <form hidden><label>Категория<input list="categories15" name="group" required maxlength="60"></label><datalist id="categories15"></datalist>
+ ${field?'<div class="bar gap tagSets16"></div>':''}
+ <form hidden><label>Категория<select name="group" aria-label="Категория тега"></select></label>
+ <button type="button" class="addCategory16" aria-label="Новая категория">＋</button>
  <label>Тег<input name="tag" required maxlength="60"></label><button class="primary">Сохранить</button>
  <button type="button" class="cancel15">Отмена</button></form>
  <div class="tagTools15" hidden><small></small> <button class="tiny danger">Удалить тег</button></div>
@@ -84,8 +86,7 @@ function tagsDialog(field){
    if(!items.has(category))items.set(category,new Set())
    items.get(category).add(name)
   }
-  const groups=[...new Set(catalog.map(v=>v.group))]
-  find('datalist').innerHTML=groups.map(g=>`<option value="${esc(g)}">`).join('')
+  tagOptions(form.elements.group)
   if(filter){
    entry('На карте','*')
    for(const value of groupNames(padTarget()))if(!catalog.some(t=>t.name===value))entry('На карте',value)
@@ -137,6 +138,8 @@ function tagsDialog(field){
   if(field&&!old){selected.delete('*');selected.add(name)}
   save();query.value='';closeEdit();initTags(document);draw()
  }
+ if(field)presets16(dialog,selected,draw)
+ find('.addCategory16').onclick=()=>newCategory(name=>{tagOptions(form.elements.group);form.elements.group.value=name})
  find('.add15').onclick=()=>edit()
  find('.cancel15').onclick=closeEdit
  query.oninput=draw
@@ -145,8 +148,11 @@ function tagsDialog(field){
   field.dispatchEvent(new Event('change',{bubbles:true}));dialog.close()
  }
  else{
-  find('.template15').onclick=()=>{dock.tags=tagCatalog();storeDock();find('.flow.gap small').textContent='Сохранено в профиле'}
-  find('.import15').onclick=()=>{s.director.catalog=readCatalog([...readCatalog(dock.tags),...tagCatalog()]);save();draw()}
+  find('.template15').onclick=()=>{dock.tags=tagCatalog();dock.categories16=[...s.director.categories];dock.presets16=structuredClone(tagSets());storeDock();find('.flow.gap small').textContent='Сохранено в профиле'}
+  find('.import15').onclick=()=>{
+   s.director.categories=[...new Set([...s.director.categories,...listOf(dock.categories16).map(lineOf).filter(Boolean)])]
+   for(const p of listOf(dock.presets16))if(lineOf(p?.name)&&tagText(p.tags)&&!tagSets().some(v=>v.name===p.name))tagSets().push({...p})
+   s.director.catalog=readCatalog([...readCatalog(dock.tags),...tagCatalog()]);save();draw()}
  }
  dialog.onclose=()=>{if(!dialog.open&&d)paint()}
  draw();query.focus()
@@ -200,87 +206,3 @@ window.addEventListener('keydown',e=>{
   e.preventDefault();e.stopImmediatePropagation();masterFull(e.key==='Escape'?false:undefined)
  }
 },true)
-
-
-// Пульт сохраняется у раскладки независимо от того, какая сцена сейчас в работе.
-const deskKeys=['picture','moment','actions','pads','levels','sound']
-function moduleTypes(space){
- const all={
-  picture:['.imageControls',302,1.1,'Эфир и запас'],
-  moment:['.sceneControls',dock.hideMoment?68:178,dock.hideMoment?0:.7,'Место чтения и показ'],
-  actions:['.ribbon12',174,.7,'Действия сцены'],
-  pads:['#soundPads',188,.6,'Звуки и настройки'],
-  levels:['#levels12',dock.vertical?148:184,dock.vertical ? .45 : 1,'Микшер'],
-  sound:['#soundControls',93,.04,'Воспроизведение'],
-  clocks:['#clocks15',112,.12,'Таймер и секундомер'],
-  roll:['#roll15',108,.14,'Быстрые броски'],
-  stage:['#stage15',110,.12,'Управление экраном']
- }
- for(const [i,n] of (space.panels||[]).entries())all['q'+i]=['#extra15_'+i,205,1,editors[n.type].title]
- return all
-}
-function partsFor(space){
- const all=moduleTypes(space)
- return [...new Set(listOf(space.order).filter(k=>typeof k==='string'&&Object.hasOwn(all,k)))]
-}
-function modulesDialog(index=spaces.active){
- const space=spaces.items[index],all=moduleTypes(space),custom=partsFor(space)
- const active=custom.length?custom:[...deskKeys]
- const others=Object.keys(all).filter(k=>!active.includes(k))
- modal('modules15','Пульт · '+space.name,`<p class="sub">${custom.length?'Слева направо':'Стандартная раскладка · выберите состав и порядок для своей полосы'}</p>
- <div class="order15">${active.map((k,i)=>`<div class="flow" data-module="${k}"><span>${i+1} · ${all[k][3]}</span><div class="bar">
- ${i?iconBtn('left','Левее · '+all[k][3],`reorder15(${i},-1)`):''}
- ${i<active.length-1?iconBtn('right','Правее · '+all[k][3],`reorder15(${i},1)`):''}
- ${active.length>1?iconBtn('x','Убрать · '+all[k][3],`reorder15(${i},0)`):''}</div></div>`).join('')}</div>
- <div class="bar gap">${others.map(k=>btn('＋ '+all[k][3],`reorder15('${k}')`,'tiny')).join('')}</div>
- <hr><div class="bar">${option(views,'notes','','Тип окна на пульте')}
- ${btn('Добавить окно',"reorder15('window')",'primary tiny')}</div>
- <small>Потяните разделители для изменения ширины. ПКМ на разделителе откроет состав пульта.</small>
- <div class="bar gap">${btn('Для боя',"reorder15('combat')",'tiny')}${btn('Для показа',"reorder15('cast')",'tiny')}${btn('Вернуть стандартный пульт',"reorder15('default')",'tiny')}</div>`)
- $('modules15').reorder=(key,dir)=>{
-  if(key==='default'){delete space.order;delete space.panels}
-  else if(key==='combat')space.order=['picture','actions','roll','clocks','pads','levels']
-  else if(key==='cast')space.order=['picture','stage','levels','pads','sound']
-  else{
-   if(key==='window'){
-    const panels=space.panels??=[]
-    active.push('q'+panels.length)
-    panels.push(leaf($('modules15').querySelector('select').value))
-   }else if(typeof key==='string')active.push(key)
-   else if(dir)[active[key],active[key+dir]]=[active[key+dir],active[key]]
-   else active.splice(key,1)
-   space.order=active
-  }
-  delete space.widths
-  persistLayout();paint();modulesDialog(index)
- }
-}
-function reorder15(key,dir){$('modules15').reorder(key,dir)}
-function mountStrip(bar){
- bar.insertAdjacentHTML('beforeend',`<div class="small15" id="clocks15" hidden><button onclick="showTimer()"></button><button onclick="watchAction()"></button></div>
- <div class="small15" id="roll15" hidden>${diceSizes.map(n=>btn('d'+n,`rollDice(${n})`,'tiny')).join('')}</div>
- <div class="small15" id="stage15" hidden>${iconBtn('tv','Экран игроков','screenMenu()')}${iconBtn('expand','Полный экран игроков','togglePlayerFull()')}
- ${iconBtn('ping','Управление группами','filterMenu(event,padTarget())')}${iconBtn('controls','Состав пульта','modulesDialog()')}</div>`)
- bar.addEventListener('click',e=>{if(e.target.closest('.area'))selectFromArea(e)})
- bar.addEventListener('contextmenu',e=>{
-  if(e.target===bar||e.target.closest('.grip14,#height12')){e.preventDefault();modulesDialog()}
- })
-}
-function renderStrip(bar,space,order){
- for(const node of bar.querySelectorAll('.area')){
-  const path=node.dataset.path
-  if(!order.includes(path)||node.dataset.uid!==nodeAt(path)?.id)node.remove()
- }
- for(const key of order){
-  if(!/^q\d+$/.test(key)||$('extra15_'+key.slice(1)))continue
-  const n=nodeAt(key)
-  bar.insertAdjacentHTML('beforeend',`<section class="area" id="extra15_${key.slice(1)}" data-path="${key}" data-uid="${n.id}"><div class="areaHead"></div><div class="areaBody"></div></section>`)
- }
- for(const [k,[sel]] of Object.entries(moduleTypes(space))){
-  if(k.startsWith('q'))continue
-  const el=bar.querySelector(sel)
-  el.hidden=!(order.length?order:deskKeys).includes(k)
-  if(!order.length&&k==='pads')el.style.gridColumn=el.style.gridRow=''
- }
- if(order.includes('clocks')&&s)tickWatch(Date.now())
-}

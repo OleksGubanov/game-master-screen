@@ -8,10 +8,10 @@ function loadBuses(raw){
  return result
 }
 function fileBus(item){
- return Object.hasOwn(mixer.buses,item.bus)?item.bus:item.kind
+ return resolveBus(item)[0]
 }
 function routingChanged(){
- for(const source of [mixer.track,mixer.film,...mixer.effects.values()]){
+ for(const source of soundSources()){
   const item=source&&mediaEntry(source.mediaId)
   if(!item||source.channel===fileBus(item))continue
   source.channel=fileBus(item)
@@ -21,7 +21,6 @@ function routingChanged(){
 }
 function busPanel(focusId){
  if(!mixer.ready)return toast('Медиатека загружается')
- const items=mixer.items.filter(item=>item.kind!=='image')
  const buses=Object.entries(mixer.buses)
  modal('buses15','Каналы микшера',`<div class="busList15">
  ${buses.map(([id,name])=>`<div class="line15" data-channel="${id}">
@@ -32,10 +31,10 @@ function busPanel(focusId){
  <form class="bar gap" onsubmit="event.preventDefault();newBus(this)">
  <input name="name15" required maxlength="28" placeholder="Например, погода" aria-label="Новый канал">
  <button class="primary">Добавить канал</button></form>
- <hr><div class="k">Направить звук файла в канал</div>
- <div class="routes15">${items.map(item=>`<label class="flow" data-route="${item.id}"><span>${esc(item.name)}<small>${channels[item.kind]}</small></span>
- ${option(buses,fileBus(item),`mediaEntry('${item.id}').bus=this.value;routingChanged()`,'Канал · '+item.name)}</label>`).join('')||'<small>Добавьте музыку, эффекты или видео в окне «Медиа».</small>'}</div>`)
- if(focusId)$('buses15').querySelector(`[data-route="${focusId}"] select`)?.focus()
+ <div class="audioPrefs16"><label>Переход, с <input type="number" min="0" max="5" step=".1" value="${mixer.library.fade}" onchange="mixer.library.fade=clamp(+this.value,0,5);saveMedia()"></label>
+ <label><input type="checkbox" ${mixer.library.duck?'checked':''} onchange="mixer.library.duck=this.checked;applyLevels();saveMedia()"> Приглушать фон при эффектах и видео</label></div>
+ <div class="files16"></div><small>Файл → ближайшая папка → категория → исходный канал. «Наследовать» снимает назначение.</small>`)
+ fileBrowser($('buses15').querySelector('.files16'),{},true,focusId)
 }
 function validBus(name,id){
  return name&&Object.entries(mixer.buses).every(([k,v])=>k===id||v.toLowerCase()!==name.toLowerCase())
@@ -45,7 +44,7 @@ function renameBus(input,id){
  if(!validBus(name,id)){input.value=mixer.buses[id];return toast('Укажите уникальное название канала')}
  mixer.buses[id]=name
  for(const option of $('buses15').querySelectorAll(`option[value="${id}"]`))option.textContent=name
- routingChanged()
+ routingChanged();$('buses15').querySelector('.files16').draw()
 }
 function newBus(form){
  const name=form.elements.name15.value.trim()
@@ -56,8 +55,9 @@ function newBus(form){
 }
 async function removeBus(id){
  const state=mixer
- if(Object.hasOwn(channels,id)||!await ask('Удалить канал? Его файлы вернутся в исходные каналы.')||mixer!==state)return
+ if(Object.hasOwn(channels,id)||!await ask('Удалить канал? Его назначения для файлов, папок и категорий будут сняты.')||mixer!==state)return
  for(const item of mixer.items)if(item.bus===id)delete item.bus
+ for(const map of [mixer.library.routes,mixer.library.types])for(const k of Object.keys(map))if(map[k]===id)delete map[k]
  delete mixer.buses[id];delete mixer.volume[id];delete mixer.mutes[id]
  routingChanged();meters.get(id)?.analyser.disconnect();meters.delete(id);busPanel()
 }

@@ -17,6 +17,15 @@ function headerScenes(){
 function spaceList(){
  return spaces.items.map((v,i)=>btn(v.name,`manageSpaces(${i})`,i===inspected?'on':'')).join('')
 }
+function dropSpace(event,to){
+ const text=event.dataTransfer.getData('text/x-space')
+ if(!/^\d+$/.test(text)||!spaces.items[+text]||to===+text)return
+ event.preventDefault()
+ const current=spaces.items[spaces.active]
+ spaces.items.splice(to,0,spaces.items.splice(+text,1)[0])
+ spaces.active=spaces.items.indexOf(current)
+ persistLayout();spaceBar()
+}
 function moveSpace(step){
  const to=inspected+step,active=spaces.items[spaces.active]
  if(!spaces.items[to])return
@@ -95,7 +104,7 @@ function editPlan(e,path){
 }
 // Временный просмотр и откреплённые редакторы используют общую механику.
 const floating=()=>spaces.items[spaces.active].floating??=[]
-const isFloat=path=>path.startsWith('q')||path==='p'||path.startsWith('f_')
+const isFloat=path=>path==='p'||path.startsWith('f_')
 function arrangeFloats(main){
  const list=maximized===null?floating():[]
  for(const el of main.querySelectorAll('.float13')){
@@ -135,7 +144,7 @@ function closeFloat(path){
  rememberLayout();forgetFloat(path);persistLayout();paint()
 }
 function floatArea(path,point){
- if(isFloat(path))return
+ if(isFloat(path)||nodeAt(path).fixed16)return
  const n=nodeAt(path),box=document.querySelector('[data-path="'+path+'"]').getBoundingClientRect()
  const temp=structuredClone(n)
  const w=clamp(box.width,290,innerWidth*.6),h=clamp(box.height,200,$('main').clientHeight*.86)

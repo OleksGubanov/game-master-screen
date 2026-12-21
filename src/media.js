@@ -4,7 +4,7 @@ const channels={music:'Музыка',effect:'Эффекты',video:'Видео'}
 const soundModes=[['mix','Дорожка поверх музыки'],['track','Дорожка ролика'],['music','Отдельная музыка'],['silent','Без сопровождения']]
 let mixer=null,mediaWrites=Promise.resolve()
 function mediaEntry(id){return mixer?.items.find(v=>v.id===id)}
-function audioActive(){return !!mixer&&(!!mixer.track&&!mixer.track.paused||mixer.effects.size>0||!!mixer.film)}
+function audioActive(){return !!mixer&&(mixer.layers.size||mixer.tails.size||!!mixer.track&&!mixer.track.paused||mixer.effects.size>0||!!mixer.film)}
 async function resetMedia(project){
  if(mixer){
   stopSounds();dropFilm()
@@ -12,7 +12,7 @@ async function resetMedia(project){
   meters.clear()
   for(const item of mixer.items)URL.revokeObjectURL(item.url)
  }
- const state=mixer={project,buses:{...channels},items:[],effects:new Map(),track:null,film:null,muted:false,ready:false,
+ const state=mixer={project,buses:{...channels},library:loadLibrary(),layers:new Map(),tails:new Set(),items:[],effects:new Map(),track:null,film:null,muted:false,ready:false,
   volume:{music:.35,effect:.65,video:.6},mutes:{},mode:'mix',draft:null}
  try{
   await mediaWrites
@@ -20,7 +20,7 @@ async function resetMedia(project){
   const saved=await getData('медиа/'+project)
   if(state!==mixer)return
   if(saved){
-   state.buses=loadBuses(saved.buses)
+   state.buses=loadBuses(saved.buses);state.library=loadLibrary(saved.library)
    for(const key of Object.keys(state.buses))state.volume[key]=clamp(saved.volume?.[key]??state.volume[key]??.5,0,1)
    if(soundModes.some(([k])=>k===saved.mode))state.mode=saved.mode
    state.items=saved.items.filter(v=>(Object.hasOwn(channels,v.kind)||v.kind==='image')&&safe(v.id)&&v.file instanceof Blob)
@@ -33,7 +33,7 @@ async function resetMedia(project){
 }
 function saveMedia(){
  const state=mixer
- const data={buses:{...state.buses},volume:{...state.volume},mode:state.mode,items:state.items.map(({url,...item})=>item)}
+ const data={library:structuredClone(state.library),buses:{...state.buses},volume:{...state.volume},mode:state.mode,items:state.items.map(({url,...item})=>item)}
  mediaWrites=mediaWrites.then(()=>writeData([['медиа/'+state.project,data]])).catch(()=>{
   if(mixer===state)toast('Не хватает места для медиатеки. Изменения доступны до закрытия проекта.')
  })
@@ -64,6 +64,9 @@ function mediaMenu(e,id){
    const state=mixer
    if(!await ask('Убрать «'+item.name+'» из медиатеки? Исходный файл останется.')||state!==mixer)return
    if(mixer.track?.mediaId===id)stopTrack()
+   delete mixer.library.paths[item.kind+'/'+id]
+   for(const [path,el] of mixer.layers)if(el.mediaId===id){stopAudio(el);mixer.layers.delete(path)}
+   if(stage.layout16&&zoneLeaves(stage.layout16).some(n=>n.asset===id))stopScreen16()
    if(mixer.effects.has(id))stopEffect(id)
    if(mixer.film?.mediaId===id)endFilm()
    if(mixer.draft===id)mixer.draft=null
@@ -77,7 +80,7 @@ function mediaMenu(e,id){
 }
 function drawMedia(){
  if(!d||!mixer)return
- for(const area of document.querySelectorAll('.area[data-view=media],.area[data-view=outline]:has(.library14)')){
+ for(const area of document.querySelectorAll('.area[data-view=media],.area[data-view=library],.area[data-view=composer],.area[data-view=outline]:has(.library14)')){
   inPane(area,()=>renderArea(area))
  }
  syncMixer()
@@ -88,20 +91,21 @@ function mediaLevel(key,value){
 }
 function applyLevels(){
  const m=mixer
- for(const el of [m.track,...m.effects.values(),m.film]){
+ for(const el of soundSources(m)){
   if(!el)continue
-  el.volume=m.volume[el.channel]
-  el.muted=m.muted||!!m.mutes[el.channel]||el===m.film&&!['mix','track'].includes(m.mode)
+  el.volume=volumeFor(m,el)
+  el.muted=m.muted||!!m.mutes[el.channel]||el===m.film&&!['mix','track'].includes(m.mode)||!!el.folder&&!!m.film&&!['mix','music'].includes(m.mode)
  }
 }
 function muteMedia(){mixer.muted=!mixer.muted;applyLevels();syncMixer()}
 function stopAudio(el){
  if(!el)return
- el.meterSource?.disconnect();el.onended=el.onerror=null;el.pause();el.removeAttribute('src');el.load()
+ el.transition16=null;el.meterSource?.disconnect();el.onended=el.onerror=null;el.pause();el.removeAttribute('src');el.load()
 }
 function stopTrack(){stopAudio(mixer.track);mixer.track=null}
-function stopEffect(id){stopAudio(mixer.effects.get(id));mixer.effects.delete(id)}
+function stopEffect(id){stopAudio(mixer.effects.get(id));mixer.effects.delete(id);applyLevels()}
 function stopSounds(){
+ stopLayers()
  stopTrack()
  for(const key of mixer.effects.keys())stopEffect(key)
  syncMixer()
@@ -133,7 +137,7 @@ function playAudio(id){
  if(!music&&state.effects.has(id)){stopEffect(id);syncMixer();return}
  const el=new Audio(item.url)
  el.mediaId=id;el.channel=fileBus(item);el.loop=item.loop;monitorAudio(el)
- if(music){el.scene=item.scene||state.track?.scene||sceneInfo().playlist||'';stopTrack();state.track=el}
+ if(music){el.scene=item.scene||state.track?.scene||sceneInfo().playlist||'';if(state.track){state.track.onended=null;fadeSound(state.track,0)}state.track=el;el.fade16=0;fadeSound(el,1)}
  else state.effects.set(id,el)
  applyLevels()
  el.onplay=el.onpause=syncMixer
@@ -191,7 +195,7 @@ function dropFilm(){
  if(panelState()&&video.screen===stage.doc.getElementById('slot')){
   const blank=stage.doc.createElement('img');blank.id='slot';blank.style.visibility='hidden';video.screen.replaceWith(blank)
  }
- syncMixer()
+ applyLevels();syncMixer()
 }
 function endFilm(){
  const previous=mixer.before
@@ -205,6 +209,7 @@ function endFilm(){
  }else hidePlayer()
 }
 async function broadcastFilm(id,button,swapFrom=null,offset=0){
+ if(noAir16())return
  const item=mediaEntry(id)
  if(!item||(!panelState()&&!openOutput()))return
  if(stage.button)return toast('Сначала нажмите «Начать показ» у игроков')
@@ -234,12 +239,16 @@ async function broadcastFilm(id,button,swapFrom=null,offset=0){
  function frame(){
   if(mixer.film!==video||!panelState()||doc!==stage.doc)return
   ctx.drawImage(video,0,0,screen.width,screen.height)
-  const large=$('screenBox').open&&$('screenBox').querySelector('.live15 canvas')
+  for(const panel of document.querySelectorAll('.preview16 [data-player=air] canvas')){
+   const k=Math.min(panel.width/screen.width,panel.height/screen.height)
+   panel.getContext('2d').drawImage(screen,(panel.width-screen.width*k)/2,(panel.height-screen.height*k)/2,screen.width*k,screen.height*k)
+  }
+  const large=!stage.layout16&&$('screenBox').open&&$('screenBox').querySelector('.live15 canvas')
   if(large){
    const k=Math.min(large.width/screen.width,large.height/screen.height)
    large.getContext('2d').drawImage(video,(large.width-screen.width*k)/2,(large.height-screen.height*k)/2,screen.width*k,screen.height*k)
   }
-  const thumb=$('liveThumb').querySelector('canvas')
+  const thumb=!stage.layout16&&$('liveThumb').querySelector('canvas')
   if(thumb)thumb.getContext('2d').drawImage(video,0,0,thumb.width,thumb.height)
   video.callback=video.requestVideoFrameCallback(frame)
  }
@@ -252,7 +261,7 @@ async function broadcastFilm(id,button,swapFrom=null,offset=0){
  video.onended=()=>endFilm()
  video.onerror=()=>{endFilm();audioError(item)}
  video.ontimeupdate=syncTimes
- video.onplay=video.onpause=()=>{if(mixer.film===video){stage.paused=video.paused;syncMixer();screenView()}}
+ video.onplay=video.onpause=()=>{if(mixer.film===video){stage.paused=video.paused;applyLevels();syncMixer();screenView()}}
  screenView();syncMixer()
 }
 function pauseFilm(){
@@ -381,7 +390,7 @@ async function packMedia(files,projects){
    files.set('Медиа/'+project+'/'+item.id,file)
    return {...item,type:file.type}
   })
-  media.push({project,volume,mode,items,buses:library.buses})
+  media.push({project,volume,mode,items,library:library.library,buses:library.buses})
  }
  return media
 }
@@ -403,7 +412,7 @@ async function unpackMedia(files,meta,additions){
    const mime=/^(audio|video|image)\/[\w.+-]+$/.test(type)?type:''
    return {id,kind,name,bus:safe(bus)?bus:null,scene:scene||'',loop:!!loop,file:blob.slice(0,blob.size,mime)}
   })
-  additions.push([key,{items:restored,volume,mode,buses:loadBuses(group.buses)}]);count+=restored.length
+  additions.push([key,{items:restored,volume,mode,library:loadLibrary(group.library),buses:loadBuses(group.buses)}]);count+=restored.length
  }
  return count
 }

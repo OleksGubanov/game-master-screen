@@ -17,12 +17,16 @@ function recoverScenes(D,x,y){
  const original=D.a.director||{},raw=x.director||original
  const dir=y.director={pages:dict(),maps:dict()}
  dir.catalog=readCatalog(raw.catalog||original.catalog)
+ dir.categories=[...new Set(listOf(raw.categories).map(lineOf).filter(Boolean))]
+ dir.tagSets=listOf(raw.tagSets).filter(p=>lineOf(p?.name)&&tagText(p.tags)).map(p=>({name:lineOf(p.name),tags:p.tags}))
  y.attack15=dict()
  for(const p of D.people)if(Number.isFinite(x.attack15?.[p.id]))y.attack15[p.id]=clamp(x.attack15[p.id],-999,999)
  y.cargo=dict();y.workspaceTabs=listOf(x.workspaceTabs??x.tabs?.[y.page]?.ids).filter(safe)
  for(const p of D.pages){
   const q=raw.pages?.[p.id]||original.pages?.[p.id]||{}
-  dir.pages[p.id]={pinned:q.pinned!==false,panel:lineOf(q.panel),pads:readPads(q.pads),
+  const screen16=q.screen16?readScreen(q.screen16):undefined
+  const loose16=listOf(q.loose16).slice(0,8).filter(n=>n&&!n.axis).map(n=>readScreen(n))
+  dir.pages[p.id]={screen16,loose16,pinned:q.pinned!==false,panel:lineOf(q.panel),pads:readPads(q.pads),
    sounds:listOf(q.sounds).filter(v=>v&&safe(v.target)&&lineOf(v.title)).map(v=>({...readLooks(v),title:lineOf(v.title),target:v.target})),
    playlist:lineOf(q.playlist),
    cast:idList(q.cast,D.h),refs:idList(q.refs,D.book)}
@@ -432,11 +436,9 @@ function drawSounds(){
  const buttons=padButtons('sounds')
  fillPart($('soundPads'),`<div class="padList">${buttons||`<button onclick="${editing?'editSound()':"openView('media')"}" data-tip="В режиме редактирования перетащите сюда эффект">${svg('wave')}Быстрые звуки</button>`}</div>
  ${editing?iconBtn('plus','Закрепить эффект','editSound()'):''}
- <button id="bottomTime14" onclick="showTimer()" ${dock.bottomClock?'':'hidden'}>Таймер</button>
  ${iconBtn('controls','Каналы микшера','busPanel()')}
  ${iconBtn('gear','Настройки пульта',"appSettings('desk')")}
  ${iconBtn('vertical',dock.vertical?'Горизонтальный микшер':'Вертикальный микшер','toggleMixerAxis()',dock.vertical?'picked':'')}`)
- if(dock.bottomClock)tickWatch(Date.now())
 }
 function toggleMixerAxis(){
  dock.vertical=!dock.vertical

@@ -61,7 +61,7 @@ function projectTree(n){
  for(const v of mixer.items)if(groups[v.kind])put(v.kind,v,v.name,d.book[v.scene]?.title||'Весь проект',v.kind==='image'?v.url:null)
  const types=[['all','Все ресурсы'],['media','Все медиа'],...Object.entries(resourceKinds).map(([k,[t]])=>[k,t])]
  const category=types.some(([k])=>k===n.category)?n.category:'all'
- return `<div class="library14">
+ return `<div class="library14">${btn('Открыть папки',"openView('library')",'tiny')}
  <input type="search" placeholder="Имя, набор или сцена" aria-label="Искать в проекте" oninput="searchLibrary(this)">
  <div class="bar">${option(types,category,"treeOption('category',this.value)",'Ресурсы')}
  ${option([['normal','Порядок проекта'],['name','А → Я'],['reverse','Я → А']],n.sort,"treeOption('sort',this.value)",'Сортировка ресурсов')}</div>
@@ -138,7 +138,7 @@ const toolGroups=[
  ['Карты',['map','scene','mini','pins']],
  ['Текст',['book','toc','notes','log']],
  ['Существа и карточки',['people','creatures','sheet','cards','dice']],
- ['Показ и проект',['show','media','outline','properties']]
+ ['Показ и проект',['show','composer','media','library','outline','properties']]
 ]
 function groupPicker(e){
  const menu=contextPopup,rows=[...menu.querySelectorAll('button')].slice(-views.length)
@@ -232,127 +232,16 @@ function tickWatch(now){
  fillPart(button,svg(active?'stop':'play')+(s?.watch?`<span>${value}</span>`:''))
  const out=$('elapsed14')
  if(out)out.textContent=value
- const timers=$('clocks15')
- if(timers&&!timers.hidden){
-  fillPart(timers.firstElementChild,svg('watch14')+(s?.alarm?$('count13').textContent:'Таймер'))
-  fillPart(timers.lastElementChild,svg(active?'stop':'play')+value)
-  timers.lastElementChild.dataset.tip=label
- }
- const bottom=$('bottomTime14')
- if(bottom&&!bottom.hidden)bottom.textContent=[s?.alarm?$('count13').textContent:'',s?.watch?value:''].filter(Boolean).join(' / ')||'Таймер'
 }
-
-// Размеры — доли свободного пространства, отдельно для ленты и сетки.
-function deskParts(){
- const space=spaces.items[spaces.active],order=partsFor(space)
- if(order.length){
-  const types=moduleTypes(space)
-  return {key:'widths',parts:order.map(k=>types[k]),owner:space,order}
- }
- const grid=dock.padGrid&&innerWidth>=950
- return {
-  key:grid?'tilesWidth':'barWidth',owner:dock,order:[],
-  parts:[
-   ['.imageControls',246,1.1,'Изображение'],
-   ['.sceneControls',dock.hideMoment?68:116,dock.hideMoment?0:.7,'Сценарий'],
-   ...(grid?[['.ribbon12',164,.7,'Действия']]:[]),
-   ['#levels12',dock.vertical?148:184,dock.vertical ? .45 : 1,'Микшер'],
-   ['#soundControls',93,.04,'Воспроизведение']
-  ]
- }
-}
-function layoutDesk(){
- const bar=$('playBar')
- if(!bar.clientWidth)return
- const {key,parts,owner,order}=deskParts(),grid=key==='tilesWidth',custom=!!order.length
- renderStrip(bar,spaces.items[spaces.active],order)
- bar.classList.toggle('custom15',custom)
- for(let i=1;i<parts.length;i++)if(!$('grip14_'+i))addGrip(i)
- bar.querySelectorAll('.grip14').forEach((h,i)=>h.hidden=i+1>=parts.length)
- bar.classList.toggle('tiles14',grid)
- if(!grid){
-  const ribbon=bar.querySelector('.ribbon12')
-  ribbon.style.gridColumn='';ribbon.style.gridRow=''
- }
- bar.dataset.labels=dock.padLabels||'both'
- if($('bottomTime14'))$('bottomTime14').hidden=!dock.bottomClock
- const available=bar.clientWidth-16-(parts.length-1)*10-parts.reduce((total,p)=>total+p[1],0)
- let weights=owner[key]
- if(!Array.isArray(weights)||weights.length!==parts.length||weights.some(w=>!Number.isFinite(w)||w<0)||!weights.some(Boolean))weights=parts.map(p=>p[2])
- const total=weights.reduce((a,b)=>a+b,0)
- const widths=parts.map((p,i)=>p[1]+Math.max(0,available)*weights[i]/total)
- bar.style.gridTemplateColumns=widths.map(v=>v+'px').join(' ')
- for(let i=0;i<parts.length;i++){
-  const [sel,,,name]=parts[i],node=bar.querySelector(sel)
-  node.style.gridColumn=String(i+1)
-  node.style.gridRow=custom?'1':grid&&sel==='.ribbon12'?'1/3':'2'
-  if(!i)continue
-  const handle=$('grip14_'+i)
-  handle.hidden=false
-  handle.style.gridColumn=String(i+1)
-  handle.setAttribute('aria-label',parts[i-1][3]+' / '+name)
-  handle.setAttribute('aria-valuemin',parts[i-1][1])
-  handle.setAttribute('aria-valuemax',Math.round(widths[i-1]+widths[i]-parts[i][1]))
-  handle.setAttribute('aria-valuenow',Math.round(widths[i-1]))
- }
-
-}
-function changeWidth(i,delta,widths){
- const {key,parts,owner}=deskParts()
- const extra=widths.map((v,j)=>Math.max(0,v-parts[j][1]))
- const shift=clamp(delta,-extra[i-1],extra[i])
- extra[i-1]+=shift;extra[i]-=shift
- owner[key]=extra;layoutDesk()
-}
-function resetDesk(){
- delete spaces.items[spaces.active].widths;persistLayout()
- delete dock.barWidth;delete dock.tilesWidth;storeDock();layoutDesk()
-}
-function storeWidths(){
- if(deskParts().owner===dock)storeDock()
- else persistLayout()
-}
-function addGrip(i){
- const bar=$('playBar')
- const widths=()=>deskParts().parts.map(([sel])=>bar.querySelector(sel).getBoundingClientRect().width)
-
- const handle=document.createElement('span')
- handle.id='grip14_'+i;handle.className='grip14';handle.tabIndex=0
- handle.role='separator';handle.setAttribute('aria-orientation','vertical')
- handle.title='Изменить ширину · двойной щелчок сбрасывает пропорции'
- handle.ondblclick=resetDesk
- handle.onpointerdown=e=>{
-  if(e.button)return
-  e.preventDefault()
-  const start=widths()
-  handle.setPointerCapture(e.pointerId)
-  handle.onpointermove=v=>changeWidth(i,v.clientX-e.clientX,start)
-  handle.onlostpointercapture=()=>{handle.onpointermove=null;storeWidths()}
- }
- handle.onkeydown=e=>{
-  if(!['ArrowLeft','ArrowRight'].includes(e.key))return
-  e.preventDefault();e.stopPropagation()
-  changeWidth(i,e.key==='ArrowLeft'?-12:12,widths());storeWidths()
- }
- bar.append(handle)
-}
-function initDesk(){
- const bar=$('playBar')
- mountStrip(bar)
- for(let i=1;i<=4;i++)addGrip(i)
- new ResizeObserver(layoutDesk).observe(bar)
-}
-window.addEventListener('DOMContentLoaded',initDesk)
 function deskSettings(){
  return `<div class="bar">${btn('Состав пульта','modulesDialog()','tiny primary')}${btn('Каналы микшера','busPanel()','tiny')}</div>
  <label>Высота пульта<input type="range" min="106" max="220" value="${dock.footer}" oninput="consoleHeight(+this.value);storeDock()"></label>
  <label>Закреплённые кнопки${option([['both','Значки и имена'],['icons','Только значки'],['names','Только имена']],dock.padLabels||'both','dock.padLabels=this.value;storeDock();layoutDesk()','Подписи кнопок')}</label>
  ${settingCheck('padGrid','Действия сеткой при ширине от 950 пикселей')}
  ${settingCheck('vertical','Вертикальный микшер')}
- ${settingCheck('bottomClock','Показывать таймер и секундомер на пульте')}
  ${settingCheck('hideMoment','Свернуть текст отметки «Мы здесь»')}
  ${settingCheck('hideSounds','Скрыть панель быстрых звуков')}
- <small>Потяните за разделитель между областями. Двойной щелчок вернёт исходные пропорции.</small>
+ <small>Потяните за разделитель между областями. Двойной щелчок делит поровну. Сетка действует на стандартном пульте.</small>
  ${btn('Сбросить ширину областей','resetDesk()','tiny')}`
 }
 function settingCheck(key,title){

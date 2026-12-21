@@ -41,31 +41,33 @@ function projectPlayer(){
  const map=item?.kind==='map',W=win.innerWidth,H=win.innerHeight
  if(!plane||!W||!H)return
  const rw=map&&item.cast?.length?Math.min(W*.27,clamp(W*(dock.rail15||16)/100,95,360)):0
- plane.style.right=rw+'px'
- rail.style.display=rw?'block':'none'
- if(!map)return
- const w=W-rw,rect=item.camera?.rect,aspect=item.aspect
- // Камера передаёт центр и кратность относительно заполнения. Пропорции задаёт приёмник.
- const zoom=rect?1/Math.max(rect.w,rect.h):1
- const scale=(rect||dock.fillMap15?Math.max:Math.min)(w/aspect,H)*zoom
- const width=scale*aspect,height=scale
- const left=width>w?clamp(w/2-width*(rect?rect.x+rect.w/2:.5),w-width,0):(w-width)/2
- const top=height>H?clamp(H/2-height*(rect?rect.y+rect.h/2:.5),H-height,0):(H-height)/2
+ const {air,cast,fill}=surfaceLayout(W,H,rw)
+ if(cast){
+  if(item?.cast?.length)drawPublicCast(rail,item.cast,cast.w,cast.h)
+  else rail.width=1
+ }
+ if(!air){if(item){delete item.frame;delete item.preview}return}
+ if(!map){
+  slot.style.width='100%';slot.style.height='100%';slot.style.objectFit=fill?'cover':'contain'
+  return
+ }
+ const {w,h}=air
+ const {left,top,width,height}=projectRect(w,h,item.aspect,item.camera?.rect,fill||dock.fillMap15)
  Object.assign(slot.style,{position:'absolute',width:width+'px',height:height+'px',left:left+'px',top:top+'px',objectFit:'fill'})
- if(rw){rail.style.width=rw+'px';drawPublicCast(rail,item.cast,rw,H)}
- item.frame={left,top,width,height,mapWidth:w,viewHeight:H}
+ item.frame={left,top,width,height,mapWidth:w,viewHeight:h}
  const preview=item.preview||document.createElement('canvas'),c=preview.getContext('2d')
  preview.width=320;preview.height=clamp(Math.round(320*H/W),1,1600)
  c.scale(320/W,320/W)
- c.drawImage(slot,left,top,width,height)
- if(rw)c.drawImage(rail,w,0,rw,H)
+ c.save();c.beginPath();c.rect(air.x,air.y,w,h);c.clip()
+ c.drawImage(slot,air.x+left,air.y+top,width,height);c.restore()
+ if(cast)c.drawImage(rail,cast.x,cast.y,cast.w,cast.h)
  item.preview=preview
  $('liveThumb').frame=null
  refreshPulse(item)
 }
 
 function isCameraLive(area){
- return !!area&&!!stage.live?.camera?.uid&&!stage.paused&&panelState()&&
+ return !!area&&!!stage.live?.frame&&!!stage.live?.camera?.uid&&!stage.paused&&panelState()&&
   stage.live.camera.uid===area.dataset.uid&&stage.live.id===mapId(area)
 }
 function switchCamera(area=areaOf('map')){
@@ -108,7 +110,7 @@ function clearPulse(){
  if(d)drawPads()
 }
 function refreshPulse(item){
- if(!activePulse)return
+ if(!activePulse||!item.frame)return
  const {doc,id,keys}=activePulse
  if(item.kind!=='map'||item.id!==id||doc!==stage.doc)return clearPulse()
  // При сдвиге или изменении видимости заново проверяем разрешения.
@@ -348,7 +350,7 @@ function showLevels(){
  }
  for(const line of el.children){
   const k=line.dataset.bus,muted=mixer.muted||mixer.mutes[k]
-  const playing=[mixer.track,mixer.film,...mixer.effects.values()].some(v=>v?.channel===k&&!v.paused&&!v.muted)
+  const playing=soundSources().some(v=>v?.channel===k&&!v.paused&&!v.muted)
   const value=Math.round(mixer.volume[k]*100)
   line.classList.toggle('playing',!!playing&&!muted)
   const b=line.querySelector('button')

@@ -1,5 +1,7 @@
 # First session
 
+**26.16.0** · Use **+ → Режиссёрская** for the audience layout. Drag a divider, select a source in the top-left corner and click **В эфир**. For audio routing open **+ → Материалы**, select a folder and assign a channel. Hover the map and press B, L or C to select, Shift to add, Ctrl to subtract, A to clear and W to return to the pointer. **+ → Броски** opens dice and roll history. See the [illustrated walkthrough](ZONES.md).
+
 **26.15.0** · Press Shift+F11 for the GM window or F11 for the player window. Choose **+ → Броски** to roll from a character sheet. Open **Настройки → Теги** to prepare tags. Right-click a console divider to choose modules for this workspace. Right-click the mixer to route files to channels. In Notes, **В журнал** copies selected text or the entire note into the log. See the [illustrated walkthrough](TABLE.md).
 
 **26.14.0** · Click the folder at the top right for the project library. Press **F2** and choose **Добавить → Переход** in the tree to add an exit. Drag a point to save its coordinates. Drag the vertical dividers in the bottom bar to resize sections. Click either thumbnail to revisit its history. Use **Alt+Q** to pick new material. The clock opens the countdown and stopwatch. [Illustrated guide in Russian](STUDIO.md).

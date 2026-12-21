@@ -85,57 +85,106 @@ const dice15=(()=>{
   if(!w||!h)return
   const res=Math.min(2,devicePixelRatio)
   canvas.width=w*res;canvas.height=h*res;c.scale(res,res)
+  // Фиксированный шаг. Радиус описанной сферы задаёт контакт костей и бортов.
   const columns=clamp(Math.round(Math.sqrt(dice.length*w/h)),1,dice.length)
-  const rows=Math.ceil(dice.length/columns),dx=w/columns,dy=h/rows
-  const size=Math.min(74,dx*.35,dy*.32)
-  // Кости летят с разными скоростями. Отскоки под действием тяжести теряют энергию.
-  const bounce=t=>{
-   let speed=4.3,duration=speed/6
-   while(t>duration&&speed>.2){t-=duration;speed*=.46;duration=speed/6}
-   return Math.max(0,t*(speed-6*t))
+  const size=Math.min(63,w/columns*.31,h/Math.ceil(dice.length/columns)*.3)
+  const bodies=dice.map((die,i)=>({
+   x:w/columns*(i%columns+.5),y:h/Math.ceil(dice.length/columns)*(Math.floor(i/columns)+.5),
+   z:size*(.5+die.seed),vx:w*(i%2?-.9:.9)*(.45+die.seed),vy:h*(die.seed-.5)*2.5,
+   vz:size*(2+die.seed*4),spin:die.seed*12
+  }))
+  let steps=0
+  const dt=1/120
+  function step(){
+   for(const b of bodies){
+    b.vz-=size*26*dt;b.z+=b.vz*dt
+    if(b.z<0){b.z=0;b.vz*=-.41}
+    b.x+=b.vx*dt;b.y+=b.vy*dt
+    for(const [key,v,max] of [['x','vx',w],['y','vy',h]]){
+     if(b[key]<size||b[key]>max-size)b[v]*=-.72
+     b[key]=clamp(b[key],size,max-size);b[v]*=b.z>.1 ? .994 : .962
+    }
+    b.spin+=Math.hypot(b.vx,b.vy)*dt/size
+   }
+   for(let i=0;i<bodies.length;i++)for(let j=0;j<i;j++){
+    const a=bodies[i],b=bodies[j],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z
+    const len=Math.hypot(dx,dy,dz)
+    if(len>=2*size||!len)continue
+    const x=dx/len,y=dy/len,z=dz/len,push=(size*2-len)*.5
+    const impulse=Math.max(0,((a.vx-b.vx)*x+(a.vy-b.vy)*y+(a.vz-b.vz)*z)*.81)
+    for(const [m,sign] of [[a,-1],[b,1]]){
+     m.x=clamp(m.x+sign*x*push,size,w-size);m.y=clamp(m.y+sign*y*push,size,h-size)
+     m.z=Math.max(0,m.z+sign*z*push)
+     m.vx+=sign*x*impulse;m.vy+=sign*y*impulse;m.vz+=sign*z*impulse
+    }
+   }
   }
-  const run=Symbol()
-  canvas.run=run
+  const run=canvas.run=Symbol()
   function frame(now){
    if(!canvas.isConnected||canvas.run!==run)return
-   const elapsed=(now-started)/1000
+   const t=matchMedia('(prefers-reduced-motion: reduce)').matches?2:clamp((now-started)/1000,0,2)
+   while(steps<Math.round(t/dt)){step();steps++}
    c.clearRect(0,0,w,h)
-   let moving=false
    dice.forEach((die,i)=>{
-    const length=Math.min(columns,dice.length-Math.floor(i/columns)*columns)
-    const targetX=(w-dx*length)/2+dx*(i%columns+.5),targetY=dy*(Math.floor(i/columns)+.5)
-    const progress=clamp(elapsed/(1.3+die.seed*.34),0,1)
-    const travel=(1-progress)**2
-    moving||=progress<1
-    const fromX=die.seed<.5?size:w-size
-    const x=targetX+(fromX-targetX)*travel,y=targetY+(h-size-targetY)*travel
-    const z=bounce(progress*1.45)*size*.81
-    c.save();c.translate(x,y+size*.52);c.scale(1,.52)
+    const {x,y,z,spin}=bodies[i],fade=clamp((1.72-t)/.66,0,1)
+    c.save();c.translate(x,y+size*.46);c.scale(1,.58)
     const gradient=c.createRadialGradient(0,0,0,0,0,size*1.24)
     gradient.addColorStop(0,'#020c0bcc');gradient.addColorStop(1,'#020c0b00')
     c.fillStyle=gradient;c.fillRect(-size*1.25,-size*1.25,size*2.5,size*2.5);c.restore()
     const tilt=die.n===4 ? .51 : die.n===6 ? .34 : .14
-    render(c,die,x,Math.max(size,y-z),size,tilt+(12+die.seed*15)*travel,travel*8+die.seed*.34-.17)
+    render(c,die,x,Math.max(size,y-z*.44),size,tilt+spin*fade*fade,fade*spin*.36+die.seed*.34-.17)
    })
-   if(moving)requestAnimationFrame(frame)
+   if(t<2)requestAnimationFrame(frame)
   }
   canvas.throwTime=started;frame(performance.now())
  }
+
  return {animate,solid}
 })()
 const diceSizes=[4,6,8,10,12,20,100]
 let lastDice
+const diceModes=[['normal','Обычный'],['high','Преимущество'],['low','Помеха']]
+function dieIcon(n){
+ const sides={4:3,6:4,8:4,10:5,12:6,20:6,100:8}[n]
+ const ring=r=>A(sides).map(i=>{
+  const a=(i*2/sides-.5+(n===6 ? .25 : 0))*Math.PI
+  return [18+Math.cos(a)*r,18+Math.sin(a)*r+(n===4?3:0)]
+ })
+ const outline=ring(16),inner=ring(10)
+ return `<svg class="poly16" viewBox="0 0 36 36" aria-hidden="true"><polygon points="${outline.join(' ')}"/>
+ <path d="${outline.map((p,i)=>'M'+p+'L'+inner[i]+' '+inner[(i+1)%sides]).join('')}"/></svg>`
+}
+function diceKeys(){
+ return diceSizes.map(n=>`<button type="button" onclick="manualRoll(this,${n})" data-tip="Бросить d${n}">${dieIcon(n)}<span>d${n}</span></button>`).join('')
+}
+function rollPanel(){
+ return `<div class="rollBar15">${diceKeys()}</div><div class="qty16">
+ <input type="number" value="1" min="1" max="20" required aria-label="Количество на пульте">
+ ${option(diceModes,'normal','setRollMode(this.value)','Режим на пульте').replace('<select','<select data-dmode')}
+ </div>`
+}
+function setRollMode(value){
+ for(const el of document.querySelectorAll('[data-dmode]'))el.value=value
+}
 function diceUI(){
- return `<div class="diceBox15">
- <div class="rollBar15">${diceSizes.map(n=>btn('d'+n,`manualRoll(this,${n})`,'tiny')).join('')}</div>
- <div class="rollBar15"><label>Кости<input type="number" min="1" max="20" value="1" aria-label="Число костей"></label>
- <label>Бонус<input type="number" min="-999" max="999" value="0" aria-label="Бонус броска"></label>
- ${btn('Ещё раз','repeatDice()','tiny')}</div>
- <canvas aria-label="Трёхмерные кости"></canvas><output aria-live="polite">Выберите кость</output></div>`
+ return `<div class="diceBox15"><div class="rollBar15">${diceKeys()}</div>
+ <div class="rollBar15"><label>Кости<input type="number" required min="1" max="20" value="1" aria-label="Число костей"></label>
+ <label>Бонус<input type="number" required min="-999" max="999" value="0" aria-label="Бонус броска"></label>
+ ${option(diceModes,'normal','setRollMode(this.value)','Режим броска').replace('<select','<select data-dmode')}
+ ${btn('Повторить','repeatDice()','tiny')}</div>
+ <form class="formula16" onsubmit="event.preventDefault();formulaRoll(this)"><input maxlength="90" name="expr" aria-label="Формула" placeholder="2d6 + 1d4 + 3" required>
+ <button class="primary tiny">Бросить</button></form>
+ <div class="tray16"><div><canvas aria-label="Трёхмерные кости"></canvas>
+ <div class="total16"><output aria-live="polite">Выберите кость</output>${iconBtn('tv','Показать результат игрокам','shareRoll()')}</div></div>
+ <aside><b>История</b><div></div></aside></div></div>`
 }
 function mountDice(panel){
  const canvas=panel.querySelector('canvas')
  if(!canvas)return
+ const mode=$('roll15')?.querySelector('select')
+ if(mode)panel.querySelector('select').value=mode.value
+ const entries=s.events.filter(e=>['Кости','Проверка'].includes(e.kind)).slice(-100).reverse()
+ fillPart(panel.querySelector('aside div'),entries.map(e=>`<div><small>${new Date(e.time).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})} · ${esc(d.h[e.who]?who(e.who):'Мастер')}</small>${esc(e.text)}</div>`).join('')||'<small>Здесь появятся броски партии</small>')
  if(!canvas.observer){
   canvas.observer=new ResizeObserver(()=>{
    if(!canvas.isConnected)return canvas.observer.disconnect()
@@ -148,35 +197,67 @@ function mountDice(panel){
  dice15.animate(canvas,lastDice.dice,lastDice.time)
 }
 function manualRoll(button,n){
- const [count,plus]=button.closest('.diceBox15').querySelectorAll('input')
- if(!count.reportValidity()||!plus.reportValidity())return
- rollDice(n,Number(count.value)||1,Number(plus.value)||0)
+ const [count,plus]=button.closest('.diceBox15,#roll15').querySelectorAll('input')
+ if(!count.reportValidity()||plus&&!plus.reportValidity())return
+ rollDice(n,+count.value,Number(plus?.value)||0)
+}
+function formulaRoll(form){
+ const value=form.elements.expr.value.toLowerCase().replace(/[кд]/g,'d').replace(/\s+/g,'')
+ const terms=value.match(/[+-]?(?:\d*d\d+|\d+)/g)||[]
+ let bonus=0
+ const pool=[]
+ for(const term of terms){
+  if(!term.includes('d')){bonus+=Number(term);continue}
+  const [number,type]=term.replace(/^\+/,'').split('d')
+  const amount=Number(number||1)
+  if(!diceSizes.includes(+type)||!Number.isInteger(amount)||amount<1||amount+pool.length>20)return toast('Выберите до 20 костей из набора')
+  pool.push(...Array(amount).fill(+type))
+ }
+ if(!pool.length||terms.join('')!==value||Math.abs(bonus)>999||!Number.isInteger(bonus))return toast('Пример формулы · 2d6 + d4 − 1')
+ rollDice(pool[0],pool.length,bonus,'','Бросок',pool)
 }
 function repeatDice(){
- const v=lastDice?.game===s&&lastDice
- if(v)rollDice(...v.args)
+ if(lastDice?.game===s)rollDice(...lastDice.args)
  else rollDice(20)
 }
-function rollDice(n,count=1,bonus=0,hero='',action='Бросок'){
+function rollDice(n,count=1,bonus=0,hero='',action='Бросок',pool=null,mode=$('roll15').querySelector('select').value){
  if(!diceSizes.includes(n)||!Number.isInteger(count)||count<1||count>20||!Number.isFinite(bonus))return
- const dice=[],values=[]
- for(let i=0;i<count;i++){
-  const face=Math.floor(Math.random()*n)
-  if(n===100){
-   const v=(face+1)%100
-   dice.push({n:10,tens:true,face:Math.floor(v/10),hue:183},{n:10,ones:true,face:v%10,hue:23})
-  }else dice.push({n,face,hue:[174,211,338,269][i%4]})
-  values.push(face+1)
+ const dice=[],results=[],types=pool||Array(count).fill(n)
+ const labelMode=mode==='normal'?'':diceModes.find(([k])=>k===mode)[1]
+ const formula=[...new Set(types)].map(k=>types.filter(t=>t===k).length+'d'+k).join(' + ')
+ function one(){
+  const values=[]
+  for(const type of types){
+   const face=Math.floor(Math.random()*type)
+   if(type===100){
+    const v=(face+1)%100
+    dice.push({n:10,tens:true,face:Math.floor(v/10),hue:183},{n:10,ones:true,face:v%10,hue:23})
+   }else dice.push({n:type,face,hue:mode==='normal'?[174,211,338,269][dice.length%4]:results.length?30:175})
+   values.push(face+1)
+  }
+  results.push({total:values.reduce((a,b)=>a+b,bonus),values})
  }
+ one()
+ if(mode!=='normal')one()
+ const total=mode==='normal'?results[0].total:Math[mode==='high'?'max':'min'](...results.map(r=>r.total))
  for(const die of dice)die.seed=Math.random()
- const total=values.reduce((a,b)=>a+b,bonus)
- const text=`${action} · ${count>1?count:''}к${n} (${values.join(' + ')})${bonus?' '+fmt(bonus):''} = ${total}`
- const label=(hero?who(hero)+' · ':'')+text
- const ctx=contextInfo()
+ const text=`${action} · ${formula}${bonus?' '+fmt(bonus):''} ${labelMode} (${results.map(r=>r.values.join(' + ')).join(' / ')}) = ${total}`
+ const label=(hero?who(hero)+' · ':'')+text,ctx=contextInfo()
  s.events.push({...ctx,kind:hero?'Проверка':'Кости',time:Date.now(),who:hero||'мастер',text,place:d.m[ctx.map].name})
- lastDice={game:s,args:[n,count,bonus,hero,action],time:performance.now(),dice,label,total}
+ lastDice={game:s,args:[n,count,bonus,hero,action,pool,mode],time:performance.now(),dice,label,total,results,formula}
  paint()
  const trays=[...document.querySelectorAll('.area[data-view=dice] .areaBody')].filter(el=>el.offsetWidth&&el.offsetHeight)
- if(trays.length)trays.forEach(mountDice)
- else modal('dice15',hero?who(hero):'Бросок костей',`<div class="result15"><strong>${total}</strong><span>${esc(text)}</span></div>`,btn('Повторить','repeatDice()','tiny'))
+ if(!trays.length)modal('dice15',hero?who(hero):'Бросок костей',`<div class="result15"><strong>${total}</strong><span>${esc(text)}</span></div>`,btn('Игрокам','shareRoll()','tiny primary')+btn('Повторить','repeatDice()','tiny'))
+}
+function shareRoll(){
+ if(lastDice?.game!==s)return toast('Сначала бросьте кости')
+ if(!panelState()&&!openOutput())return
+ if(stage.button)return toast('Сначала запустите показ игрокам')
+ const node=stage.doc.createElement('div')
+ stage.doc.getElementById('result16')?.remove()
+ node.id='result16'
+ node.style.cssText='position:fixed;inset:auto auto 8vh 50%;transform:translateX(-50%);background:#102f30f5;color:#ffefd0;border:2px solid #e7c78c;border-radius:2vmin;text-align:center;padding:2vmin 6vmin;font:600 4vmin system-ui;z-index:9'
+ node.textContent=lastDice.formula+'   ·   '+lastDice.total
+ stage.doc.body.append(node);setTimeout(()=>node.remove(),6500)
+ toast('Итог показан игрокам')
 }
