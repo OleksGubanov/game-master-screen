@@ -38,7 +38,9 @@ function fitCommands(row){
   if(!b.offsetWidth)continue
   b.classList.add('parked17')
   more.hidden=false
-  more.textContent='Ещё · '+(++count)
+  const description='Ещё · '+(++count)
+  more.textContent=row.closest('#roll15')?'Ещё':description
+  more.setAttribute('aria-label',description)
  }
  if(active){
   const next=active.classList.contains('parked17')?more:active.hidden?commands.find(b=>b.offsetWidth):active

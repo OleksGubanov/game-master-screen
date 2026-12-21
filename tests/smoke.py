@@ -7,6 +7,15 @@ from playwright.sync_api import sync_playwright
 APP = (Path(__file__).resolve().parents[1] / "index.html").as_uri()
 
 
+def roll_from_panel(page, die):
+    direct = page.locator('#roll15').get_by_text(die, exact=True)
+    if direct.is_visible():
+        direct.click()
+    else:
+        page.locator('#roll15 .more17').click()
+        page.locator('#pop7').get_by_text('Бросить '+die, exact=True).click()
+
+
 def check_adaptive(page):
     page.get_by_text("Сыграть · Таверна", exact=True).click()
     page.wait_for_function("mixer?.ready && areaOf('map')!==undefined")
@@ -27,6 +36,15 @@ def check_adaptive(page):
           })&&[...document.querySelectorAll('#pad12 .padList,#soundPads .padList,.mapActions,#roll15 .rollBar15')].every(
             row=>row.scrollWidth<=row.clientWidth+1&&row.scrollHeight<=row.clientHeight+1)
         }"""),(w,height)
+    # A custom split must retain a usable mode selector and the same roll parameters.
+    page.locator('[data-module=roll]').evaluate("e=>e.style.flex='0 0 8rem'")
+    page.wait_for_selector('#roll15 .more17')
+    assert page.get_by_label('Режим на пульте').evaluate(
+        "e=>e.clientWidth>=e.closest('.unit16').clientWidth*.9")
+    assert not page.locator('#roll15').get_by_text('d100', exact=True).is_visible()
+    roll_from_panel(page, 'd100')
+    assert page.evaluate("lastDice.args[0]===100 && lastDice.args[1]===4")
+    page.keyboard.press('Escape')
     page.locator('#spaceBar').get_by_text("За столом",exact=True).click()
     page.evaluate("""()=>{
       const pads=sceneInfo().pads
@@ -998,7 +1016,7 @@ def check_zones(page):
     page.locator("#pop7").get_by_text("Бросок",exact=True).click()
     page.get_by_label("Количество на пульте").fill("3")
     page.get_by_label("Режим на пульте").select_option("high")
-    page.locator("#roll15").get_by_text("d6",exact=True).click()
+    roll_from_panel(page, 'd6')
     assert page.evaluate("lastDice.dice.length===6 && lastDice.total===Math.max(...lastDice.results.map(r=>r.total))")
     page.keyboard.press("Escape")
     with page.expect_popup() as output:
