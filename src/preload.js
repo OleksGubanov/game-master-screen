@@ -13,6 +13,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('desktop', {
   importProfile: () => ipcRenderer.invoke('profile:load'),
   onDisplaysChanged: fn => ipcRenderer.on('display:change', () => fn()),
   onOpen: fn => ipcRenderer.on('adventure:open', () => fn()),
+  masterFull: mode => ipcRenderer.invoke('display:toggle-master', mode),
   playerFull: mode => ipcRenderer.invoke('display:toggle-player', mode),
   displays: () => ipcRenderer.invoke('display:list')
 })

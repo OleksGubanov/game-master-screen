@@ -1,0 +1,120 @@
+/* Шапка остаётся в одной строке, даже при десятках закреплённых сцен. */
+#bar .sceneSwitch,#bar #sceneTabs{flex-wrap:nowrap;min-width:0;height:100%;overflow:hidden}
+#bar #sceneTabs{overflow-x:auto;align-content:center;white-space:nowrap}
+#bar #sceneTabs button{flex:none;margin:0}
+.time15,.noteBar15,.tagBar15{display:flex;align-items:center;gap:5px}
+.time15{background:#fff1;border-radius:5px;white-space:nowrap}
+.noteBar15{justify-content:space-between;flex-wrap:wrap}
+#bar #full15{color:#c4e7de}
+#bar #full15[aria-pressed=true]{background:#276452}
+.eye15{display:inline-flex;align-items:center;justify-content:center;flex:none;color:#697872;border:none;border-radius:5px;padding:4px;background:transparent;width:29px;height:29px}
+.eye15 .ic7{width:19px;height:19px}
+.eye15[aria-pressed=true]{background:#d9ede2;color:#164e3c}
+.eye15:enabled:hover{background:#beddd1}
+.eye15[disabled]{opacity:.52}
+#minor:has(.token15){width:min(670px,96vw);padding:16px;max-height:94vh}
+#minor .quickform:has(.token15){display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+#minor .quickform:has(.token15)>:is(div,fieldset){grid-column:1/-1}
+#minor .quickform:has(.token15) label{margin:0;min-width:0}
+#minor .quickform:has(.token15) :is(input,select){padding:6px;min-width:0;max-width:100%}
+#minor .quickform .tick12{display:flex}
+.token15{padding:10px;border-radius:7px;background:#e7efe9;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.token15>:is(.field15,.form12){grid-column:1/-1}
+#tags15{width:min(595px,95vw);max-height:92vh}
+#tags15 form{display:grid;grid-template-columns:1fr 1.15fr auto auto;align-items:end;gap:7px;margin:10px 0}
+#tags15 form :is(label,input),.tagBar15 input{min-width:0;width:100%}
+#tags15 form button{padding:8px 6px}
+.tagBar15 button{flex:none}
+.catalog15{min-height:98px;max-height:48vh;overflow:auto}
+.catalog15 h4{color:#62736d;font-size:12px;margin:12px 0 5px}
+.catalog15 button,.field15 b{border-radius:6px;color:#175447;background:#e2eee7;border:1px solid #bdd4ca;padding:5px 8px;margin:2px;font-size:13px;overflow-wrap:anywhere}
+.catalog15 button[aria-pressed=true]{background:#164e42;color:white}
+.catalog15 button[aria-pressed=true]:before{content:"✓  "}
+.field15{min-width:0}
+.field15 button{display:flex;align-items:center;gap:3px;flex-wrap:wrap;padding:5px 7px;font-size:12px;width:100%;min-height:34px}
+.field15 .ic7{margin-left:auto}
+.field15 b{padding:2px 6px;font-size:12px}
+.error15{color:#a63739}
+#arrange .padStep{grid-template-columns:minmax(100px,1fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) 28px;align-items:center}
+#arrange .padStep>button:last-child{grid-column:-2}
+.monitor15{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:16px;margin-bottom:14px}
+.monitor15 .bar{flex-wrap:wrap;gap:4px}
+.live15{display:grid;place-items:center;background:#0f2426;border-radius:7px;color:#d1ede2;overflow:hidden;aspect-ratio:16/9}
+.live15 canvas{width:100%;height:100%;object-fit:contain}
+.monitor15 label{font-size:13px}
+.monitor15 p:empty{display:none}
+#monitor[aria-pressed=true]{background:#367068}
+@media(max-width:960px){
+ #bar .time15{gap:1px}
+ #bar #projectMenu{max-width:10vw}
+ #bar #full15{padding:3px}
+}
+@media(max-width:700px){
+ .monitor15{grid-template-columns:1fr}
+ #tags15 form{grid-template-columns:1fr 1fr}
+}
+
+
+/* Микшер и назначение каналов */
+#buses15,#modules15{width:min(560px,95vw);max-height:91vh}
+#buses15 form input{min-width:100px;flex:1}
+.line15,.routes15 label{display:grid;grid-template-columns:1.2fr 1fr 40px 30px;align-items:center;gap:8px;margin:6px 0}
+.line15 input,.routes15 select{min-width:0;width:100%;padding:6px}
+.routes15 label{grid-template-columns:minmax(0,1fr) minmax(110px,40%);border-bottom:1px solid #d7dbcd;padding-bottom:5px}
+.routes15 span{overflow-wrap:anywhere}
+.routes15 small{display:block}
+.busList15,.routes15{max-height:32vh;overflow:auto;padding:2px}
+#levels12 .channel12 label{min-width:0;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#playBar #levels12.many15{grid-template-rows:repeat(var(--bus-count),minmax(26px,1fr));overflow:auto;scrollbar-width:thin}
+body.verticalMix #playBar #levels12.many15{grid-template-columns:repeat(var(--bus-count),minmax(60px,1fr));grid-template-rows:minmax(0,1fr)}
+/* Стол для бросков */
+.area[data-view=dice] .areaBody,.diceBox15{display:flex;flex-direction:column;min-width:0}
+.diceBox15{flex:1;gap:7px;min-height:198px}
+.diceBox15 canvas{width:100%;min-width:0;height:0;min-height:93px;flex:1;display:block;border-radius:9px;background:radial-gradient(ellipse at 48% 40%,#296151,#0b3331);box-shadow:inset 0 0 0 4px #8f6e49,inset 0 0 0 6px #d0ac75,inset 0 0 20px #031714}
+.diceBox15 output{font-weight:600;text-align:center;padding:5px;overflow-wrap:anywhere}
+.rollBar15,.rollBar15 label,.attack15,.attack15 label,.result15{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rollBar15 button{flex:1;min-width:40px;min-height:30px}
+.rollBar15 input,.attack15 input{width:62px;padding:5px}
+.rollBar15 label,.attack15 label{margin:0;font-size:13px}
+.attack15{justify-content:space-between;margin:10px 0}
+.result15 strong{font:38px Georgia;color:#145145}
+.result15{gap:16px}
+
+
+/* В отдельной раскладке модулей остаётся один ряд с изменяемыми границами. */
+#playBar.custom15{grid-template-rows:minmax(0,1fr);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding-top:4px}
+#playBar.custom15 .grip14{grid-row:1}
+#playBar.custom15 :is(#soundPads,.ribbon12,#pad12,.padList),#playBar .small15{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;align-content:center;gap:5px;overflow:auto;scrollbar-width:thin;min-height:0}
+#playBar.custom15 :is(#soundPads,#pad12,.padList){align-content:safe center}
+#playBar.custom15 .padList{flex:1 0 100%;max-height:60%}
+#playBar.custom15 #pad12>.padList{order:5}
+#playBar.custom15 #soundPads{border:0}
+#playBar.custom15 .area{display:grid;color:#193535;min-width:0}
+#playBar.custom15 .areaHead{min-height:26px;height:27px}
+#playBar.custom15 .areaBody{padding:5px;overflow:auto}
+#playBar.custom15 .areaBody :is(select,input,textarea){min-width:0;max-width:100%}
+#playBar.custom15 #clocks15 button{width:100%;font-variant-numeric:tabular-nums}
+#playBar #roll15 button{width:auto;padding:4px 7px;background:#ffffff0c}
+.order15{max-height:42vh;overflow:auto}
+.order15>.flow{padding:4px 9px;background:#e8efe6;border-radius:6px;margin-bottom:4px}
+.order15 button{min-height:28px}
+#modules15 .bar{flex-wrap:wrap;gap:5px}
+
+
+#playBar.custom15 .areaHead b{display:block;min-width:0;font:600 13px system-ui}
+#playBar.custom15 .area[data-view=notes] .areaBody{display:grid;gap:3px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:28px minmax(0,1fr);margin:0}
+#playBar.custom15 .area[data-view=notes] select{grid-column:1;grid-row:1;padding-block:2px;font-size:12px}
+#playBar.custom15 .noteBar15{grid-column:2;grid-row:1}
+#playBar.custom15 .noteBar15 small,#playBar.custom15 .target13{display:none}
+#playBar.custom15 textarea[data-notes]{grid-row:2;grid-column:1/-1;min-height:0;padding:4px 7px;font-size:14px}
+#playBar.custom15 #pad12{height:100%;align-content:safe center}
+#playBar.custom15 :is(#soundPads,#pad12) .padList{max-height:none;align-content:start}
+#playBar.custom15 .ribbon12{border:0}
+.tagTools15{margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#tags15 .catalog15 h4{font:600 13px system-ui}
+#main .sheet7 .nav7{grid-template-columns:repeat(auto-fit,minmax(min(106px,100%),1fr))}
+#screenBox .displays13 button:only-child{display:flex;gap:10px;min-height:46px;align-items:center;justify-content:center}
+#screenBox .displays13 button:only-child span{display:none}
+#screenBox input[type=range],#buses15 input[type=range]{accent-color:#186352}
+#screenBox .monitor15 input[type=range]{margin:0}
+#screenBox .monitor15 .bar{margin-block:7px}

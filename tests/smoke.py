@@ -343,7 +343,7 @@ def check_workspace(page):
     # A pane must fit horizontally in any position, including the smallest
     # supported window. Vertical scrolling belongs to the pane, never the page.
     workspace("Ширма")
-    assert page.evaluate("views.length") == 16
+    assert page.evaluate("views.length") == 17
     for width, height in ((1366, 768), (1093, 614), (860, 540)):
         page.set_viewport_size({"width": width, "height": height})
         overflows = page.evaluate("""() => {
@@ -386,7 +386,7 @@ def check_workspace(page):
     page.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
     assert page.evaluate(positions) == previous
     assert page.evaluate("scrollY") == 0
-    print("OK  288 pane combinations, independent pins and scroll containment")
+    print("OK  306 pane combinations, independent pins and scroll containment")
     page.context.close()
     print("OK  Independent editors, navigation, note sync, workspace presets, join, undo and migration")
 
@@ -799,7 +799,10 @@ def check_tavern(page):
     page.locator('#arrange input[name=title]').fill('Отступление')
     page.locator('#arrange input[name=panel]').fill('Сражение')
     page.get_by_label('Действие',exact=True).select_option('hide')
-    page.get_by_label('Группа или теги',exact=True).fill('Враг')
+    page.get_by_label('Группа или теги',exact=True).click()
+    page.locator('#tags15 .catalog15 [aria-pressed=true]').evaluate_all("rows=>rows.forEach(b=>b.click())")
+    page.locator('#tags15 .catalog15').get_by_text('Враг',exact=True).first.click()
+    page.locator('#tags15 .apply15').click()
     page.locator('#arrange button[type=submit]').click()
     page.locator('#pad12').get_by_text('Отступление',exact=True).click()
     assert page.evaluate("s.boards.этаж.tokens.filter(t=>t.hidden||secret(s.map,'a_'+t.id)).length===2")
@@ -849,6 +852,122 @@ def check_tavern(page):
        sceneInfo().pads.at(-1).title==='Отступление'&&!win&&!audioActive()""")
     page.context.close()
     print("OK  Tavern, spatial links, inventory, pause, camera crop, two slots, pulses, action panels, bookmark, tabs and docking")
+
+
+
+def check_table(page):
+    page.get_by_text('Сыграть · Таверна', exact=True).click()
+    page.wait_for_selector('.outline12')
+    page.wait_for_function('mixer?.ready')
+    page.keyboard.press('F2')
+    page.locator('.treeBar14 [aria-label="База тегов"]').click()
+    tags = page.locator('#tags15')
+    tags.locator('.add15').click()
+    tags.locator('[name=group]').fill('Находки')
+    tags.locator('[name=tag]').fill('Улика')
+    tags.locator('.primary').click()
+    tags.get_by_text('Запомнить в профиле').click()
+    page.keyboard.press('Escape')
+    page.evaluate("smallEdit('pin',s.map,0)")
+    page.locator('#minor .field15 button').click()
+    tags.locator('[type=search]').fill('наход')
+    tags.get_by_text('Улика', exact=True).click()
+    tags.get_by_text('Применить').click()
+    page.locator('#save7').click()
+    page.wait_for_function("tokenRows(s.map).find(r=>r.index===0).tags.includes('Улика')&&!saving7")
+    page.locator('.treeBar14 [aria-label="База тегов"]').click()
+    tags.get_by_text('Улика', exact=True).click()
+    tags.locator('[name=tag]').fill('След')
+    tags.locator('.primary').click()
+    page.keyboard.press('Escape')
+    assert page.evaluate("hitSet(s.map,{filter:'След'}).length===1&&dock.tags.some(t=>t.name==='Улика')")
+    page.keyboard.press('F2')
+    page.evaluate("setView(areaOf('outline').dataset.path,'pins')")
+    eye = page.locator('[data-view=pins] .eye15').first
+    before = eye.get_attribute('aria-pressed')
+    eye.click()
+    assert eye.get_attribute('aria-pressed') != before
+    eye.click()
+    assert eye.get_attribute('aria-pressed') == before
+    page.evaluate("setView(areaOf('pins').dataset.path,'notes')")
+    note = page.locator('[data-notes]').first
+    note.fill('Тайник за стойкой')
+    note.evaluate('el=>el.setSelectionRange(0,6)')
+    page.locator('.noteBar15 button').click()
+    assert page.evaluate("s.events.at(-1).text==='Тайник'")
+    assert note.input_value() == 'Тайник за стойкой'
+    page.locator('#soundPads [aria-label="Каналы микшера"]').click()
+    buses = page.locator('#buses15')
+    buses.locator('[name=name15]').fill('Дождь')
+    buses.get_by_text('Добавить канал').click()
+    name = buses.locator('.line15 input:not([type=range])').last
+    name.fill('Погода')
+    name.press('Tab')
+    route = buses.locator('[data-route]').filter(has_text='Гром').first
+    channel = route.locator('select').select_option(label='Погода')[0]
+    file = route.get_attribute('data-route')
+    page.keyboard.press('Escape')
+    page.evaluate("id=>playAudio(id)", file)
+    page.wait_for_function("k=>[...mixer.effects.values()].some(v=>v.channel===k)", arg=channel)
+    assert page.locator('#levels12 .channel12').count() == 4
+    page.evaluate("rollDice(20)")
+    assert page.locator('#dice15 .result15').is_visible()
+    page.keyboard.press('Escape')
+    page.locator('#addSpace').click()
+    page.locator('#pop7').get_by_text('Броски', exact=True).click()
+    page.locator('.attack15 input').fill('7')
+    page.locator('.attack15 button').click()
+    assert page.evaluate("lastDice.args[2]===7&&lastDice.args[4]==='Атака'&&!$('dice15').open")
+    for sides in [4,6,8,10,12,20,100]:
+        page.locator('.rollBar15').get_by_text('d'+str(sides), exact=True).click()
+        assert page.evaluate('''n=>lastDice.total>=1&&lastDice.total<=n&&lastDice.dice.length===(n===100?2:1)
+            &&lastDice.dice.every(d=>dice15.solid(d.n).length===d.n)''',sides)
+    page.wait_for_timeout(1700)
+    assert page.locator('.diceBox15 canvas').evaluate('''el=>el.width>150&&el.getContext("2d")
+        .getImageData(0,0,el.width,el.height).data.some(v=>v>180)''')
+    page.locator('#grip14_1').click(button='right')
+    modules = page.locator('#modules15')
+    modules.get_by_text('Таймер и секундомер').click()
+    modules.locator('[aria-label="Левее · Таймер и секундомер"]').click()
+    modules.locator('[aria-label="Убрать · Действия сцены"]').click()
+    modules.locator('select').select_option('notes')
+    modules.get_by_text('Добавить окно').click()
+    page.keyboard.press('Escape')
+    assert page.locator('#clocks15').is_visible() and not page.locator('.ribbon12').is_visible()
+    assert page.locator('#playBar .area[data-view=notes]').is_visible()
+    page.evaluate("consoleHeight(165)")
+    for editor in page.evaluate('views.map(([key])=>key)'):
+        page.evaluate("editor=>setView('q0',editor)", editor)
+        assert page.locator(f'#playBar .area[data-view={editor}] .areaBody').is_visible()
+    page.evaluate("setView('q0','notes')")
+    page.locator('#playBar [data-notes]').fill('Проверка компактного окна')
+    page.locator('#playBar .noteBar15 button').click()
+    assert page.evaluate("s.events.at(-1).text==='Проверка компактного окна'")
+    page.evaluate("switchSpace(0)")
+    assert page.locator('.ribbon12').is_visible() and not page.locator('#clocks15').is_visible()
+    page.evaluate("switchSpace(spaces.items.length-1)")
+    page.evaluate("mediaWrites")
+    page.reload()
+    page.locator("#projects").get_by_text("Играть", exact=True).first.click()
+    page.wait_for_selector('#playBar .area[data-view=notes]')
+    page.wait_for_function('mixer?.ready')
+    assert page.evaluate("id=>mixer.buses[fileBus(mediaEntry(id))]==='Погода'", file)
+    assert page.evaluate("tagCatalog().some(t=>t.group==='Находки'&&t.name==='След')")
+    assert page.locator('.attack15 input').input_value() == '7'
+    page.evaluate("setView(areaOf('dice').dataset.path,'book')")
+    page.locator('.attributes button').first.click()
+    assert page.locator('#dice15 .result15').is_visible()
+    page.keyboard.press('Escape')
+    page.evaluate('''()=>{
+      const nav=document.getElementById('sceneTabs')
+      for(let i=0;i<30;i++)nav.append(nav.firstElementChild.cloneNode(true))
+    }''')
+    assert page.evaluate('''()=>{
+      const bar=document.getElementById('bar').getBoundingClientRect()
+      return [...document.querySelectorAll('#sceneTabs button')].every(b=>b.getBoundingClientRect().bottom<=bar.bottom)
+    }''')
+    page.close()
+    print('OK  Tag library, point eye, note to journal, audio routing, 3D dice, custom console and restart')
 
 
 
@@ -928,9 +1047,7 @@ def check_studio(page):
     page.wait_for_function("d.m[s.map].points.at(-1).title==='Лестница 2'")
     i=page.evaluate("d.m[s.map].points.length-1")
     drag(f'[data-pin="{i}"]',48,29)
-    assert float(page.locator('#minor input[type=number]').first.input_value())>36
-    page.locator('#save7').click()
-    page.wait_for_function("d.m[s.map].points.at(-1).x>36 && !$('minor').open")
+    page.wait_for_function("d.m[s.map].points.at(-1).x>36 && !$('minor').open && !saving7")
     page.keyboard.press('F2')
     assert page.evaluate("tokenRows(s.map).at(-1).data.action==='party'")
     page.locator('[aria-label^="Линия · Shift"]').click()
@@ -965,6 +1082,20 @@ def check_studio(page):
     page.wait_for_function('stage.live?.camera?.uid&&!stage.busy')
     assert page.locator('.camera13.picked').count()==1
     history=page.evaluate('s.airHistory.length')
+    for width,height in [(1190,510),(670,820)]:
+        popup.value.set_viewport_size({'width':width,'height':height})
+        popup.value.wait_for_function('''() => {
+            const box=id=>document.getElementById(id).getBoundingClientRect()
+            const frame=box('plane15'),pic=box('slot'),cast=box('rail15')
+            return cast.width>80 && Math.abs(frame.right-cast.left)<1 && Math.abs(cast.right-innerWidth)<1 &&
+              pic.left<=.1 && pic.top<=.1 && pic.right+.1>=frame.right && pic.bottom+.1>=innerHeight
+        }''')
+    page.locator('#monitor').click()
+    assert page.locator('#screenBox .live15 canvas').is_visible()
+    old=popup.value.locator('#rail15').bounding_box()['width']
+    page.locator('#screenBox input[type=range]').press('End')
+    assert popup.value.locator('#rail15').bounding_box()['width']>old
+    page.keyboard.press('Escape')
     page.locator('[aria-label="Приблизить карту"]').click()
     page.wait_for_function("stage.live.camera.rect.w<.99 && !stage.busy")
     assert page.evaluate('s.airHistory.length')==history
@@ -1087,9 +1218,9 @@ def check_session_controls(page):
     def centered():
         return page.evaluate("""()=>{
            const r=stage.doc.querySelector('.pulse12 i').getBoundingClientRect()
-           const {frame}=stage.live,k=Math.min(win.innerWidth/frame.width,win.innerHeight/frame.height)
-           return Math.abs(r.left+r.width/2-win.innerWidth/2-(.32*frame.ratio-.5)*frame.width*k)<1 &&
-             Math.abs(r.top+r.height/2-win.innerHeight/2+.28*frame.height*k)<1
+           const map=stage.doc.getElementById('slot').getBoundingClientRect()
+           return Math.abs(r.left+r.width/2-(map.left+.32*map.width))<1 &&
+             Math.abs(r.top+r.height/2-(map.top+.22*map.height))<1
         }""")
     assert centered()
     player.set_viewport_size({"width": 1010,"height":530})
@@ -1168,6 +1299,7 @@ def check(browser, tmp):
         page.wait_for_selector("#projects h3")
         return page
 
+    check_table(open_app())
     check_studio(open_app())
     check_session_controls(open_app())
     check_tavern(open_app())
@@ -1325,7 +1457,7 @@ def check(browser, tmp):
         for _ in range(2):
             page.locator("#invite").click()
             page.locator("#pop7 button").first.click()
-        page.get_by_text("В журнал", exact=True).click()
+        page.locator('#noteBox').get_by_text("В журнал", exact=True).click()
         assert page.evaluate("s.events.length===1 && d.pcs.every(p=>journal(p.id).includes('shared note'))")
         print("OK  Layout, wheel at 100% and 125%, one shared event")
 
@@ -1338,14 +1470,14 @@ def check(browser, tmp):
     page.locator("#pauseFrame").click()
     assert page.locator("#broadcast").inner_text() == "На паузе"
     held = page.evaluate("stage.seq")
-    frame_width = player.locator("#slot").evaluate("img=>img.naturalWidth")
+    frame_width = player.locator("#plane15").evaluate("el=>el.clientWidth")
     page.evaluate("commit();refreshInk();playerLayer('rail',!board().rail)")
     assert page.evaluate("stage.seq") == held
-    assert player.locator("#slot").evaluate("img=>img.naturalWidth") == frame_width
+    assert player.locator("#plane15").evaluate("el=>el.clientWidth") == frame_width
     page.locator("#pauseFrame").click()
     page.wait_for_function("!stage.paused && !stage.busy")
     assert page.evaluate("stage.seq") > held
-    assert player.locator("#slot").evaluate("img=>img.naturalWidth") != frame_width
+    assert player.locator("#plane15").evaluate("el=>el.clientWidth") != frame_width
     before = page.evaluate("stage.live.id")
     page.evaluate("mapTo(d.maps[1].id)")
     assert page.evaluate("s.map !== stage.live.id && stage.live.id") == before

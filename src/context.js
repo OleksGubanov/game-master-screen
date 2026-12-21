@@ -380,10 +380,11 @@ function spaceContext(e,index){
 }
 function duplicateSpace(index,name){
  const item=spaces.items[index],tree=structuredClone(item.tree),floats=structuredClone(item.floating||[])
- for(const n of [...leaves(tree),...floats]){
+ const panels=structuredClone(item.panels||[])
+ for(const n of [...leaves(tree),...floats,...panels]){
   const id=n.id;n.id=uid('pane');copyPaneState(id,n.id)
  }
- const i=spaces.items.push({name:name||uniqueName(item.name.slice(0,24)+' · копия'),tree,floating:floats})-1
+ const i=spaces.items.push({name:name||uniqueName(item.name.slice(0,24)+' · копия'),tree,floating:floats,panels,order:structuredClone(item.order),widths:structuredClone(item.widths)})-1
  $('spacesDialog').close();switchSpace(i)
 }
 // Быстрый выбор меняет ровно одно значение. ПКМ открывает команды предмета.

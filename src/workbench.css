@@ -101,7 +101,7 @@ dialog:is(#history12,#spacesDialog,#arrange,#give,#detail,#quick,#prefs){resize:
  #playBar .imageControls{grid-template-columns:1fr 23px 1fr 90px;gap:3px}
  #playBar .sceneControls{padding-inline:3px}
  .channel12{gap:2px;grid-template-columns:23px 55px 1fr 34px}
- #playBar button{padding:2px;min-width:20px;width:26px}
+ #playBar button:not(:where(.area *)){padding:2px;min-width:20px;width:26px}
  .target12{display:none}
  #bar #projectMenu{max-width:135px}
  #bar .spaceSwitch{margin:0}

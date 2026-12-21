@@ -126,6 +126,9 @@ async function tavernDemo(){
  const token=(i,x,y)=>({id:p.people[i].id,x,y,hidden:i>=2})
  const way=to=>({kind:'Переход',action:'selected',to,entrance:'ступени',tags:'Лестница'})
  p.a.director={
+  catalog:[{group:'Навыки',name:'Внимательность'},{group:'Навыки',name:'Анализ'},
+   {group:'Предметы',name:'Ценность'},{group:'Существа',name:'Разбойник'},
+   {group:'Существа',name:'Враг'},{group:'Переходы',name:'Лестница'}],
   pages:{[page.id]:{sounds:tavernSounds,cast:p.people.map(a=>a.id),pads:[
    {title:'Ценности',symbol:'gem',tone:'gold',steps:[{op:'pulse',filter:'Ценность'}]},
    {title:'Засада',symbol:'bolt',tone:'red',steps:[{op:'show',filter:'Разбойник'}]},

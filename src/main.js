@@ -146,6 +146,11 @@ function start() {
     if (!audience || audience.isDestroyed()) return
     audience.setFullScreen(mode === false ? false : !audience.isFullScreen())
   }
+  expose('display:toggle-master', mode => {
+    const full = mode === false ? false : !master.isFullScreen()
+    master.setFullScreen(full)
+    return full
+  })
   expose('display:toggle-player', togglePlayer)
   const targets = new Map()
   const updateDisplays = () => {

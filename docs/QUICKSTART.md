@@ -1,6 +1,8 @@
 # First session
 
-**26.14.0** · Click the folder at the top right for the project library. Press **F2** and choose **Добавить → Переход** in the tree to add an exit. Drag a point and confirm its coordinates. Drag the vertical dividers in the bottom bar to resize sections. Click either thumbnail to revisit its history. Use **Alt+Q** to pick new material. The clock opens the countdown and stopwatch. [Illustrated guide in Russian](STUDIO.md).
+**26.15.0** · Press Shift+F11 for the GM window or F11 for the player window. Choose **+ → Броски** to roll from a character sheet. Open **Настройки → Теги** to prepare tags. Right-click a console divider to choose modules for this workspace. Right-click the mixer to route files to channels. In Notes, **В журнал** copies selected text or the entire note into the log. See the [illustrated walkthrough](TABLE.md).
+
+**26.14.0** · Click the folder at the top right for the project library. Press **F2** and choose **Добавить → Переход** in the tree to add an exit. Drag a point to save its coordinates. Drag the vertical dividers in the bottom bar to resize sections. Click either thumbnail to revisit its history. Use **Alt+Q** to pick new material. The clock opens the countdown and stopwatch. [Illustrated guide in Russian](STUDIO.md).
 
 1. Install the Windows x64 setup or extract the complete Portable ZIP. Launch Ширма мастера.exe. Ctrl+O opens a .gmadv file. Импорт ZIP creates a separate draft. Close the draft editor and press Ctrl+S to save a .gmadv file. For an open .gmadv, Ctrl+Shift+S saves your changes under a new name and switches to that file, including in both editors.
 2. Choose **Из шаблона** (use the example), then **Сохранить** (save). Open the top-left menu and choose **Партия** to select the party. Use **Весь отряд** to place them on the map.

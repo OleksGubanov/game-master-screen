@@ -41,6 +41,20 @@ async function run(profile) {
       assert.equal(windows.find(w => w.title !== 'Экран игроков')?.full, false, key)
       console.log('OK', target === page ? 'Мастер' : 'Игроки', key, full)
     }
+    await page.bringToFront()
+    for (const full of [true, false]) {
+      if (full) await page.keyboard.press('Shift+F11')
+      else await page.locator('#full15').click()
+      const deadline = Date.now() + 4000
+      let windows
+      do {
+        await page.waitForTimeout(150)
+        windows = await state()
+      } while (windows.find(w => w.title !== 'Экран игроков')?.full !== full && Date.now() < deadline)
+      assert.equal(windows.find(w => w.title !== 'Экран игроков')?.full, full)
+      assert.equal(windows.find(w => w.title === 'Экран игроков')?.full, false)
+      console.log('OK Мастер · свой экран', full)
+    }
   } finally {
     await app.close()
   }

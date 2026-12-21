@@ -54,7 +54,7 @@ function manageSpaces(index=spaces.active){
  modal('spacesDialog','Рабочие пространства',`<div class="spaceGrid">
  <section><div class="k">Раскладки профиля</div><div class="spaceList">${spaceList()}</div></section>
  <section><div class="diagram">${spaceDiagram(item.tree)}</div>
- <small>Нажмите область для замены инструмента или разделения.</small>
+ ${btn('Состав пульта',`modulesDialog(${index})`,'tiny')} <small>Нажмите область для замены инструмента или разделения.</small>
  <div class="k">Новая раскладка по форме</div>${patternGallery()}
  <form onsubmit="event.preventDefault();saveSpace(false)">
  <div class="spaceLine gap"><input id="spaceName" aria-label="Название" value="${esc(item.name)}" required maxlength="32">
@@ -95,7 +95,7 @@ function editPlan(e,path){
 }
 // Временный просмотр и откреплённые редакторы используют общую механику.
 const floating=()=>spaces.items[spaces.active].floating??=[]
-const isFloat=path=>path==='p'||path.startsWith('f_')
+const isFloat=path=>path.startsWith('q')||path==='p'||path.startsWith('f_')
 function arrangeFloats(main){
  const list=maximized===null?floating():[]
  for(const el of main.querySelectorAll('.float13')){

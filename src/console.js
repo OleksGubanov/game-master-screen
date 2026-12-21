@@ -11,23 +11,59 @@ function cameraRect(area){
  if(w>.01&&h>.01)return {x,y,w,h}
 }
 function mapFrame(id,camera){
- const cv=document.createElement('canvas');compose(cv,id,true)
- const {x,y,w,h}=camera?.rect||{x:0,y:0,w:1,h:1}
- const rail=cv.width-1800
- let out=cv
- if(camera){
-  out=document.createElement('canvas')
-  const scale=Math.min(1800/(1800*w),1400/(cv.height*h))
-  const width=Math.round(1800*w*scale)
-  out.height=Math.max(1,Math.round(cv.height*h*scale))
-  const strip=Math.round(rail*out.height/cv.height)
-  out.width=width+strip
-  const c=out.getContext('2d')
-  c.drawImage(cv,1800*x,cv.height*y,1800*w,cv.height*h,0,0,width,out.height)
-  if(rail)c.drawImage(cv,1800,0,rail,cv.height,width,0,strip,out.height)
- }
- return {src:out.toDataURL('image/jpeg',.92),camera,frame:{x,y,w,h,width:out.width,height:out.height,ratio:rail?1-rail/cv.height*out.height/out.width:1}}
+ const cv=document.createElement('canvas')
+ compose(cv,id,true)
+ const b=s.boards[id]
+ // Снимок общедоступного состава сохраняется вместе с кадром при паузе.
+ const cast=b.rail?b.tokens.filter(t=>!t.hidden&&!secret(id,'a_'+t.id)).map(t=>({name:d.h[t.id].name,pic:d.h[t.id].pic.el})):[]
+ return {src:cv.toDataURL('image/jpeg',.92),camera,cast,aspect:cv.width/cv.height}
 }
+function drawPublicCast(canvas,cast,width,height){
+ const ratio=Math.min(2,win.devicePixelRatio||1)
+ canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio)
+ const c=canvas.getContext('2d')
+ c.scale(ratio,ratio)
+ c.fillStyle='#102e2d';c.fillRect(0,0,width,height)
+ c.fillStyle='#f2ce95';c.font='bold 15px system-ui';c.textAlign='center'
+ c.fillText('НА СЦЕНЕ · '+cast.length,width/2,26,width-12)
+ const cols=Math.max(1,Math.ceil(cast.length*65/Math.max(1,height-42)))
+ const w=width/cols,h=Math.min((height-40)/Math.ceil(cast.length/cols),w+24)
+ const size=Math.max(1,Math.min(w-14,h-26,155))
+ cast.forEach(({name,pic},i)=>{
+  const x=(i%cols+.5)*w,y=39+Math.floor(i/cols)*h
+  cover(c,pic,x-size/2,y,size)
+  c.fillStyle='#f6efdd';c.font='bold 14px system-ui';c.fillText((i+1)+'. '+name,x,y+size+16,w-6)
+ })
+}
+function projectPlayer(){
+ if(!panelState())return
+ const item=stage.live,doc=stage.doc,slot=doc.getElementById('slot'),plane=doc.getElementById('plane15'),rail=doc.getElementById('rail15')
+ const map=item?.kind==='map',W=win.innerWidth,H=win.innerHeight
+ if(!plane||!W||!H)return
+ const rw=map&&item.cast?.length?Math.min(W*.27,clamp(W*(dock.rail15||16)/100,95,360)):0
+ plane.style.right=rw+'px'
+ rail.style.display=rw?'block':'none'
+ if(!map)return
+ const w=W-rw,rect=item.camera?.rect,aspect=item.aspect
+ // Камера передаёт центр и кратность относительно заполнения. Пропорции задаёт приёмник.
+ const zoom=rect?1/Math.max(rect.w,rect.h):1
+ const scale=(rect||dock.fillMap15?Math.max:Math.min)(w/aspect,H)*zoom
+ const width=scale*aspect,height=scale
+ const left=width>w?clamp(w/2-width*(rect?rect.x+rect.w/2:.5),w-width,0):(w-width)/2
+ const top=height>H?clamp(H/2-height*(rect?rect.y+rect.h/2:.5),H-height,0):(H-height)/2
+ Object.assign(slot.style,{position:'absolute',width:width+'px',height:height+'px',left:left+'px',top:top+'px',objectFit:'fill'})
+ if(rw){rail.style.width=rw+'px';drawPublicCast(rail,item.cast,rw,H)}
+ item.frame={left,top,width,height,mapWidth:w,viewHeight:H}
+ const preview=item.preview||document.createElement('canvas'),c=preview.getContext('2d')
+ preview.width=320;preview.height=clamp(Math.round(320*H/W),1,1600)
+ c.scale(320/W,320/W)
+ c.drawImage(slot,left,top,width,height)
+ if(rw)c.drawImage(rail,w,0,rw,H)
+ item.preview=preview
+ $('liveThumb').frame=null
+ refreshPulse(item)
+}
+
 function isCameraLive(area){
  return !!area&&!!stage.live?.camera?.uid&&!stage.paused&&panelState()&&
   stage.live.camera.uid===area.dataset.uid&&stage.live.id===mapId(area)
@@ -50,7 +86,11 @@ function cameraTick(area){
   cameraTimer=null
   if(!area.isConnected||stage.live!==frame||stage.paused||stage.busy||!panelState()||mapId(area)!==frame.id)return
   const rect=cameraRect(area)
-  if(rect&&JSON.stringify(rect)!==JSON.stringify(frame.camera.rect))followCamera(area)
+  if(rect&&JSON.stringify(rect)!==JSON.stringify(frame.camera.rect)){
+   frame.camera.rect=rect
+   if(s.airHistory[0]?.camera&&s.airHistory[0].id===frame.id)s.airHistory[0].camera.rect={...rect}
+   projectPlayer();screenView();queueSave()
+  }
  },50)
 }
 const flashes={brief:['Коротко · 1 с',1],normal:['Средне · 3 с',3],long:['Долго · 8 с',8],hold:['До снятия',0]}
@@ -67,12 +107,6 @@ function clearPulse(){
  stage.doc?.querySelector('.pulse12')?.remove()
  if(d)drawPads()
 }
-function sizePulse(){
- const box=stage.doc?.querySelector('.pulse12'),frame=stage.live?.frame
- if(!box||!frame)return
- const size=Math.min(win.innerWidth/frame.width,win.innerHeight/frame.height)
- box.style.width=frame.width*size+'px';box.style.height=frame.height*size+'px'
-}
 function refreshPulse(item){
  if(!activePulse)return
  const {doc,id,keys}=activePulse
@@ -87,14 +121,14 @@ function placePulse(rows){
  doc.querySelector('.pulse12')?.remove()
  const box=doc.createElement('div')
  box.className='pulse12'
- box.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;overflow:hidden'
- doc.body.append(box);sizePulse()
+ box.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden'
+ doc.getElementById('plane15').append(box)
  for(const r of rows){
-  const x=(r.x-frame.x)/frame.w,y=(r.y-frame.y)/frame.h
-  if(x<0||x>1||y<0||y>1)continue
+  const x=frame.left+r.x*frame.width,y=frame.top+r.y*frame.height
+  if(x<0||x>frame.mapWidth||y<0||y>frame.viewHeight)continue
   // Координата находится в центре нулевого якоря. Масштабируется только кольцо.
   const anchor=doc.createElement('span'),ring=doc.createElement('i')
-  anchor.style.cssText=`position:absolute;left:${x*100*frame.ratio}%;top:${y*100}%`
+  anchor.style.cssText=`position:absolute;left:${x}px;top:${y}px`
   ring.style.cssText='position:absolute;left:-3vmin;top:-3vmin;box-sizing:border-box;width:6vmin;height:6vmin;border:3px solid #ffe5a5;border-radius:50%;box-shadow:0 0 2vmin #ffbc27,inset 0 0 2vmin #ffbc27'
   anchor.append(ring);box.append(anchor)
   if(!dock.steady&&!activePulse?.steady)ring.animate([{opacity:.42,transform:'scale(.68)'},{opacity:1,transform:'scale(1.2)'},{opacity:.42,transform:'scale(.68)'}],{duration:990,iterations:Infinity})
@@ -301,15 +335,20 @@ function muteChannel(key){
 function showLevels(){
  const el=$('levels12')
  if(!el||!mixer)return
- if(!el.children.length){
-  el.innerHTML=Object.entries(channels).map(([k,t])=>`<div class="channel12" data-bus="${k}">
+ const signature=JSON.stringify(mixer.buses)
+ if(el.dataset.buses!==signature){
+  el.dataset.buses=signature
+  el.classList.toggle('many15',Object.keys(mixer.buses).length>3)
+  el.style.setProperty('--bus-count',Object.keys(mixer.buses).length)
+  el.oncontextmenu=e=>{e.preventDefault();busPanel()}
+  el.innerHTML=Object.entries(mixer.buses).map(([k,t])=>`<div class="channel12" data-bus="${k}">
   ${iconBtn('sound','Канал · '+t,`muteChannel('${k}')`)}
-  <label for="fader_${k}">${k==='music'?'Фон':t}</label>
-  <div class="fader13"><span class="meter13" id="meter_${k}"></span><input id="fader_${k}" type="range" min="0" max="100" aria-label="Уровень · ${t}" oninput="mediaLevel('${k}',this.value)"></div><output></output></div>`).join('')
+  <label title="${esc(t)}" for="fader_${k}">${k==='music'&&t===channels.music?'Фон':esc(t)}</label>
+  <div class="fader13"><span class="meter13" id="meter_${k}"></span><input id="fader_${k}" type="range" min="0" max="100" aria-label="Уровень · ${esc(t)}" oninput="mediaLevel('${k}',this.value)"></div><output></output></div>`).join('')
  }
  for(const line of el.children){
-  const k=line.dataset.bus,muted=mixer.muted||mixer.mutes[k]||k==='video'&&!['mix','track'].includes(mixer.mode)
-  const playing=k==='music'?mixer.track&&!mixer.track.paused:k==='video'?mixer.film&&!mixer.film.paused:mixer.effects.size
+  const k=line.dataset.bus,muted=mixer.muted||mixer.mutes[k]
+  const playing=[mixer.track,mixer.film,...mixer.effects.values()].some(v=>v?.channel===k&&!v.paused&&!v.muted)
   const value=Math.round(mixer.volume[k]*100)
   line.classList.toggle('playing',!!playing&&!muted)
   const b=line.querySelector('button')

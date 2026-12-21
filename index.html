@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма мастера · 26.14.0</title>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма мастера · 26.15.0</title>
 <link rel="stylesheet" href="src/styles.css"><link rel="stylesheet" href="src/compact.css">
-<link rel="stylesheet" href="src/workbench.css"><link rel="stylesheet" href="src/session.css"><link rel="stylesheet" href="src/studio.css"><header id="bar" hidden oncontextmenu="if(!event.target.closest('button'))appMenu(event)">
-<button id="timer14" aria-label="Таймер и секундомер" data-tip="Таймер, будильник и секундомер" onclick="showTimer()"><span id="count13" hidden></span></button>
+<link rel="stylesheet" href="src/workbench.css"><link rel="stylesheet" href="src/session.css"><link rel="stylesheet" href="src/studio.css"><link rel="stylesheet" href="src/table.css"><header id="bar" hidden oncontextmenu="if(!event.target.closest('button'))appMenu(event)">
+<div class="time15"><button id="timer14" aria-label="Таймер и секундомер" data-tip="Таймер, будильник и секундомер" onclick="showTimer()"><span id="count13" hidden></span></button>
 <button id="watch14" onclick="watchAction()"></button>
-<button id="appPrefs" aria-label="Настройки приложения" onclick="appSettings()"></button>
+</div><button id="appPrefs" aria-label="Настройки приложения" onclick="appSettings()"></button>
 <button id="mainMenu" aria-label="Меню ширмы" data-tip="Партия, события, правка и справка" onclick="appMenu(event)"></button>
 <button id="projectMenu" aria-haspopup="dialog" onclick="quickProjects()"><span id="brand"></span></button>
 <button id="editBtn" hidden aria-label="Завершить правку" data-tip="Вернуться в режим игры" onclick="toggleEdit()"></button>
@@ -22,12 +22,12 @@
 <button id="library14" aria-label="Ресурсы проекта" data-tip="Ресурсы проекта · все карты, герои, карточки и медиа" onclick="openLibrary()"></button>
 <button id="outline12" aria-label="Дерево сцены" data-tip="Дерево сцены · Alt+T" onclick="openView('outline')"></button>
 <button id="setup12" aria-label="Подготовка сцены" onclick="sceneSetup()"></button>
-<button id="clock13" aria-label="Таймер и будильник" onclick="showTimer()" data-tip="Таймер и будильник"><time id="localClock"></time></button>
+<button id="full15" aria-label="Полный экран мастера" data-tip="Полный экран мастера · Shift+F11" onclick="masterFull()"></button><button id="clock13" aria-label="Таймер и будильник" onclick="showTimer()" data-tip="Таймер и будильник"><time id="localClock"></time></button>
 </header>
 <dialog id="spacesDialog"></dialog><dialog id="storageBox"></dialog><dialog id="prefs"></dialog><dialog id="give"></dialog><dialog id="noteBox"></dialog>
 <dialog id="propertiesDialog"></dialog>
 <main id="home"><section class="welcome">
-<div class="frontart"><div class="mark"></div><div class="k">Windows · Electron &nbsp; / &nbsp; 26.14.0</div><h1>Ширма мастера</h1><p>Карты &nbsp; · &nbsp; Сценарий &nbsp; · &nbsp; Герои</p></div>
+<div class="frontart"><div class="mark"></div><div class="k">Windows · Electron &nbsp; / &nbsp; 26.15.0</div><h1>Ширма мастера</h1><p>Карты &nbsp; · &nbsp; Сценарий &nbsp; · &nbsp; Герои</p></div>
 <div class="paper"><h2>Приключения</h2><p>Создай проект с нуля, попробуй пустой шаблон или подключи готовый пакет.</p><div class="bar gap" id="picks"></div><div class="feedback gap" role="status"></div><hr><div id="projects"></div></div></section></main><main id="main" hidden></main><div id="studio" hidden></div>
 <footer id="playBar" hidden aria-label="Показ игрокам">
 <span id="height12" title="Высота пульта" onpointerdown="resizeConsole(event)"></span>
@@ -53,10 +53,10 @@
 <button id="sendMap" aria-label="Показать карту игрокам" onclick="showPlayer()"></button></section>
 </div>
 <div id="levels12"></div><div id="soundControls" role="group" aria-label="Звук и медиа"></div></footer>
-<dialog id="reading14"></dialog><dialog id="timer13"></dialog><dialog id="groups13"></dialog><dialog id="arrange"></dialog><dialog id="history12"></dialog>
+<dialog id="tags15"></dialog><dialog id="dice15"></dialog><dialog id="buses15"></dialog><dialog id="modules15"></dialog><dialog id="reading14"></dialog><dialog id="timer13"></dialog><dialog id="groups13"></dialog><dialog id="arrange"></dialog><dialog id="history12"></dialog>
 <dialog id="quick"></dialog><input hidden type="file" accept="image/*" id="artFile" onchange="pasteFile(this.files[0]);this.value=''"><input hidden id="bring" type="file" accept=".json" onchange="importPerson(this.files[0]);this.value=''">
 <dialog id="loader" aria-label="Проекты"></dialog><input hidden id="archive" type="file" accept=".zip" onchange="inputFiles(this)"><input id="directory" hidden type="file" webkitdirectory multiple onchange="inputFiles(this)"><div class="status" id="toast" role="status"></div>
 <dialog id="screenBox"></dialog><dialog id="drawer"></dialog><dialog id="detail"></dialog>
 <input hidden type="file" id="restore" accept=".json" onchange="restore(this)">
-<dialog id="minor"></dialog><dialog id="helpPane"></dialog><button id="help7" aria-label="Руководство" onclick="help7Open(event)"></button><div id="hint7" role="tooltip" hidden></div><div id="pop7" hidden></div><script src="src/context.js"></script><script src="src/media.js"></script><script src="src/scenes.js"></script><script src="src/console.js"></script><script src="src/workbench.js"></script><script src="src/session.js"></script><script src="src/tavern.js"></script><script src="src/studio.js"></script><script src="src/app.js"></script>
+<dialog id="minor"></dialog><dialog id="helpPane"></dialog><button id="help7" aria-label="Руководство" onclick="help7Open(event)"></button><div id="hint7" role="tooltip" hidden></div><div id="pop7" hidden></div><script src="src/context.js"></script><script src="src/media.js"></script><script src="src/scenes.js"></script><script src="src/console.js"></script><script src="src/workbench.js"></script><script src="src/session.js"></script><script src="src/tavern.js"></script><script src="src/studio.js"></script><script src="src/table.js"></script><script src="src/dice.js"></script><script src="src/channels.js"></script><script src="src/app.js"></script>
 </body></html>

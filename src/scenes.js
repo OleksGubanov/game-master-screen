@@ -3,18 +3,22 @@
 // от библиотеки. Никогда не заменяем текущую партию стартовой расстановкой.
 const listOf=v=>Array.isArray(v)?v:[]
 const lineOf=v=>typeof v==='string'?v.trim().slice(0,120):''
-const tagsOf=v=>[...new Set(lineOf(v).split(/[,;]+/).map(t=>t.trim()).filter(Boolean))]
+const tagText=v=>typeof v==='string'?v.trim():''
+const tagsOf=v=>[...new Set(tagText(v).split(/[,;]+/).map(t=>t.trim()).filter(Boolean))]
 const idList=(v,items)=>[...new Set(listOf(v).filter(id=>safe(id)&&items[id]))]
 const effects12={show:'Показать',hide:'Скрыть',pulse:'Подсветить',sound:'Эффект',music:'Музыка',view:'Открыть вид',broadcast:'Показать карту',swap:'Обменять слоты',video:'Показать ролик',image:'Показать изображение'}
 function readPads(items){
  return listOf(items).filter(p=>p&&lineOf(p.title)).map(p=>({
   id:safe(p.id)?p.id:uid('кнопка'),title:lineOf(p.title),panel:lineOf(p.panel)||'Игра',...readLooks(p),
-  steps:listOf(p.steps).filter(q=>q&&Object.hasOwn(effects12,q.op)).map(q=>({op:q.op,duration:Object.hasOwn(flashes,q.duration)?q.duration:'',filter:lineOf(q.filter),target:safe(q.target)?q.target:'',except:lineOf(q.except)}))
+  steps:listOf(p.steps).filter(q=>q&&Object.hasOwn(effects12,q.op)).map(q=>({op:q.op,duration:Object.hasOwn(flashes,q.duration)?q.duration:'',filter:tagText(q.filter),target:safe(q.target)?q.target:'',except:tagText(q.except)}))
  })).filter(p=>p.steps.length)
 }
 function recoverScenes(D,x,y){
  const original=D.a.director||{},raw=x.director||original
  const dir=y.director={pages:dict(),maps:dict()}
+ dir.catalog=readCatalog(raw.catalog||original.catalog)
+ y.attack15=dict()
+ for(const p of D.people)if(Number.isFinite(x.attack15?.[p.id]))y.attack15[p.id]=clamp(x.attack15[p.id],-999,999)
  y.cargo=dict();y.workspaceTabs=listOf(x.workspaceTabs??x.tabs?.[y.page]?.ids).filter(safe)
  for(const p of D.pages){
   const q=raw.pages?.[p.id]||original.pages?.[p.id]||{}
@@ -38,7 +42,7 @@ function recoverScenes(D,x,y){
   if(q.start)meta.start=structuredClone(q.start)
   for(const [key,t] of Object.entries(q.tokens||{})){
    if(!/^[ap]_/.test(key)||!safe(key.slice(2))||!t)continue
-   meta.tokens[key]={folder:lineOf(t.folder),tags:lineOf(t.tags),private:!!t.private,kind:lineOf(t.kind),
+   meta.tokens[key]={folder:lineOf(t.folder),tags:tagText(t.tags),private:!!t.private,kind:lineOf(t.kind),
     pad:safe(t.pad)?t.pad:'',to:safe(t.to)&&D.m[t.to]?t.to:'',entrance:safe(t.entrance)?t.entrance:'',action:['selected','party','send'].includes(t.action)?t.action:'look'}
   }
   for(const p of m.points){
@@ -104,6 +108,7 @@ function findToken(id,key){return tokenRows(id).find(r=>r.key===key)}
 function secret(id,key){return !!mapInfo(id).tokens[key]?.private}
 function toggleToken(row,visible){
  if(!row||row.data.private||row.owner)return
+ if(!row.actor&&visible)s.boards[row.id].rings=true
  if(row.actor)row.v.hidden=!visible
  else{
   const b=s.boards[row.id],shown=new Set(b.shown)
@@ -142,7 +147,7 @@ function undoBatch(){
 function tokenEye(id,key){
  const r=findToken(id,key)
  if(!r||r.data.private||r.owner)return
- runBatch(id,{op:r.visible?'hide':'show',filter:key})
+ batchRows(id,{op:r.visible&&(r.actor||s.boards[id].rings!==false)?'hide':'show'},[r])
 }
 function selectGroup(id,person){
  if(markedMap!==id){markedMap=id;markedTokens.clear()}
@@ -236,26 +241,21 @@ function editToken(id,key){
  if(!canPrepare())return
  const r=findToken(id,key)
  if(!r)return
- const t=r.data
+ if(!r.actor)return smallEdit('pin',id,r.index)
  modal('arrange','Токен · '+r.name,`<form onsubmit="event.preventDefault();saveToken(this,'${id}','${key}')">
- <label>Папка<input name="folder" maxlength="90" placeholder="Засада / Лучники" value="${esc(r.folder)}"></label>
- <label>Теги через запятую<input name="tags" maxlength="120" placeholder="Внимательность, Драгоценность" value="${esc(t.tags)}"></label>
- <label>Быстрая кнопка токена${option([['','Без команды'],...sceneInfo().pads.map(p=>[p.id,p.title])],t.pad,'','Быстрая кнопка токена').replace('<select','<select name="pad"')}</label>
- <label class="tick12"><input type="checkbox" name="private"  ${t.private?'checked':''}>Только мастеру · исключить из показа</label>
- ${r.actor?'':tokenDoor(r)?`<small>Переход · ${esc(d.m[tokenDoor(r)].name)}. Изменить выход можно в меню «Точка · координаты и открытие».</small>`:
- `<label>Назначение${option(['Предмет','Метка'].map(v=>[v,v]),r.type,'','Назначение').replace('<select','<select name="kind"')}</label>`}
+ ${tokenFields(r.data,id)}
  <div class="bar gap"><button type="submit" class="primary">Готово</button></div></form>`)
+ initTags($('arrange'))
 }
 function pointExit(value,pick){
  const id=value.startsWith('m')?value.slice(1):''
  $('pointExit14').hidden=!id
+ $('pointKind15').hidden=!!value
  $('entrance12').innerHTML='<option value="">Центр карты</option>'+listOf(d.m[id]?.points).map(p=>`<option value="${p.id}" ${p.id===pick?'selected':''}>${esc(p.title)}</option>`).join('')
 }
 function saveToken(form,id,key){
  if(!canPrepare())return
- const t=Object.fromEntries(new FormData(form))
- t.private=!!t.private
- t.folder=t.folder.split('/').map(v=>v.trim()).filter(Boolean).join('/')
+ const t=tokenValues(form)
  mapInfo(id).tokens[key]={...mapInfo(id).tokens[key],...t}
  $('arrange').close();updateStageMap(id)
 }
@@ -267,8 +267,8 @@ function tokenMenu(e,id,key){
  return [
  ...(pad?[[pad.title,()=>runPad(sceneInfo().pads.indexOf(pad)),'play']]:[]),
  ['Приблизить на карте',()=>focusToken13(id,key),'fit'],
- ...(editing&&!r.actor?[['Точка · координаты и открытие',()=>smallEdit('pin',id,r.index),'marker']]:[]),
- ...(editing?[['Теги и свойства токена',()=>editToken(id,key),'controls']]:[]),
+ ...(editing&&!r.actor?[['Редактировать точку',()=>smallEdit('pin',id,r.index),'marker']]:[]),
+ ...(editing&&r.actor?[['Теги и свойства токена',()=>editToken(id,key),'controls']]:[]),
  ...(!r.data.private&&!r.owner?[[r.visible?'Скрыть у игроков':'Показать игрокам',()=>tokenEye(id,key),'tv'],
  ['Подсветить',()=>runBatch(id,{op:'pulse',filter:key}),'ping']]:[]),
  ...(r.actor?[[markedMap===id&&markedTokens.has(r.v.id)?'Снять отметку':'Отметить для перехода',()=>selectGroup(id,r.v.id),'check']]:[]),
@@ -312,7 +312,7 @@ function sceneTree(viewOnly){
  ${folders.map(f=>`<details open><summary>${esc(f)}</summary>${rows.filter(r=>r.folder===f).map(r=>`<div class="treeToken" data-match="${esc([r.name,r.tags,r.folder].join(' '))}" oncontextmenu="ctx7(event,tokenMenu(event,'${id}','${r.key}'))">
  ${r.actor?`<input aria-label="Отметить · ${esc(r.name)}" type="checkbox" ${markedMap===id&&markedTokens.has(r.v.id)?'checked':''} onchange="selectGroup('${id}','${r.v.id}')">`:svg(tokenDoor(r)?'forward':'pin')}
  <button onclick="pickTreeToken('${id}','${r.key}')">${esc(r.name)}<small>${esc(r.owner?'У '+who(r.owner):r.tags.join(' · '))}</small></button>
- ${r.owner||r.data.private?svg('lock'):iconBtn(r.visible?'tv':'hide',r.visible?'Скрыть у игроков':'Показать игрокам',`tokenEye('${id}','${r.key}')`,r.visible?'activeEye':'')}
+ ${visibilityEye(id,r.key)}
  ${iconBtn('dots','Действия токена',`ctx7(event,tokenMenu(event,'${id}','${r.key}'))`)}</div>`).join('')}</details>`).join('')}
  <details><summary>Карточки и медиа</summary>${d.sections.filter(g=>!g.map||g.map===id).map(g=>btn(g.title,`openDeck('${g.id}')`,'tiny')).join('')}${btn('Медиа',"openView('media')",'tiny')}</details></div>`
 }
@@ -433,6 +433,7 @@ function drawSounds(){
  fillPart($('soundPads'),`<div class="padList">${buttons||`<button onclick="${editing?'editSound()':"openView('media')"}" data-tip="В режиме редактирования перетащите сюда эффект">${svg('wave')}Быстрые звуки</button>`}</div>
  ${editing?iconBtn('plus','Закрепить эффект','editSound()'):''}
  <button id="bottomTime14" onclick="showTimer()" ${dock.bottomClock?'':'hidden'}>Таймер</button>
+ ${iconBtn('controls','Каналы микшера','busPanel()')}
  ${iconBtn('gear','Настройки пульта',"appSettings('desk')")}
  ${iconBtn('vertical',dock.vertical?'Горизонтальный микшер':'Вертикальный микшер','toggleMixerAxis()',dock.vertical?'picked':'')}`)
  if(dock.bottomClock)tickWatch(Date.now())
@@ -444,14 +445,16 @@ function toggleMixerAxis(){
 function filterMenu(e,id){
  e?.preventDefault()
  const groups=groupNames(id)
+ const catalog=new Map(tagCatalog().map(t=>[t.name,t.group]))
  modal('groups13','Подсветка и видимость · '+d.m[id].name,`<div class="filter13">
- <input type="search" placeholder="Группа или тег" oninput="matchGroups(this)">
+ ${editing?iconBtn('tags15','База тегов','tagsDialog()'):''}
+ <input type="search" placeholder="Тег, папка или категория" oninput="matchGroups(this)">
  ${durationChoice(durationKey(),'')}
  ${activePulse?btn('Снять подсветку','clearPulse()','tiny'):''}</div>
  <div class="groups13">${groups.map((g,i)=>{
   const rows=hitSet(id,{filter:g})
   if(!rows.length)return ''
-  return `<section data-index="${i}"><b>${esc(g)}</b><small>Видно ${rows.filter(r=>r.visible).length} / ${rows.length}</small>
+  return `<section data-index="${i}" data-group="${esc(catalog.get(g)||'Папки')}"><b>${esc(g)}</b><small>${esc(catalog.get(g)||'Папки')} · Видно ${rows.filter(r=>r.visible).length} / ${rows.length}</small>
    <div class="bar">${[['pulse','ping','Подсветить'],['show','tv','Показать'],['hide','hide','Скрыть']].map(([op,icon,title])=>`<button data-op="${op}">${svg(icon)}${title}</button>`).join('')}
     ${editing?`<button data-op="pad" data-tip="На быструю панель">${svg('plus')}</button>`:''}</div></section>`
  }).join('')||'<p>На карте нет доступных групп</p>'}</div>`)
@@ -467,7 +470,7 @@ function filterMenu(e,id){
  root.querySelector('input').focus()
 }
 function matchGroups(input){
- for(const cell of $('groups13').querySelectorAll('[data-index]'))cell.hidden=!cell.querySelector('b').textContent.toLowerCase().includes(input.value.toLowerCase())
+ for(const cell of $('groups13').querySelectorAll('[data-index]'))cell.hidden=!(cell.dataset.group+' '+cell.querySelector('b').textContent).toLowerCase().includes(input.value.trim().toLowerCase())
 }
 
 function padTarget(){return stage.live?.kind==='map'&&panelState()?stage.live.id:s.map}
@@ -493,8 +496,8 @@ function drawPads(){
 function stepUI(q={}){
  const opts=[['','Выберите материал'],...d.maps.map(m=>[m.id,m.name]),...mixer.items.map(m=>[m.id,m.name])]
  return `<div class="padStep">${option(Object.entries(effects12),q.op||'pulse','stepFields(this.parentNode)','Действие')}
- <input aria-label="Группа или теги" placeholder="Тег, группа, *" list="groups12" value="${esc(q.filter)}">
- <input aria-label="Исключить" placeholder="Кроме тега…" value="${esc(q.except)}">
+ ${tagField('filter','Группа или теги',q.filter)}
+ ${tagField('except','Исключить',q.except)}
  ${option(opts,q.target,'','Карта или аудио')}
  ${durationChoice(q.duration||'','',true)}
  ${iconBtn('x','Убрать шаг','this.parentNode.remove()')}</div>`
@@ -508,7 +511,7 @@ function editPad(i=-1,filter='',title=''){
  <datalist id="panels12">${sceneInfo().pads.map(v=>`<option value="${esc(v.panel)}">`).join('')}</datalist>
  <datalist id="groups12">${groupNames(padTarget()).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
  ${appearance(pad,false)}
- <small>Группы через запятую задают пересечение. * выбирает всех доступных. Цель сейчас — ${esc(d.m[padTarget()].name)}.</small>
+ <small>Совпасть должны все выбранные теги. Исключения убирают совпадения. Цель сейчас — ${esc(d.m[padTarget()].name)}.</small>
  <div id="steps12">${pad.steps.map(stepUI).join('')}</div>
  <div class="bar gap"><button type="button" onclick="$('steps12').insertAdjacentHTML('beforeend',stepUI());stepFields($('steps12').lastElementChild)">＋ Шаг</button>
  ${i>=0?`<button type="button" onclick="sceneInfo().pads.splice(${i},1);$('arrange').close();paint()">Удалить кнопку</button>`:''}
@@ -518,7 +521,7 @@ function editPad(i=-1,filter='',title=''){
 function stepFields(el){
  const [op,filter,except,target,duration]=el.querySelectorAll('input,select')
  const tag=['pulse','show','hide'].includes(op.value)
- filter.hidden=except.hidden=!tag;duration.hidden=op.value!=='pulse'
+ filter.parentElement.hidden=except.parentElement.hidden=!tag;initTags(el);duration.hidden=op.value!=='pulse'
  target.hidden=tag||op.value==='swap'
  if(!target.hidden){
   const kind=({sound:'effect',music:'music',image:'image',video:'video'})[op.value]

@@ -8,9 +8,11 @@ function audioActive(){return !!mixer&&(!!mixer.track&&!mixer.track.paused||mixe
 async function resetMedia(project){
  if(mixer){
   stopSounds();dropFilm()
+  for(const bus of meters.values())bus.analyser.disconnect()
+  meters.clear()
   for(const item of mixer.items)URL.revokeObjectURL(item.url)
  }
- const state=mixer={project,items:[],effects:new Map(),track:null,film:null,muted:false,ready:false,
+ const state=mixer={project,buses:{...channels},items:[],effects:new Map(),track:null,film:null,muted:false,ready:false,
   volume:{music:.35,effect:.65,video:.6},mutes:{},mode:'mix',draft:null}
  try{
   await mediaWrites
@@ -18,7 +20,8 @@ async function resetMedia(project){
   const saved=await getData('медиа/'+project)
   if(state!==mixer)return
   if(saved){
-   for(const key of Object.keys(channels))state.volume[key]=clamp(saved.volume?.[key]??state.volume[key],0,1)
+   state.buses=loadBuses(saved.buses)
+   for(const key of Object.keys(state.buses))state.volume[key]=clamp(saved.volume?.[key]??state.volume[key]??.5,0,1)
    if(soundModes.some(([k])=>k===saved.mode))state.mode=saved.mode
    state.items=saved.items.filter(v=>(Object.hasOwn(channels,v.kind)||v.kind==='image')&&safe(v.id)&&v.file instanceof Blob)
     .map(v=>({...v,url:URL.createObjectURL(v.file)}))
@@ -30,7 +33,7 @@ async function resetMedia(project){
 }
 function saveMedia(){
  const state=mixer
- const data={volume:{...state.volume},mode:state.mode,items:state.items.map(({url,...item})=>item)}
+ const data={buses:{...state.buses},volume:{...state.volume},mode:state.mode,items:state.items.map(({url,...item})=>item)}
  mediaWrites=mediaWrites.then(()=>writeData([['медиа/'+state.project,data]])).catch(()=>{
   if(mixer===state)toast('Не хватает места для медиатеки. Изменения доступны до закрытия проекта.')
  })
@@ -53,6 +56,7 @@ function itemScene(e){return e.target.closest('.area[data-view=media]')?mediaSce
 function mediaMenu(e,id){
  const item=mediaEntry(id),scene=itemScene(e)
  ctx7(e,[
+  ...(item.kind!=='image'?[['Звуковой канал',()=>busPanel(id),'vertical']]:[]),
   ...(['image','video'].includes(item.kind)?[['В запас',()=>{slotSet('b',{kind:item.kind,id});renderConsole()},'tv']]:[]),
   ...(editing&&item.kind==='effect'?[['На панель звуков',()=>pinSound(id),'wave']]:[]),[item.scene?'Во всём проекте':'Только в сцене · '+d.book[scene].title,()=>{
    item.scene=item.scene?'':scene;if(item.scene&&item.kind==='music'){sceneInfo(scene).playlist=scene;save()}saveMedia();drawMedia()
@@ -128,7 +132,7 @@ function playAudio(id){
  }
  if(!music&&state.effects.has(id)){stopEffect(id);syncMixer();return}
  const el=new Audio(item.url)
- el.mediaId=id;el.channel=item.kind;el.loop=item.loop;monitorAudio(el)
+ el.mediaId=id;el.channel=fileBus(item);el.loop=item.loop;monitorAudio(el)
  if(music){el.scene=item.scene||state.track?.scene||sceneInfo().playlist||'';stopTrack();state.track=el}
  else state.effects.set(id,el)
  applyLevels()
@@ -197,7 +201,7 @@ function endFilm(){
   const slot=stage.doc.getElementById('slot')
   slot.replaceWith(previous.frame)
   stage.live=previous.item;stage.paused=previous.item.kind==='map'
-  slotSet('a',copySlot(stage.live));screenView()
+  slotSet('a',copySlot(stage.live));projectPlayer();screenView()
  }else hidePlayer()
 }
 async function broadcastFilm(id,button,swapFrom=null,offset=0){
@@ -211,7 +215,7 @@ async function broadcastFilm(id,button,swapFrom=null,offset=0){
  const seq=++stage.seq
  stage.busy=true;stage.pending={kind:'video',id}
  video.muted=true;video.playsInline=true;video.src=item.url
- video.mediaId=id;video.channel='video';video.loop=item.loop;monitorAudio(video)
+ video.mediaId=id;video.channel=fileBus(item);video.loop=item.loop;monitorAudio(video)
  video.currentTime=start
  try{await video.play()}catch(e){
   video.meterSource?.disconnect()
@@ -230,6 +234,11 @@ async function broadcastFilm(id,button,swapFrom=null,offset=0){
  function frame(){
   if(mixer.film!==video||!panelState()||doc!==stage.doc)return
   ctx.drawImage(video,0,0,screen.width,screen.height)
+  const large=$('screenBox').open&&$('screenBox').querySelector('.live15 canvas')
+  if(large){
+   const k=Math.min(large.width/screen.width,large.height/screen.height)
+   large.getContext('2d').drawImage(video,(large.width-screen.width*k)/2,(large.height-screen.height*k)/2,screen.width*k,screen.height*k)
+  }
   const thumb=$('liveThumb').querySelector('canvas')
   if(thumb)thumb.getContext('2d').drawImage(video,0,0,thumb.width,thumb.height)
   video.callback=video.requestVideoFrameCallback(frame)
@@ -237,7 +246,7 @@ async function broadcastFilm(id,button,swapFrom=null,offset=0){
  frame()
  video.onseeked=()=>{if(video.paused)ctx.drawImage(video,0,0,screen.width,screen.height)}
  clearPulse();doc.getElementById('slot').replaceWith(screen)
- stage.busy=false;stage.paused=false;stage.live={kind:'video',id,title:item.name};slotDone({...stage.live,swapFrom})
+ stage.busy=false;stage.paused=false;stage.live={kind:'video',id,title:item.name};slotDone({...stage.live,swapFrom});projectPlayer()
  if(!['mix','music'].includes(mixer.mode))mixer.track?.pause()
  applyLevels()
  video.onended=()=>endFilm()
@@ -283,7 +292,7 @@ function mediaUI(){
    ${iconBtn('dots','Действия с файлом',`mediaMenu(event,'${item.id}')`)}</div>`
  }).join('')
  return `<div class="mediaBox">
- <nav>${iconBtn('folder','Все медиа проекта',"openLibrary('media')")}${tabs}</nav>
+ <nav>${iconBtn('vertical','Каналы микшера','busPanel()')}${iconBtn('folder','Все медиа проекта',"openLibrary('media')")}${tabs}</nav>
  <label class="toggle"><input type="checkbox" ${filter?'checked':''} onchange="scopeMedia(this.checked)">Для сцены · ${esc(d.book[scene].title)}</label>
  <div class="mediaOptions"><label class="button tiny">＋ Добавить<input type="file" hidden multiple accept="${kind==='video'?'video/*':'audio/*'}" onchange="importMedia(this,'${kind}','${filter?scene:''}')" ${mixer.ready?'':'disabled'}></label>
  <input type="range" data-level="${kind}" min="0" max="100" aria-label="Громкость · ${channels[kind]}" oninput="mediaLevel('${kind}',this.value)"></div>
@@ -331,7 +340,22 @@ function syncMixer(){
   const on=!!mediaEntry(button.dataset.loop)?.loop
   button.setAttribute('aria-pressed',on);button.classList.toggle('picked',on)
  }
- for(const level of document.querySelectorAll('[data-level]'))level.value=m.volume[level.dataset.level]*100
+ for(const level of document.querySelectorAll('[data-level]')){
+  const key=level.dataset.level
+  level.value=m.volume[key]*100
+  if(level.closest('.mediaOptions')){
+   level.setAttribute('aria-label','Громкость · '+m.buses[key])
+   level.dataset.tip='Громкость канала · '+m.buses[key]
+  }
+ }
+ for(const cue of document.querySelectorAll('[data-cue]')){
+  const item=mediaEntry(cue.dataset.cue)
+  if(item&&cue.querySelector('small')){
+   const name=m.buses[fileBus(item)]
+   const scope=item.scene?d.book[item.scene]?.title||'': 'Весь проект'
+   cue.querySelector('small').textContent=scope+' · '+name
+  }
+ }
  for(const mode of document.querySelectorAll('[aria-label="Звук ролика"]'))mode.value=m.mode
  for(const line of document.querySelectorAll('[data-playing]')){
   const label=film?mediaEntry(film.mediaId)?.name:''
@@ -349,7 +373,7 @@ async function packMedia(files,projects){
  let bytes=Array.from(files.values()).reduce((n,v)=>n+v.size,0)
  for(const project of new Set(projects)){
   const library=await getData('медиа/'+project)
-  if(!library?.items.length)continue
+  if(!library?.items.length&&!library?.buses)continue
   const {volume,mode}=library
   const items=library.items.map(({file,...item})=>{
    bytes+=file.size
@@ -357,7 +381,7 @@ async function packMedia(files,projects){
    files.set('Медиа/'+project+'/'+item.id,file)
    return {...item,type:file.type}
   })
-  media.push({project,volume,mode,items})
+  media.push({project,volume,mode,items,buses:library.buses})
  }
  return media
 }
@@ -372,14 +396,14 @@ async function unpackMedia(files,meta,additions){
   const key='медиа/'+project
   if(d?.a.id===project||await getData(key))continue
   const ids=new Set()
-  const restored=items.map(({id,kind,name,scene,loop,type})=>{
+  const restored=items.map(({id,kind,name,scene,loop,type,bus})=>{
    const blob=files.get('Медиа/'+project+'/'+id)
    must(safe(id)&&!ids.has(id)&&blob?.size&&(Object.hasOwn(channels,kind)||kind==='image')&&typeof name==='string'&&(!scene||safe(scene)),'Повреждён файл медиатеки')
    ids.add(id)
    const mime=/^(audio|video|image)\/[\w.+-]+$/.test(type)?type:''
-   return {id,kind,name,scene:scene||'',loop:!!loop,file:blob.slice(0,blob.size,mime)}
+   return {id,kind,name,bus:safe(bus)?bus:null,scene:scene||'',loop:!!loop,file:blob.slice(0,blob.size,mime)}
   })
-  additions.push([key,{items:restored,volume,mode}]);count+=restored.length
+  additions.push([key,{items:restored,volume,mode,buses:loadBuses(group.buses)}]);count+=restored.length
  }
  return count
 }
@@ -401,7 +425,7 @@ function monitorAudio(el){
    bus={analyser,samples:new Float32Array(analyser.fftSize),peak:0}
    meters.set(el.channel,bus)
   }
-  const src=ac.createMediaElementSource(el)
+  const src=el.meterSource||ac.createMediaElementSource(el)
   src.connect(bus.analyser)
   el.meterSource=src
   if(!frameMeter)frameMeter=requestAnimationFrame(readMeters)
@@ -421,7 +445,7 @@ function readMeters(){
   if(line){
    line.style.setProperty('--value',Math.round(bus.peak*100)+'%')
    line.dataset.db=Math.round(decibels)
-   line.title=channels[k]+' · '+(level?Math.round(decibels):'−∞')+' дБ'
+   line.title=(mixer.buses[k]||channels[k])+' · '+(level?Math.round(decibels):'−∞')+' дБ'
   }
   moving||=bus.peak>0
  }
