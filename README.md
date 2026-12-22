@@ -4,6 +4,8 @@
 
 **26.17.1 · Адаптивные окна и работа с картой** · [Скачать последнюю версию для Windows](https://github.com/OleksGubanov/game-master-screen/releases/latest) · [Все выпуски](https://github.com/OleksGubanov/game-master-screen/releases) · [Тестовые сборки](https://github.com/OleksGubanov/game-master-screen/actions) · [План](docs/ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Версии](VERSIONING.md)
 
+[Исследование 38 решений для живого стола](docs/research/offline-screen/README.md) · [Снимки проверки и границы рефакторинга](docs/research/offline-screen/ARCHITECTURE.md)
+
 [Что изменилось в 26.17](docs/INTERFACE-26.17.md) · [Проверка интерфейса](docs/INTERFACE-26.17.md#проверка)
 
 [ТЗ 26.18 · Скрытие экрана и защита секретов](docs/SPEC-26.18.md) отложено до следующей версии. [Скачать PDF](docs/SPEC-26.18.pdf).
