@@ -1,21 +1,39 @@
 {
   "name": "game-master-screen",
-  "version": "26.17.1",
+  "version": "26.18.0",
   "description": "Ширма мастера для настольных ролевых игр",
   "license": "GPL-3.0-only",
   "author": "OleksGubanov",
   "private": true,
   "main": "src/main.js",
   "scripts": {
-    "start": "electron .",
+    "start": "npm run studio:build && electron dist/studio",
     "test": "node --test tests/*.test.js",
     "test:electron": "node tests/electron.cjs",
-    "build": "electron-builder --win --x64 --publish never"
+    "build": "electron-builder --win --x64 --publish never",
+    "start:classic": "electron .",
+    "studio:build": "node studio/build.mjs",
+    "studio:check": "tsc -p studio",
+    "studio:zip": "npm run studio:build && python studio/portable.py"
   },
   "devDependencies": {
+    "@fontsource-variable/golos-text": "^5.3.1",
+    "@fontsource-variable/lora": "^5.3.1",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
-    "playwright-core": "1.66.1"
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "immer": "^11.2.26",
+    "lucide-react": "^1.95.0",
+    "playwright-core": "1.66.1",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
   },
   "build": {
     "afterAllArtifactBuild": "./portable.cjs",

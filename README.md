@@ -1,5 +1,13 @@
 # Ширма мастера · Game Master Screen
 
+> **26.18.0 · Экспериментальная ветка** · [Новая ширма, запуск, решения и ограничения](docs/EXPERIMENT-26.18.md). Ниже сохранена документация классической версии.
+
+В ветке открывается самостоятельный прототип. Запустите `npm ci`, затем `npm start`. Для автономного HTML выполните `npm run studio:build`. Для пакета Windows x64 — `npm run studio:zip`.
+
+![Новая ширма и пробная сцена](docs/studio/studio.jpg)
+
+## Классическая версия
+
 Автономное приложение Windows x64 на Electron для настольных ролевых игр. На одном экране мастер готовит карту, читает сценарий и раздаёт карточки. На втором игроки видят выбранный мастером участок карты с участниками, иллюстрацию, GIF или видео.
 
 **26.17.1 · Адаптивные окна и работа с картой** · [Скачать последнюю версию для Windows](https://github.com/OleksGubanov/game-master-screen/releases/latest) · [Все выпуски](https://github.com/OleksGubanov/game-master-screen/releases) · [Тестовые сборки](https://github.com/OleksGubanov/game-master-screen/actions) · [План](docs/ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Версии](VERSIONING.md)

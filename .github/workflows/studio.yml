@@ -1,0 +1,49 @@
+name: Studio · прототип композиции
+on:
+  push:
+    branches: [prototype/composition]
+    paths:
+      - 'studio/**'
+      - 'tests/studio*'
+      - 'package*.json'
+      - '.github/workflows/studio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  studio:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts
+      - run: npm run studio:check
+      - run: npm run studio:zip
+      - run: python -m pip install -r tests/requirements.txt
+      - name: Проверить два окна и восстановление партии
+        run: |
+          $env:CHROMIUM_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+          python tests/studio.py
+      - name: Проверить упакованный Electron
+        run: |
+          $archive = Get-ChildItem dist/ShirmaStudio-*.zip
+          Expand-Archive -Path $archive.FullName -DestinationPath "$env:RUNNER_TEMP/studio"
+          $env:ELECTRON_BIN = "$env:RUNNER_TEMP/studio/Shirma Studio.exe"
+          node tests/studio-electron.cjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ShirmaStudio
+          path: |
+            dist/ShirmaStudio-*.zip
+            dist/studio/index.html
+          retention-days: 7
+          compression-level: 0
