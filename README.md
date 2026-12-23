@@ -1,26 +1,30 @@
 # Ширма мастера · Game Master Screen
 
+> **26.19.1 · Экспериментальная ветка** · [Новая ширма, запуск, решения и ограничения](docs/FUSION-26.19.md). Ниже сохранена документация классической версии.
+
+В `prototype/confluence` соединены интерфейс Студии и инструменты классической ширмы. [Дерево карты](docs/confluence/map.jpg) · [Фонотека](docs/confluence/music.jpg) · [Компоновщик](docs/confluence/composer.jpg) · [Экран игроков](docs/confluence/public.jpg).
+
+Для запуска из исходников запустите `npm ci`, затем `npm start`. Для автономного HTML выполните `npm run studio:build`. Для пакета Windows x64 — `npm run studio:zip`.
+
+![Новая ширма и пробная сцена](docs/confluence/studio.jpg)
+
+## Классическая версия
+
 Автономное приложение Windows x64 на Electron для настольных ролевых игр. На одном экране мастер готовит карту, читает сценарий и раздаёт карточки. На втором игроки видят выбранный мастером участок карты с участниками, иллюстрацию, GIF или видео.
 
-**26.18.0 · Студия в основной Ширме** · [Скачать последнюю версию для Windows](https://github.com/OleksGubanov/game-master-screen/releases/latest) · [Все выпуски](https://github.com/OleksGubanov/game-master-screen/releases) · [Тестовые сборки](https://github.com/OleksGubanov/game-master-screen/actions) · [План](docs/ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Версии](VERSIONING.md)
+**26.17.1 · Адаптивные окна и работа с картой** · [Скачать последнюю версию для Windows](https://github.com/OleksGubanov/game-master-screen/releases/latest) · [Все выпуски](https://github.com/OleksGubanov/game-master-screen/releases) · [Тестовые сборки](https://github.com/OleksGubanov/game-master-screen/actions) · [План](docs/ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Версии](VERSIONING.md)
 
 [Исследование 38 решений для живого стола](docs/research/offline-screen/README.md) · [Снимки проверки и границы рефакторинга](docs/research/offline-screen/ARCHITECTURE.md)
 
 [Что изменилось в 26.17](docs/INTERFACE-26.17.md) · [Проверка интерфейса](docs/INTERFACE-26.17.md#проверка)
 
-[ТЗ 26.18 · Скрытие экрана и защита секретов](docs/SPEC-26.18.md) частично реализовано в этом выпуске. [Скачать PDF](docs/SPEC-26.18.pdf).
+[ТЗ 26.18 · Скрытие экрана и защита секретов](docs/SPEC-26.18.md) отложено до следующей версии. [Скачать PDF](docs/SPEC-26.18.pdf).
 
 План десяти обновлений по принципам Blender и OBS — [PDF с макетами](docs/GMS_Blender_OBS.pdf) и [требования в Markdown](docs/GMS_Blender_OBS.md).
 
 [Аудит 26.16.1 с 279 снимками](docs/ux-26.16/README.md) · [Схема связей](docs/ux-26.16/FLOW.md) · [Десять приоритетов](docs/ux-26.16/PRIORITIES.md). Пакет документации сохраняет поведение 26.16.0.
 
-## Что попробовать в 26.18.0
-
-Выберите **Сыграть · Последний фонарь**. Откройте «Карта и объекты», Shift+2 откроет участок у камина. В «Фонотеке» запустите плейлист сцены, а в «Режиссёрской» сравните черновик и эфир. **Alt+H** скрывает экран игроков даже при вводе. Верните показ кнопкой «Скрыт». Показ личной карточки требует подтверждения.
-
-[Руководство и результаты проверок](docs/UNITED-26.18.md) · [Как устроены данные](docs/ARCHITECTURE.md)
-
-![Рабочее пространство Студии в основной программе](docs/united/desk.jpg)
+**Перед игрой.** Личную карточку можно показать одним нажатием «На экран». Пока не введена дополнительная защита, проверяйте получателя. Для скрытия Alt+H верните фокус на стол мастера вне ввода, диалогов и активного жеста. Проверьте результат на экране игроков.
 
 ## Что попробовать в 26.17.1
 

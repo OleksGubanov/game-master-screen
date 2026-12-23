@@ -99,7 +99,7 @@ function tavernBadge(letter,color){
  c.font='bold 130px Georgia';c.textAlign='center';c.fillStyle='#ffeac1';c.fillText(letter,105,148)
  return cv
 }
-async function tavernDemo(lantern=false){
+async function tavernDemo(){
  if(loading)return
  const p=sample(true),[hero,scout,enemy]=p.people
  const upstairs='этаж',hall=p.maps[0],page=p.pages[0]
@@ -136,46 +136,29 @@ async function tavernDemo(lantern=false){
    {title:'Вниз',panel:'Маршрут',steps:[{op:'view',target:hall.id}]},
    {title:'Наверх',panel:'Маршрут',steps:[{op:'view',target:upstairs}]}
   ]}},
-  maps:{[hall.id]:{style:'Обзор',art18:[
-    {id:'ступени18',name:'Лестница',tool:'polygon',fog:true,open:true,key:'1',points:[[.76,.04],[.96,.04],[.96,.39],[.83,.39],[.76,.26]]},
-    {id:'ковёр18',name:'Ковёр',tool:'oval14',fog:true,open:true,key:'2',points:[[.2,.34],[.55,.67]]}
-   ],start:{tokens:[token(0,.40,.75),token(1,.49,.81)]},
+  maps:{[hall.id]:{style:'Обзор',start:{tokens:[token(0,.40,.75),token(1,.49,.81)]},
    tokens:{p_ключ:{kind:'Предмет',tags:'Ценность, Внимательность'},p_ступени:way(upstairs)}},
    [upstairs]:{style:'Этаж',parent:hall.id,start:{tokens:[token(2,.35,.34),token(3,.32,.64)]},
     tokens:{p_ступени:way(hall.id),...Object.fromEntries(p.people.slice(2).map(a=>['a_'+a.id,{tags:'Разбойник, Враг',folder:'Засада'}]))}}}
  }
- if(lantern){
-  p.a.lantern18=true;p.a.title='Последний фонарь'
-  names.splice(0,4,'Эйра','Роланд','Стрелок','Главарь')
-  page.title='Таверна «Медный лис»'
-  page.blocks[0].text='Дождь стучит по крыше. В трактире пахнет дымом и печёными яблоками. Последняя струна лютни смолкла. Человек в мокром плаще оставил на стойке кружку и поднялся по лестнице.'
-  page.blocks[4].text='Наверху что-то тяжёлое ударилось об пол. Под дверью с цифрой семь погас свет.'
-  p.maps[1].name='Под дождём'
-  hall.points[0].x=41;hall.points[0].y=17
-  hall.points[1].x=89
-  const list=p.a.director.maps[hall.id].art18
-  list[0].points=[[.80,.02],[.98,.02],[.98,.30],[.86,.30],[.8,.13]]
-  list[1].name='У камина';list[1].points=[[0,.22],[.26,.56]]
-  list[1].open=false
- }
  const result=await loadPack(async()=>{
-  const plates=lantern?await Promise.all(['hall','inn','hero0','hero1','hero6','hero7'].map(k=>lanternAsset(k+'.webp'))):await Promise.all([asBlob(downstairs),asBlob(upper),...p.people.map((a,i)=>asBlob(tavernBadge(names[i][0],['#126357','#3e6082','#913c2e','#663933'][i])))])
+  const plates=await Promise.all([asBlob(downstairs),asBlob(upper),...p.people.map((a,i)=>asBlob(tavernBadge(names[i][0],['#126357','#3e6082','#913c2e','#663933'][i])))])
   for(const [i,a] of p.people.entries()){
    a.name=names[i]
    a.$pic={b:plates[i+2]}
   }
-  for(const m of p.maps)m.$pic={b:lantern?(m===hall?plates[0]:m.id===upstairs?await asBlob(upper):plates[1]):plates[m.id===upstairs?1:0]}
+  for(const m of p.maps)m.$pic={b:plates[m.id===upstairs?1:0]}
   return compile(p)
  },null,false,false,'local')
  if(!result)return
- const choices=(lantern?['studio18','atlas18','combat','library','music','booth18']:['session','combat']).map(k=>{
+ const choices=['session','combat'].map(k=>{
   const item=spaces.items.find(v=>v.sample===k)
   if(item)return item
   const v=newSpace(k);v.name=uniqueName(v.name);v.sample=k;spaces.items.push(v);return v
  })
  s.workspaceTabs=choices.map(spaceKey)
  switchSpace(spaces.items.indexOf(choices[0]))
- slotSet('b',{kind:'map',id:lantern?p.maps[1].id:upstairs});renderConsole()
+ slotSet('b',{kind:'map',id:upstairs});renderConsole()
 }
 
 // Небольшие оригинальные примеры. Синтезируем PCM локально при первом открытии,
@@ -221,27 +204,4 @@ function seedTavernAudio(state){
   const file=tavernAudio(id),loop=id==='дождь'
   state.items.push({id,name,kind:loop?'music':'effect',scene:'',loop,file,url:URL.createObjectURL(file)})
  }
-}
-
-// Эти иллюстрации и три оригинальных темы поставляются вместе с приложением.
-async function lanternAsset(path){
- const r=await fetch('src/lantern/'+path)
- if(!r.ok)throw Error('Не удалось прочитать пример · '+path)
- return new Blob([await r.arrayBuffer()],{type:path.endsWith('.ogg')?'audio/ogg':'image/webp'})
-}
-function seedLantern(state,files,page){
- const names=['За дубовым столом','Туман над рекой','Дорога к маяку']
- const lib=state.library
- lib.folders=['Таверна','Таверна/Музыка','Таверна/Звуки']
- lib.routes['Таверна/Музыка']='music'
- lib.routes['Таверна/Звуки']='effect'
- for(const item of state.items)lib.paths[item.kind+'/'+item.id]='Таверна/Звуки'
- const tracks=files.map((file,i)=>{
-  const id='lantern'+i
-  state.items.push({id,name:names[i],kind:'music',scene:'',file,url:URL.createObjectURL(file)})
-  lib.paths['music/'+id]='Таверна/Музыка'
-  return id
- })
- lib.lists.push({id:'evening',name:'Вечер в таверне',tracks})
- lib.byScene[page]='evening'
 }

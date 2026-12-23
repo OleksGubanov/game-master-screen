@@ -26,14 +26,7 @@ async function resetMedia(project){
    state.items=saved.items.filter(v=>(Object.hasOwn(channels,v.kind)||v.kind==='image')&&safe(v.id)&&v.file instanceof Blob)
     .map(v=>({...v,url:URL.createObjectURL(v.file)}))
   }else if(d?.a.id===project&&d.a.tavern&&s?.director?.pages?.[d.pages[0].id]?.sounds?.length){
-   seedTavernAudio(state)
-   if(d.a.lantern18){
-    const page=d.pages[0].id
-    const tracks=await Promise.all([0,1,2].map(i=>lanternAsset('music'+i+'.ogg')))
-    if(state!==mixer)return
-    seedLantern(state,tracks,page)
-   }
-   saveMedia()
+   seedTavernAudio(state);saveMedia()
   }
  }catch(e){if(mixer===state)toast('Не удалось открыть медиатеку профиля')}
  if(state===mixer){state.ready=true;drawMedia();if(d&&s)renderConsole()}
@@ -65,14 +58,13 @@ function mediaMenu(e,id){
  ctx7(e,[
   ...(item.kind!=='image'?[['Звуковой канал',()=>busPanel(id),'vertical']]:[]),
   ...(['image','video'].includes(item.kind)?[['В запас',()=>{slotSet('b',{kind:item.kind,id});renderConsole()},'tv']]:[]),
-  ...(editing&&['music','effect'].includes(item.kind)?[['На панель звуков',()=>pinSound(id),'wave']]:[]),[item.scene?'Во всём проекте':'Только в сцене · '+d.book[scene].title,()=>{
+  ...(editing&&item.kind==='effect'?[['На панель звуков',()=>pinSound(id),'wave']]:[]),[item.scene?'Во всём проекте':'Только в сцене · '+d.book[scene].title,()=>{
    item.scene=item.scene?'':scene;if(item.scene&&item.kind==='music'){sceneInfo(scene).playlist=scene;save()}saveMedia();drawMedia()
   },'layers'],['Убрать из медиатеки',async()=>{
    const state=mixer
    if(!await ask('Убрать «'+item.name+'» из медиатеки? Исходный файл останется.')||state!==mixer)return
    if(mixer.track?.mediaId===id)stopTrack()
    delete mixer.library.paths[item.kind+'/'+id]
-   for(const q of mixer.library.lists)q.tracks=q.tracks.filter(v=>v!==id)
    for(const [path,el] of mixer.layers)if(el.mediaId===id){stopAudio(el);mixer.layers.delete(path)}
    if(stage.layout16&&zoneLeaves(stage.layout16).some(n=>n.asset===id))stopScreen16()
    if(mixer.effects.has(id))stopEffect(id)
@@ -88,7 +80,7 @@ function mediaMenu(e,id){
 }
 function drawMedia(){
  if(!d||!mixer)return
- for(const area of document.querySelectorAll('.area[data-view=media],.area[data-view=music],.area[data-view=library],.area[data-view=composer],.area[data-view=outline]:has(.library14)')){
+ for(const area of document.querySelectorAll('.area[data-view=media],.area[data-view=library],.area[data-view=composer],.area[data-view=outline]:has(.library14)')){
   inPane(area,()=>renderArea(area))
  }
  syncMixer()
@@ -102,7 +94,7 @@ function applyLevels(){
  for(const el of soundSources(m)){
   if(!el)continue
   el.volume=volumeFor(m,el)
-  el.muted=m.muted||!!m.mutes[el.channel]||el===m.film&&(curtained18()||!['mix','track'].includes(m.mode))||!!el.folder&&!!m.film&&!['mix','music'].includes(m.mode)
+  el.muted=m.muted||!!m.mutes[el.channel]||el===m.film&&!['mix','track'].includes(m.mode)||!!el.folder&&!!m.film&&!['mix','music'].includes(m.mode)
  }
 }
 function muteMedia(){mixer.muted=!mixer.muted;applyLevels();syncMixer()}
@@ -131,12 +123,12 @@ function toggleLoop(id){
  for(const el of [mixer.track,mixer.effects.get(id),mixer.film])if(el?.mediaId===id)el.loop=item.loop
  saveMedia();syncMixer()
 }
-function playAudio(id,asEffect=false,queue=null){
+function playAudio(id){
  const item=mediaEntry(id),state=mixer
  if(!item||!['music','effect'].includes(item.kind))return
- const music=!asEffect&&(item.kind==='music'||!!queue)
+ const music=item.kind==='music'
  if(music&&state.film&&!['mix','music'].includes(state.mode))setSoundMode('music')
- if(music&&!queue&&state.track?.mediaId===id){
+ if(music&&state.track?.mediaId===id){
   const track=state.track
   if(!track.paused)track.pause()
   else track.play().catch(()=>{if(mixer===state&&state.track===track)audioError(item)})
@@ -144,7 +136,7 @@ function playAudio(id,asEffect=false,queue=null){
  }
  if(!music&&state.effects.has(id)){stopEffect(id);syncMixer();return}
  const el=new Audio(item.url)
- el.mediaId=id;el.channel=fileBus(item);el.queue18=queue;el.loop=queue?state.library.repeat18==='single':!asEffect&&item.loop;monitorAudio(el)
+ el.mediaId=id;el.channel=fileBus(item);el.loop=item.loop;monitorAudio(el)
  if(music){el.scene=item.scene||state.track?.scene||sceneInfo().playlist||'';if(state.track){state.track.onended=null;fadeSound(state.track,0)}state.track=el;el.fade16=0;fadeSound(el,1)}
  else state.effects.set(id,el)
  applyLevels()
@@ -153,8 +145,7 @@ function playAudio(id,asEffect=false,queue=null){
  el.onended=()=>{
   if(music&&state.track===el){
    const list=playlist()
-   if(queue&&list.length===1&&state.library.repeat18==='all'){el.currentTime=0;el.play().catch(()=>audioError(item))}
-   else if(queue?list.length&&(state.library.repeat18!=='end'||list.at(-1)?.id!==id):list.length>1)nextTrack(1)
+   if(list.length>1)nextTrack(1)
    else {stopTrack();syncMixer()}
   }else if(!music&&state.effects.get(id)===el){stopEffect(id);syncMixer()}
  }
@@ -167,30 +158,17 @@ function playAudio(id,asEffect=false,queue=null){
  syncMixer()
 }
 function audioError(item){toast('Файл недоступен или формат не поддерживается · '+item.name);syncMixer()}
-function activeQueue18(){
- return mixer.track?mixer.track.queue18:sceneList18()?.tracks
-}
 function playlist(){
- const ids=activeQueue18()
- if(ids){
-  const entries=new Map(mixer.items.filter(v=>['effect','music'].includes(v.kind)).map(v=>[v.id,v]))
-  return ids.map(id=>entries.get(id)).filter(Boolean)
- }
  const page=mixer.track?.scene??sceneInfo().playlist
  return mixer.items.filter(v=>v.kind==='music'&&(!v.scene||v.scene===page))
 }
 function nextTrack(step=0){
- if(!step&&mixer.track){
-  const el=mixer.track
-  if(el.paused)el.play().catch(()=>audioError(mediaEntry(el.mediaId)))
-  else el.pause()
-  syncMixer();return
- }
+ if(!step&&mixer.track)return playAudio(mixer.track.mediaId)
  const id=mixer.track?.mediaId,list=playlist()
  if(!list.length)return openView('media')
  if(step&&list.length===1&&id){mixer.track.currentTime=0;if(!mixer.track.paused)return}
  const index=list.findIndex(v=>v.id===id)
- playAudio(list[index<0?0:(index+step+list.length)%list.length].id,false,activeQueue18()?.slice())
+ playAudio(list[index<0?0:(index+step+list.length)%list.length].id)
 }
 function quickEffects(e){
  const items=mixer.items.filter(v=>v.kind==='effect'&&(!v.scene||v.scene===s.page))
@@ -327,7 +305,7 @@ function mediaUI(){
    ${iconBtn('dots','Действия с файлом',`mediaMenu(event,'${item.id}')`)}</div>`
  }).join('')
  return `<div class="mediaBox">
- <nav>${btn('Фонотека',"openView('music')",'tiny')}${iconBtn('vertical','Каналы микшера','busPanel()')}${iconBtn('folder','Все медиа проекта',"openLibrary('media')")}${tabs}</nav>
+ <nav>${iconBtn('vertical','Каналы микшера','busPanel()')}${iconBtn('folder','Все медиа проекта',"openLibrary('media')")}${tabs}</nav>
  <label class="toggle"><input type="checkbox" ${filter?'checked':''} onchange="scopeMedia(this.checked)">Для сцены · ${esc(d.book[scene].title)}</label>
  <div class="mediaOptions"><label class="button tiny">＋ Добавить<input type="file" hidden multiple accept="${kind==='video'?'video/*':'audio/*'}" onchange="importMedia(this,'${kind}','${filter?scene:''}')" ${mixer.ready?'':'disabled'}></label>
  <input type="range" data-level="${kind}" min="0" max="100" aria-label="Громкость · ${channels[kind]}" oninput="mediaLevel('${kind}',this.value)"></div>
@@ -358,7 +336,7 @@ function syncMixer(){
  if(!m||!$('soundControls'))return
  const music=m.track,film=m.film
  const paused=!music||music.paused
- showLevels();drawSounds();syncTracks18()
+ showLevels();drawSounds()
  if(meterContext&&!frameMeter&&audioActive())frameMeter=requestAnimationFrame(readMeters)
  const bar=$('soundControls')
  const musicLabel=mediaEntry(music?.mediaId)?.name||'Музыка'

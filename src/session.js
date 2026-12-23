@@ -116,9 +116,8 @@ function markedAction(id,op){
 }
 function selectionTools(id){
  if(markedMap!==id||!markedTokens.size)return ''
- const all=selectedRows(id).filter(r=>!r.data.private).every(r=>r.visible)
  return `<div class="selected13"><b>Выбрано · ${markedTokens.size}</b>${editing?iconBtn('tags15','Теги выделения',`bulkTags('${id}')`):''}
- ${[['ping','Подсветить','pulse'],all?['eye15','Скрыть','hide']:['closed15','Показать','show'],['x','Снять выделение','clear']].map(([icon,title,op])=>iconBtn(icon,title,`markedAction('${id}','${op}')`)).join('')}</div>`
+ ${[['ping','Подсветить','pulse'],['tv','Показать','show'],['hide','Скрыть','hide'],['x','Снять выделение','clear']].map(([icon,title,op])=>iconBtn(icon,title,`markedAction('${id}','${op}')`)).join('')}</div>`
 }
 function mapViews13(e,id){
  const rows=sceneMaps(mapInfo(id).scene)

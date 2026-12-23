@@ -1,0 +1,100 @@
+const { app, BrowserWindow, screen, session, ipcMain } = require('electron')
+const path = require('node:path')
+app.setPath(
+  'userData',
+  process.env.SHIRMA_TEST_PROFILE || path.join(app.getPath('appData'), 'ShirmaConfluence'),
+)
+const webPreferences = {
+  sandbox: true,
+  contextIsolation: true,
+  nodeIntegration: false,
+  backgroundThrottling: false,
+}
+function setup(win) {
+  win.setMenu(null)
+  win.webContents.on('will-navigate', (e) => e.preventDefault())
+  win.webContents.on('before-input-event', (e, key) => {
+    if (key.type !== 'keyDown' || key.isAutoRepeat) return
+    if (key.key === 'F11' || (key.alt && key.key === 'Enter')) {
+      e.preventDefault()
+      win.setFullScreen(!win.isFullScreen())
+    }
+    if (key.key === 'Escape' && win.isFullScreen()) win.setFullScreen(false)
+  })
+}
+app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((wc, p, done) => done(p === 'fullscreen'))
+  const main = new BrowserWindow({
+    width: Math.min(1550, screen.getPrimaryDisplay().workAreaSize.width - 32),
+    height: Math.min(970, screen.getPrimaryDisplay().workAreaSize.height - 56),
+    backgroundColor: '#17191d',
+    webPreferences: { ...webPreferences, preload: path.join(__dirname, 'preload.cjs') },
+  })
+  let player,
+    preferred = 0
+  const target = () =>
+    screen
+      .getAllDisplays()
+      .find((d) =>
+        preferred ? d.id === preferred : d.id !== screen.getDisplayMatching(main.getBounds()).id,
+      )
+  ipcMain.handle('display-list', (e) => {
+    if (e.sender !== main.webContents) return
+    return {
+      current: preferred,
+      displays: screen
+        .getAllDisplays()
+        .map((d, i) => ({
+          id: d.id,
+          name: (d.label || 'Монитор ' + (i + 1)) + ' · ' + d.size.width + '×' + d.size.height,
+        })),
+    }
+  })
+  ipcMain.handle('display-move', (e, id) => {
+    if (e.sender !== main.webContents || (id !== 0 && !screen.getAllDisplays().some((d) => d.id === id)))
+      return false
+    preferred = id
+    const d = target()
+    if (d && player && !player.isDestroyed()) {
+      player.setFullScreen(false)
+      player.setBounds(d.bounds)
+      player.setFullScreen(true)
+    }
+    return true
+  })
+  ipcMain.handle('display-fullscreen', (e) => {
+    if (e.sender === main.webContents && player && !player.isDestroyed())
+      player.setFullScreen(!player.isFullScreen())
+  })
+  screen.on('display-removed', (_e, display) => {
+    if (preferred === display.id) preferred = 0
+    if (player && !player.isDestroyed()) player.close()
+  })
+  main.on('closed', () => {
+    if (player && !player.isDestroyed()) player.destroy()
+  })
+  setup(main)
+  main.webContents.setWindowOpenHandler(({ url }) => {
+    if (url !== 'about:blank') return { action: 'deny' }
+    const second = target()
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        ...second?.bounds,
+        fullscreen: !!second,
+        backgroundColor: '#000',
+        webPreferences,
+      },
+    }
+  })
+  main.webContents.on('did-create-window', (win) => {
+    player = win
+    win.on('closed', () => {
+      if (player === win) player = undefined
+    })
+    setup(win)
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  })
+  main.loadFile(path.join(__dirname, 'index.html'))
+})
+app.on('window-all-closed', () => app.quit())

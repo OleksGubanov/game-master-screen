@@ -135,10 +135,10 @@ function dragPoint(e,index){
 
 // Выбор инструмента в окне и в схеме использует одинаковые группы.
 const toolGroups=[
- ['Карты',['map','layers','scene','mini','pins']],
+ ['Карты',['map','scene','mini','pins']],
  ['Текст',['book','toc','notes','log']],
  ['Существа и карточки',['people','creatures','sheet','cards','dice']],
- ['Показ и проект',['show','composer','media','music','library','outline','properties']]
+ ['Показ и проект',['show','composer','media','library','outline','properties']]
 ]
 function groupPicker(e){
  const menu=contextPopup,rows=[...menu.querySelectorAll('button')].slice(-views.length)

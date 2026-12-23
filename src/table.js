@@ -160,7 +160,7 @@ function tagsDialog(field){
 function visibilityEye(id,key){
  const r=findToken(id,key)
  const locked=r.owner||r.data.private,on=!locked&&r.visible&&(r.actor||s.boards[id].rings!==false)
- const hint=covered(id,r.x,r.y)?'Объект под туманом':locked?'Скрыто · '+(r.owner?'у персонажа':'только мастеру'):on?'Скрыть у игроков':'Показать игрокам'
+ const hint=locked?'Скрыто · '+(r.owner?'у персонажа':'только мастеру'):on?'Скрыть у игроков':'Показать игрокам'
  return `<button type="button" class="eye15" data-tip="${hint}" aria-label="Видимость у игроков · ${esc(r.name)}" aria-pressed="${!!on}" ${locked?'disabled':''} onclick="tokenEye('${id}','${key}')">${svg(on?'eye15':'closed15')}</button>`
 }
 // Координаты меняются отдельно от формы. Пишем только после отпускания мыши.

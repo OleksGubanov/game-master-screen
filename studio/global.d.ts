@@ -1,0 +1,16 @@
+declare module '*.webp' {
+  const url: string
+  export default url
+}
+declare module '*.ogg' {
+  const url: string
+  export default url
+}
+declare const __VERSION__: string
+interface Window {
+  studioOutput?: {
+    list: () => Promise<{ displays: { id: number; name: string }[]; current: number }>
+    move: (id: number) => Promise<boolean>
+    full: () => Promise<void>
+  }
+}
