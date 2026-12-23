@@ -30,15 +30,15 @@ function checkPackage(paths, before, after, base) {
 }
 
 test('Только изменение поставки в main требует следующей версии', () => {
-  const docs = ['AGENTS.md', 'VERSIONING.md', 'docs/SPEC-26.18.md', 'docs/images/example.png']
+  const docs = ['AGENTS.md', 'VERSIONING.md', 'docs/DESIGN.md', 'docs/confluence/map.jpg']
   const internal = [...docs, 'tests/version.test.js', '.github/workflows/check.yml']
   assert.equal(classify(docs), 'docs')
   assert.equal(classify(internal), 'internal')
   checkPackage(docs, '26.16.2', '26.16.2')
   checkPackage(internal, '26.16.2', '26.16.2')
   assert.throws(() => checkPackage(docs, '26.16.2', '26.16.3'))
-  for (const path of ['index.html', 'src/app.js', 'src/help.md', 'package.json', 'package-lock.json',
-    'installer.nsh', 'portable.cjs', 'LICENSE', 'unknown']) {
+  for (const path of ['studio/main.tsx', 'studio/main.cjs', 'studio/data/io.ts', 'package.json', 'package-lock.json',
+    'studio/build.mjs', 'portable.cjs', 'LICENSE', 'unknown']) {
     const paths = [...internal, path]
     assert.equal(classify(paths), 'product')
     assert.throws(() => checkPackage(paths, '26.16.2', '26.16.2'))
@@ -82,7 +82,7 @@ test('Сравнение с Git исключает только настройк
   write('package.json', pinned)
   write('package-lock.json', locked({ ...manifest, engines }))
   assert.equal(kind(), 'internal')
-  assert.equal(changes.classify([...changes.changesSince(base), 'src/app.js'], base), 'product')
+  assert.equal(changes.classify([...changes.changesSince(base), 'studio/main.tsx'], base), 'product')
   for (const extra of [
     { dependencies: { lib: '2' } }, { devDependencies: { tool: '1' } },
     { scripts: { build: 'new-build' } }, { build: { files: ['studio/**'] } },
@@ -132,15 +132,25 @@ test('Номер пакета, приложения, справки и доку�
   parts(pkg.version)
   assert.equal(lock.version, pkg.version)
   assert.equal(lock.packages[''].version, pkg.version)
-  for (const [file, count] of [['index.html', 2], ['src/app.js', 3]]) {
-    const text = readFileSync(path.join(root, file), 'utf8')
-    const versions = text.match(/\b\d{2}\.\d+\.\d+\b/g)
-    assert.deepEqual(versions, Array(count).fill(pkg.version), file)
-  }
+  assert.deepEqual(pkg.engines, lock.packages[''].engines)
+  assert.equal(pkg.packageManager, 'npm@' + pkg.engines.npm)
+  assert.equal(readFileSync(path.join(root, '.node-version'), 'utf8').trim(), pkg.engines.node)
+  assert.equal(pkg.main, pkg.build.directories.app + '/main.cjs')
+  assert.equal(pkg.build.fileAssociations, undefined)
+  assert.match(pkg.scripts.build, /--publish never$/)
+  checkStep('26.19.1', '26.20.0')
   for (const file of ['README.md', 'docs/ROADMAP.md', 'docs/ARCHITECTURE.md']) {
     const intro = readFileSync(path.join(root, file), 'utf8').split('\n', 5).join('\n')
     assert.equal(intro.match(/\b\d{2}\.\d+\.\d+\b/)?.[0], pkg.version, file)
   }
   assert.deepEqual(pkg.build.win.target, ['nsis', 'zip'])
-  assert.deepEqual(pkg.build.fileAssociations.map(x => x.ext), ['gmadv'])
+})
+
+test('CI может собирать артефакты без права публикации', () => {
+  const workflow = readFileSync(path.join(root, '.github/workflows/check.yml'), 'utf8')
+  assert.match(workflow, /contents: read/)
+  assert.doesNotMatch(workflow, /contents: write|write-all|gh release|git push|GITHUB_TOKEN/)
+  for (const script of ['tests/studio.py', 'tests/studio-fusion.py', 'tests/windows.ps1']) {
+    assert.ok(workflow.includes(script), script)
+  }
 })

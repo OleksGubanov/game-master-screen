@@ -1,33 +1,46 @@
-# First session
+# Руководство мастера
 
-**[26.17.1 for Windows](https://github.com/OleksGubanov/game-master-screen/releases/tag/v26.17.1)** · Your existing layouts are preserved. In **Бой**, pick a count and a roll mode. When the dice panel is narrow, choose a die under **Ещё**. If you have a custom console and want the new combat layout, select **Для боя** in the console settings for that workspace.
+## Начало игры
 
-**26.17.0** · Start **Сыграть · Таверна**. Resize a pane to see secondary commands under **Ещё**. Use **F2 → … → Редактор · Карты и точки** in the map pane. Select a marker to focus its fields or drag it to change the coordinates. In **Компоновщик экрана**, publish a draft with **Показать макет игрокам**. [Screenshots and workflow](INTERFACE-26.17.md).
+1. Для установленной версии запустите «Ширма мастера». Переносимый ZIP распакуйте целиком в доступную для записи папку и откройте «Ширма мастера.exe». Папка «Профиль» рядом с программой содержит ваши данные. Перед переносом закройте приложение.
+2. На чистом профиле откроется «Последний фонарь». Можно вести игру на одном экране. Если подключён второй, сначала откройте пустое окно игроков и проверьте монитор. Команда показа, выполненная до подключения, может сразу вывести подготовленный кадр при открытии окна.
+3. В «Ведении» флажок запоминает абзац. «К улике» открывает связанную точку. Alt+J переводит к заметке, Enter записывает её, Shift+Enter переносит строку. В «Бое» можно изменить хиты, начать бой и перейти к следующему ходу. Бросок остаётся у мастера до команды «Игрокам».
+4. F1 открывает памятку. F2 переключает игру и правку. Нажмите заголовок области, чтобы заменить или разделить её. Перетащите его на соседнюю область для обмена. На [узком экране](screens/compact.jpg) переключайтесь между областями [вкладками](screens/narrow.jpg).
 
-**26.16.0** · Use **+ → Режиссёрская** for the audience layout. Drag a divider, select a source in the top-left corner and click **В эфир**. For audio routing open **+ → Материалы**, select a folder and assign a channel. Hover the map and press B, L or C to select, Shift to add, Ctrl to subtract, A to clear and W to return to the pointer. **+ → Броски** opens dice and roll history. See the [illustrated walkthrough](ZONES.md).
+![Ведение с картой, участниками и журналом](screens/studio.jpg)
 
-**26.15.0** · Press Shift+F11 for the GM window or F11 for the player window. Choose **+ → Броски** to roll from a character sheet. Open **Настройки → Теги** to prepare tags. Right-click a console divider to choose modules for this workspace. Right-click the mixer to route files to channels. In Notes, **В журнал** copies selected text or the entire note into the log. See the [illustrated walkthrough](TABLE.md).
+## Сохранение и перенос
 
-**26.14.0** · Click the folder at the top right for the project library. Press **F2** and choose **Добавить → Переход** in the tree to add an exit. Drag a point to save its coordinates. Drag the vertical dividers in the bottom bar to resize sections. Click either thumbnail to revisit its history. Use **Alt+Q** to pick new material. The clock opens the countdown and stopwatch. [Illustrated guide in Russian](STUDIO.md).
+Нажмите имя проекта. «Создать» открывает пустой проект, «Новая партия» начинает отдельное прохождение в том же мире. Правки сохраняются на устройстве автоматически. Перед выходом нажмите Ctrl+S и дождитесь «Сохранено». Ctrl+Z вне поля отменяет изменение. Завершите заметку перед отменой, иначе черновик может пропасть.
 
-1. Install the Windows x64 setup or extract the complete Portable ZIP. Launch Ширма мастера.exe. Ctrl+O opens a .gmadv file. Импорт ZIP creates a separate draft. Close the draft editor and press Ctrl+S to save a .gmadv file. For an open .gmadv, Ctrl+Shift+S saves your changes under a new name and switches to that file, including in both editors.
-2. Choose **Из шаблона** (use the example), then **Сохранить** (save). Open the top-left menu and choose **Партия** to select the party. Use **Весь отряд** to place them on the map.
-3. Double-click a numbered point to open the linked cards or move to another scene. Use **Сценарий** for read-aloud text and questions. Use **Заметки** for private session notes. Select a recipient before copying an individual handout. Any handout, including a private one, can be shared publicly with **На экран**. For private delivery send it yourself using your preferred messenger.
-4. Click **Показать карту** to show the current map. Move the player window to a second monitor or share only that window in your video call. Do not share the GM desktop or project ZIP. **Alt+H** shows the cover or blanks the display. **Alt+M** returns to the pinned map.
-5. Before switching computers, export both the adventure (**Проекты → Скачать ZIP**) and session (**Партия → Выгрузить партию**). Load the adventure first (**Импорт ZIP**), then restore the matching save (**Партия → Загрузить партию**).
+«Скачать проект» создаёт файл `.gmsdesk` со всеми партиями, файлами и секретами. Храните копию отдельно и передавайте только мастеру. «Открыть копию» загружает его как новый проект. Сверьте название, содержимое и статус сохранения. При ошибке записи сохраните архив, проверьте доступность профиля и повторное открытие. [Ограничения](KNOWN_ISSUES.md).
 
-Click the project name in the top bar to switch between recent files and local drafts. Choose **Управление проектами** for all file commands. During a live or paused presentation, confirm the switch to clear the previous image. Choose **Нет** to stay in the current project.
+## Карта и дерево
 
-The app offers five editable starting layouts. **Ширма** opens the script, map and roster. **Чтение** opens the map, script and character sheet. **Показ** opens player controls, the map and cards. **Карта** gives the whole workspace to the map. **Записи** puts notes between the script and journal. Switch with Alt+[ and Alt+]. Switching does not broadcast anything.
+![Зона над Эйрой, редактируемый контур и строка в дереве](screens/map.jpg)
 
-Use the split-window icon after the workspace tabs to create a layout from a preset or any single editor. To keep notes below the map, split the map horizontally and change the new pane to **Заметки**. Each pane can follow the current scene or stay on a specific page. Notes from the former **Стол** panel remain in the session. Use Settings to choose how to open missing editors. Sheets, cards, properties and media default to a temporary pane on the right. Esc dismisses it.
+- В раскладке «Карта» справа находится «Дерево карты». В других раскладках его можно назначить любой области или вызвать через «Объекты» либо **Alt+T**. Поиск работает по названиям и тегам. Разделы объединяют туман, рисунки, фигуры, точки и переходы. Щелчок выбирает объект, двойной щелчок или ПКМ открывает свойства. Приближение к выбранному объекту доступно через прицел.
+- Для тумана выберите рамку, эллипс, многоугольник или контур от руки. У многоугольника добавляйте вершины щелчками, замкните первой точкой, Enter или кнопкой «Замкнуть». Backspace отменяет последнюю вершину. В режиме руки перетаскивайте фигуру целиком или за узлы. На длинных рёбрах плюс добавляет вершину, ПКМ по узлу убирает её. Подготовленная геометрия защищена в «Игре». Для изменения включите «Правку».
+- Имя, поиск, копия, удаление с подтверждением и назначение **Alt+1…9** доступны у объекта. Для изменения авторской зоны в дереве используйте F2. Клавиша принадлежит зоне текущего вида и сохраняется в проекте. При вводе текста и открытом диалоге она не действует. При совпадении назначений команда блокируется.
+- Открытый глаз показывает игрокам содержимое участка. Закрытый глаз закрывает его непрозрачной маской. Можно нажать глаз на контуре, в дереве или кнопку в «Зонах и группах». При перекрытии остаются все закрытые области. Скрытая под туманом фигура исключается из публичной карты и состава по центру токена. Подсветка также фильтруется. Отдельно отправленный портрет или исходное изображение является самостоятельным материалом, маска действует именно на вид карты.
+- Рисование поддерживает линию, стрелку, рамку, эллипс, многоугольник и свободные штрихи. Shift ограничивает прямую по одной оси. Цвет и видимость меняются отдельно. Новый рисунок в «Игре» сразу виден на активной карте, в «Правке» изначально скрыт. **W** переключает рамку, лассо и круг. Shift добавляет к выделению, Ctrl или Alt вычитает, A очищает. Для группы доступен один глаз со счётчиком и отдельная краткая подсветка.
 
-Select a character or token to update linked sheets and **Свойства**. Lock one pane to compare two characters. Each cards pane keeps its recipient. Right-click an object for its actions. For a single choice, use the plus next to the workspace tabs, the scene selector or the effects button. Choose with Enter or cancel with Esc.
+## Показ
 
-Open **Медиа** at bottom right. Music and sound effects play through the default system output. Preview a video silently and use **Показать всем** to send it to the player window. Media is stored locally per project. To move it, opt in to media when exporting a profile. Adventure files alone do not contain media.
+![Черновик из трёх областей. Справа от макета выбор файла](screens/composer.jpg)
 
-Click the icon at the left of a pane title to change its type. Right-click a menu entry to pin it locally. **Существа** lists all characters, while **Участники** lists only members of the current map. Drag a corner inward to split, or into an adjacent pane along a full shared edge to join. The highlighted target is removed. Drag a title to swap panes. Open the pane menu to undo the last layout change. **Ctrl+Space** toggles the hovered pane.
+- Верхняя кнопка различает «Кадр» у мастера, «Эфир» при подключении и «Скрыт». **Alt+H** в любом из окон, включая поле ввода, закрывает весь показ. Повторная команда сохраняет чёрный экран. Для возврата нажмите кнопку состояния. Это не остановка фоновой музыки. Для тишины у мастера есть **Alt+M**.
+- На пульте левый слот показывает отправленный кадр, правый — запас. Нажмите запас, выберите карту, обложку, файл или недавний кадр. Проверьте [пару кадров](screens/output.jpg). Стрелки между ними меняют их местами. Пауза останавливает видео или обновление показанного вида карты. Смена сцены сама по себе сохраняет эфир. История до 24 показов хранится в текущем сеансе.
+- [«Показ» → «Компоновщик»](screens/laptop.jpg) открывает черновик для текущей сцены. Выберите область на миниатюре, разделите справа или снизу, потяните границу. До восьми областей. Источники — текущая карта, публичный состав, изображение или немое видео из проекта, чёрный фон. Можно удалить область или начать с пресета. «В запас» готовит смену. «Показать макет» отправляет композицию. Игроки не видят рамок редактора, названий зон, кнопок и заметок.
+- Для камеры передаются центр и относительное увеличение, размеры вычисляются для каждой области игроков. «Заполнить» допускает обрезку краёв. При отправке отдельного видео звук по умолчанию выключен. Полноэкранный режим окон Electron переключают F11 и Alt+Enter. При потере дисплея приложение закрывает окно показа.
 
-The repository ZIP contains source code only. A separate adventure ZIP contains game content. You can create one with the built-in editor. No hosted game room or player accounts are required.
+![То же расположение на стороне игроков. Эйры под туманом нет в публичном составе. Внизу выбрана иллюстрация таверны](screens/public.jpg)
 
-[Back to the project](../README.md)
+## Музыка и быстрые эффекты
+
+![Фонотека с очередью, плейлистами, папками и отдельным микшером](screens/music.jpg)
+
+1. В «Музыке» добавьте файлы или папку с подпапками. Для папки выберите канал. Приоритет маршрута у файла, затем у ближайшей настроенной папки. Снять индивидуальное назначение можно через «По папке». Каналы можно добавлять, переименовывать, заглушать и регулировать отдельно. Полосы показывают пик сигнала Web Audio. Для отдельного видео используется громкость медиаплеера.
+2. Найдите треки по тексту и каналу, отсортируйте, отметьте нужные или всю выборку. Порциями по 80 отображаются строки. Массовое назначение канала работает со всей отфильтрованной выборкой, включая строки за пределами первой порции. Создайте плейлист из выбранных треков или отправьте их в существующий. Порядок треков внутри списка изменяется стрелками.
+3. «Для сцены» связывает плейлист с местом действия. Кнопка запуска на пульте берёт подготовленный список, если нет текущей очереди. Начатая музыка продолжает звучать при смене сцены. В фонотеке есть переход по трекам, пауза, перемотка, повтор очереди или одного трека. Встроенные синтезированные эффекты запускаются отдельно.
+4. Перетащите трек на пульт или нажмите булавку у файла. Измените порядок кнопок перетаскиванием. Быстрый звук играет поверх основной музыки. Активная кнопка показывает остановку. Повторное нажатие останавливает только этот звук. [Три фоновые композиции демосцены синтезированы локально](../studio/score.py). Для работы самой программы Python и сеть не нужны.

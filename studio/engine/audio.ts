@@ -19,7 +19,7 @@ function bus(id: string) {
   }
   return buses.get(id)!
 }
-// Peak in the last sampling window, normalized from -60 .. 0 dB as in the classic mixer.
+// Peak in the last sampling window, normalized from -60 .. 0 dB.
 export function peak(id: string) {
   const source = buses.get(id)
   if (!source) return 0

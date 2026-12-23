@@ -1,9 +1,22 @@
-const { app, BrowserWindow, screen, session, ipcMain } = require('electron')
+const { app, BrowserWindow, screen, session, ipcMain, dialog } = require('electron')
 const path = require('node:path')
-app.setPath(
-  'userData',
-  process.env.SHIRMA_TEST_PROFILE || path.join(app.getPath('appData'), 'ShirmaConfluence'),
-)
+const fs = require('node:fs')
+const directory = path.dirname(process.execPath)
+const marker = path.join(directory, 'portable.ini')
+try {
+  const portable = app.isPackaged && fs.existsSync(marker) &&
+    fs.readFileSync(marker, 'utf8').trim() === 'portable'
+  const profile = process.env.SHIRMA_TEST_PROFILE || (portable
+    ? path.join(directory, 'Профиль')
+    : path.join(app.getPath('appData'), 'ShirmaConfluence'))
+  fs.mkdirSync(profile, { recursive: true })
+  fs.accessSync(profile, fs.constants.W_OK)
+  app.setPath('userData', profile)
+  app.setPath('sessionData', profile)
+} catch (error) {
+  dialog.showErrorBox('Профиль недоступен', 'Проверьте права записи в папку профиля.\n' + error.message)
+  process.exit(1)
+}
 const webPreferences = {
   sandbox: true,
   contextIsolation: true,

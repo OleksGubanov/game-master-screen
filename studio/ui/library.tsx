@@ -69,7 +69,7 @@ export function Projects() {
           ref={input}
           hidden
           type="file"
-          accept=".gmsdesk,.gmadv,.zip"
+          accept=".gmsdesk"
           onChange={async (e) => {
             const f = e.target.files?.[0]
             if (!f) return
@@ -84,8 +84,7 @@ export function Projects() {
         />
       </div>
       <small>
-        {saving} · .gmsdesk включает все партии, секреты, файлы и раскладки. Из .gmadv извлекаются сцены,
-        тексты, изображения, точки и персонажи. Правила колод остаются в классической ширме.
+        {saving} · .gmsdesk включает все партии, секреты, файлы и раскладки.
       </small>
       {err && <b className="danger">{err}</b>}
       <h4>Партии этого проекта</h4>

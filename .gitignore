@@ -1,14 +1,7 @@
 # Private adventure packages, save files and playtest recordings
 *.zip
 *.bundle
-Партия_*.json
-Приключение.json
-Карты/
-Карточки/
-Портреты/
-Правила/
-Сценарий/
-Совместимость/
+*.gmsdesk
 private/
 *.mp4
 *.webm
@@ -23,4 +16,3 @@ node_modules/
 test-results/
 
 dist/
-*.gmadv

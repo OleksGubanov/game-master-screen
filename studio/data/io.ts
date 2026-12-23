@@ -1,18 +1,7 @@
 import { Zip, ZipPassThrough, unzipSync, strFromU8, strToU8 } from 'fflate'
 import { z } from 'zod'
 import { upgrade } from './upgrade'
-import {
-  active,
-  type Composition,
-  makeScene,
-  makeView,
-  uid,
-  clamp,
-  type Book,
-  type Tree,
-  type Asset,
-} from './model'
-import { createBook } from './demo'
+import { active, uid, type Book, type Tree, type Asset, type Composition } from './model'
 
 const id = z
   .string()
@@ -268,122 +257,21 @@ export async function unpack(f: File): Promise<Book> {
     },
   })
   const read = (p: string) => JSON.parse(strFromU8(files[p]).replace(/^\uFEFF/, ''))
-  const manifest = Object.keys(files).find((k) => k.split('/').at(-1) === 'Приключение.json')
-  let result: unknown
-  if (manifest) {
-    // Import a copy of authored material. Do not reuse IDs from external files.
-    const base = manifest.slice(0, -'Приключение.json'.length),
-      m = read(manifest)
-    if (m.format !== 1) throw Error('Нужен формат 1')
-    const b = createBook(String(m.title || 'Импорт')),
-      w = b.world
-    async function picture(path: string, src: string, name: string) {
-      if (!src) return ''
-      const key = base + path.slice(0, path.lastIndexOf('/') + 1) + src
-      const ext = src.toLowerCase().split('.').pop()
-      if (!files[key] || !['png', 'webp', 'jpg', 'jpeg'].includes(ext!)) return ''
-      const id = uid()
-      w.assets.push({
-        id,
-        kind: 'image',
-        name,
-        folder: 'Из приключения',
-        src: await dataURL(
-          new Blob([new Uint8Array(files[key])], { type: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) }),
-        ),
-      })
-      return id
-    }
-    const people = new Map<string, string>()
-    for (const a of read(base + m.actors)) {
-      const id = uid()
-      people.set(a.id, id)
-      w.actors.push({
-        id,
-        name: a.name,
-        role: a.player ? 'Герой' : 'Персонаж',
-        photo: await picture(m.actors, a.portrait, a.name),
-        hp: a.hp ?? 10,
-        ac: a.ac ?? 10,
-        bonus: 0,
-        bio: '',
-      })
-    }
-    const sections = new Map<string, string>()
-    for (const deck of m.decks || [])
-      for (const section of read(base + deck).sections) {
-        const folder = 'Карточки / ' + section.title
-        sections.set(section.id, folder)
-        for (const card of section.cards) {
-          const id = await picture(deck, card.image, card.title)
-          const a = w.assets.find((x) => x.id === id)
-          if (a) {
-            a.folder = folder
-            a.private = card.public !== true || !!card.for
-          }
-        }
-      }
-    const maps = read(base + m.maps)
-    w.scenes = []
-    for (const page of read(base + m.pages)) {
-      const scene = makeScene(page.title)
-      scene.actors = (m.director?.pages?.[page.id]?.cast || [...people.keys()])
-        .map((id: string) => people.get(id))
-        .filter(Boolean)
-      for (const block of page.blocks)
-        scene.blocks.push({
-          id: uid(),
-          title: block.title || '',
-          collection: sections.get(block.open),
-          text: block.text || '',
-          kind: block.type === 'read' ? 'read' : block.type === 'note' ? 'secret' : 'text',
-        })
-      scene.views = []
-      for (const map of maps)
-        if (
-          map.id === page.map ||
-          map.page === page.id ||
-          m.director?.maps?.[map.id]?.scene === page.id
-        ) {
-          const v = makeView(map.name, await picture(m.maps, map.image, map.name))
-          for (const p of map.points || [])
-            v.points.push({
-              id: uid(),
-              name: p.title || 'Точка',
-              collection: sections.get(p.open),
-              x: clamp(p.x / 100),
-              y: clamp(p.y / 100),
-              visible: false,
-              tags: [],
-              note: '',
-            })
-          if (map.id === page.map) scene.views.unshift(v)
-          else scene.views.push(v)
-        }
-      if (!scene.views.length) scene.views.push(makeView())
-      w.scenes.push(scene)
-    }
-
-    b.runs[0].scene = w.scenes[0].id
-    result = b
-  } else {
-    if (!files.format || !['shirma-studio/1', 'shirma-studio/2'].includes(strFromU8(files.format)))
-      throw Error('Неизвестный формат')
-    result = Object.fromEntries(Object.keys(file.shape).map((key) => [key, read(key + '.json')]))
-  }
+  if (!files.format || !['shirma-studio/1', 'shirma-studio/2'].includes(strFromU8(files.format)))
+    throw Error('Неизвестный формат')
+  const result = Object.fromEntries(Object.keys(file.shape).map((key) => [key, read(key + '.json')]))
   const b: Book = file.parse(result)
   if (!b.desk.layouts.some((l) => l.id === b.desk.active) || !b.runs.some((r) => r.id === b.current))
     throw Error('Не найдена партия или раскладка')
   if (!b.runs.every((r) => b.world.scenes.some((s) => s.id === r.scene)) || !active(b).layout)
     throw Error('Нарушены связи')
-  if (!manifest)
-    for (const a of b.world.assets) {
-      const payload = files['audio/' + a.id]
-      if (!payload || a.kind !== 'audio') continue
-      const type = strFromU8(files['audio/' + a.id + '.type'])
-      if (!/^audio\/[a-z0-9.+-]+$/i.test(type)) throw Error('Неизвестный формат аудио')
-      a.binary = new Blob([new Uint8Array(payload)], { type })
-    }
+  for (const a of b.world.assets) {
+    const payload = files['audio/' + a.id]
+    if (!payload || a.kind !== 'audio') continue
+    const type = strFromU8(files['audio/' + a.id + '.type'])
+    if (!/^audio\/[a-z0-9.+-]+$/i.test(type)) throw Error('Неизвестный формат аудио')
+    a.binary = new Blob([new Uint8Array(payload)], { type })
+  }
   b.world.id = uid()
   return upgrade(b)
 }

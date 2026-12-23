@@ -1,20 +1,18 @@
 {
   "name": "game-master-screen",
-  "version": "26.19.1",
+  "version": "26.20.0",
   "description": "Ширма мастера для настольных ролевых игр",
   "license": "GPL-3.0-only",
   "author": "OleksGubanov",
   "private": true,
-  "main": "src/main.js",
+  "main": "dist/studio/main.cjs",
   "scripts": {
     "start": "npm run studio:build && electron dist/studio",
-    "test": "node --test tests/*.test.js",
-    "test:electron": "node tests/electron.cjs",
-    "build": "electron-builder --win --x64 --publish never",
-    "start:classic": "electron .",
+    "test": "npm run studio:check && npm run studio:build && node --test tests/*.test.js",
+    "test:electron": "npm run studio:build && node tests/studio-electron.cjs",
+    "build": "npm run studio:build && electron-builder --win --x64 --publish never",
     "studio:build": "node studio/build.mjs",
-    "studio:check": "tsc -p studio",
-    "studio:zip": "npm run studio:build && python studio/portable.py"
+    "studio:check": "tsc -p studio"
   },
   "devDependencies": {
     "@fontsource-variable/golos-text": "^5.3.1",
@@ -29,7 +27,6 @@
     "immer": "^11.2.26",
     "lucide-react": "^1.95.0",
     "playwright-core": "1.66.1",
-    "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.9.3",
@@ -41,17 +38,12 @@
     "productName": "Ширма мастера",
     "files": [
       "index.html",
-      "src/**/*",
+      "main.cjs",
+      "preload.cjs",
+      "package.json",
       "LICENSE"
     ],
     "artifactName": "Ширма_мастера_${version}_Portable.${ext}",
-    "fileAssociations": [
-      {
-        "ext": "gmadv",
-        "name": "Game Master Adventure",
-        "description": "Приключение для ширмы мастера"
-      }
-    ],
     "win": {
       "target": [
         "nsis",
@@ -59,10 +51,12 @@
       ]
     },
     "nsis": {
-      "include": "installer.nsh",
       "oneClick": true,
       "perMachine": false,
       "artifactName": "Ширма_мастера_${version}_Setup.${ext}"
+    },
+    "directories": {
+      "app": "dist/studio"
     }
   },
   "engines": {

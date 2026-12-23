@@ -150,57 +150,32 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     assert p.locator(".canvas").is_visible()
     shot("compact")
     assert not errors, errors
-    # Import a format-1 adventure with a known private handout and a link to its section.
-    legacy = Path(tmp) / "old.gmadv"
-    with ZipFile(legacy, "w") as z:
-        for path, obj in {
-            "Приключение.json": dict(
-                format=1,
-                title="Лес",
-                pages="story.json",
-                actors="actors.json",
-                maps="maps.json",
-                decks=["cards.json"],
-            ),
-            "actors.json": [dict(id="hero", name="Ива", player=True)],
-            "maps.json": [
-                dict(
-                    id="map",
-                    name="Сосны",
-                    page="start",
-                    image="map.webp",
-                    points=[dict(title="След", x=35, y=66, open="clues")],
-                )
-            ],
-            "story.json": [
-                dict(
-                    id="start",
-                    title="В лесу",
-                    map="map",
-                    blocks=[dict(type="button", text="Искать", open="clues")],
-                )
-            ],
-            "cards.json": dict(
-                sections=[
-                    dict(
-                        id="clues",
-                        title="Следы",
-                        cards=[dict(title="Тайна", image="map.webp", public=False)],
-                    )
-                ]
-            ),
-        }.items():
-            z.writestr(path, json.dumps(obj))
-        z.write(app.parents[2] / "studio/assets/hero0.webp", "map.webp")
+    p.set_viewport_size(dict(width=1440, height=900))
     button("Проекты, партии и экспорт")
-    p.locator("dialog input[type=file]").set_input_files(legacy)
+    picker = p.locator("dialog input[type=file]")
+    assert picker.get_attribute("accept") == ".gmsdesk"
+    invalid = Path(tmp) / "invalid.gmsdesk"
+    with ZipFile(invalid, "w") as z:
+        z.writestr("format", "unknown/1")
+    picker.set_input_files(invalid)
+    p.locator("dialog .danger").wait_for()
+    assert "Последний фонарь" in p.locator(".project").inner_text()
+    private = Path(tmp) / "private.gmsdesk"
+    with ZipFile(saved) as z, ZipFile(private, "w") as out:
+        world = json.loads(z.read("world.json"))
+        world["assets"].append(dict(id="secret", kind="image", private=True,
+            name="Тайна", folder="Следы", src=next(a["src"] for a in world["assets"] if a["id"] == "hall")))
+        world["scenes"][0]["blocks"][0]["collection"] = "Следы"
+        for key in z.namelist():
+            out.writestr(key, json.dumps(world) if key == "world.json" else z.read(key))
+    picker.set_input_files(private)
     p.locator("dialog").wait_for(state="detached")
     click("Карточки · Следы")
     p.locator("dialog .cards button").click()
     assert "вывод заблокирован" in p.locator("dialog").inner_text()
     assert "В эфир" not in p.locator("dialog").inner_text()
     close()
-    print("OK legacy import and private material")
+    print("OK invalid format rejected and private project material protected")
     assert not errors, errors
     p.set_viewport_size(dict(width=1440, height=900))
     p.wait_for_selector(".canvas")

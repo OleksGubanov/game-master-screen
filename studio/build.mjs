@@ -38,8 +38,10 @@ writeFileSync(
 writeFileSync(
   dir + 'package.json',
   JSON.stringify({
-    name: 'shirma-studio',
-    productName: 'Ширма Студия',
+    name: pkg.name,
+    productName: pkg.build.productName,
+    author: pkg.author,
+    description: pkg.description,
     version: pkg.version,
     main: 'main.cjs',
     license: pkg.license,

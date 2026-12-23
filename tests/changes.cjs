@@ -61,7 +61,7 @@ if (require.main === module) {
   }
   const paths = manual ? [] : changesSince(base)
   const kind = manual ? 'manual' : classify(paths, base)
-  const ui = manual || kind === 'product' || paths.some(p => ['tests/smoke.py', 'tests/requirements.txt'].includes(p))
+  const ui = manual || kind === 'product' || paths.some(p => p.startsWith('tests/') || p.startsWith('.github/workflows/'))
   console.log('Проверка', kind, '· изменено файлов', paths.length)
   appendFileSync(GITHUB_OUTPUT, `kind=${kind}\nui=${ui}\n`)
 }

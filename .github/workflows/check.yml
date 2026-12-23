@@ -1,15 +1,9 @@
-name: Windows · Проверка и сборка
+name: Game Master Screen · Проверка и сборка
 on:
   pull_request:
   push:
-    branches: [main, 'docs/**', 'feature/**', 'fix/**', 'prototype/**']
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      target:
-        description: Формат сборки Windows x64
-        type: choice
-        options: [both, nsis, zip, tests]
-        default: both
 permissions:
   contents: read
 concurrency:
@@ -21,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      release: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.changes.outputs.kind == 'product' }}
+      package: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.changes.outputs.kind == 'product' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -44,6 +38,8 @@ jobs:
         run: node tests/changes.cjs
       - name: Проверить структуру документации и ссылки на файлы
         run: node tests/docs.cjs
+      - run: npm ci
+        if: steps.changes.outputs.kind != 'docs'
       - name: Проверить номера и выполнить тесты пакета
         env:
           GMS_VERSION_BASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before || '' }}
@@ -60,13 +56,16 @@ jobs:
           python-version-file: .python-version
       - run: python -m pip install -r tests/requirements.txt
         if: steps.changes.outputs.ui == 'true'
-      - name: Проверить интерфейс и совместимость данных
+      - name: Проверить Studio в двух окнах Chromium
         if: steps.changes.outputs.ui == 'true'
-        run: CHROMIUM_PATH="$(command -v google-chrome)" python tests/smoke.py
+        run: |
+          export CHROMIUM_PATH="$(command -v google-chrome)"
+          python tests/studio.py
+          python tests/studio-fusion.py
 
   build:
     needs: check
-    if: needs.check.outputs.release == 'true' || (github.event_name == 'workflow_dispatch' && inputs.target != 'tests')
+    if: needs.check.outputs.package == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -86,81 +85,25 @@ jobs:
           test "npm@$(npm --version)" = "$manager"
       - run: npm ci
       - name: Установщик и переносимая папка
-        env:
-          TARGET: ${{ inputs.target }}
-        run: |
-          if ($env:TARGET -in @('nsis','zip')) {
-            npx electron-builder --win $env:TARGET --x64 --publish never
-          } else {
-            npm run build
-          }
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Get-ChildItem dist/*.exe,dist/*.zip | ForEach-Object {
-            "$((Get-FileHash $_ -Algorithm SHA256).Hash)  $($_.Name)"
-          } | Set-Content -Encoding utf8 dist/SHA256.txt
-      - name: Проверить переносимый профиль, установку, запуск и удаление
+        run: npm run build
+      - name: Проверить переносимый профиль, установку, оба окна и удаление
         shell: pwsh
         env:
           GMS_RUNNER: ${{ runner.environment }}
         run: ./tests/windows.ps1
+      - name: Контрольные суммы
+        shell: pwsh
+        run: |
+          Get-ChildItem dist/*_Setup.exe,dist/*_Portable.zip | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash)  $($_.Name)"
+          } | Set-Content -Encoding utf8 dist/SHA256.txt
       - uses: actions/upload-artifact@v7
         with:
           name: Windows-x64
+          if-no-files-found: error
           retention-days: 5
           compression-level: 0
           path: |
             dist/*.exe
             dist/*.zip
             dist/SHA256.txt
-  publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.release == 'true'
-    needs: [check, build]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Проверить тег выпуска
-        id: version
-        run: |
-          set -euo pipefail
-          version=$(jq -er .version package.json)
-          tag="v$version"
-          if git show-ref --verify --quiet "refs/tags/$tag"; then
-            if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$GITHUB_SHA" ]]; then
-              echo "::error::Тег $tag занят другим коммитом. Повысьте номер версии."
-              exit 1
-            fi
-            echo "Тег $tag уже существует, сохраняем исходный выпуск"
-            exit 0
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v8
-        if: steps.version.outputs.tag
-        with:
-          name: Windows-x64
-          path: dist
-      - name: Опубликовать установщик и переносимый ZIP
-        if: steps.version.outputs.tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-        working-directory: dist
-        run: |
-          set -euo pipefail
-          sed -i 's/\r$//' SHA256.txt
-          sha256sum --check SHA256.txt
-          # GitHub меняет кириллицу в URL вложений. Имена в SHA256.txt должны совпадать со скачанными файлами.
-          for asset in *_Setup.exe *_Portable.zip; do
-            mv "$asset" "GameMasterScreen_${asset#Ширма_мастера_}"
-          done
-          sha256sum *_Setup.exe *_Portable.zip > SHA256.txt
-          git log -1 --format=%s > release.md
-          printf '\nWindows x64. Для установки скачайте Setup.exe. Для запуска без установки распакуйте Portable.zip целиком и откройте «Ширма мастера.exe». Файлы приключений имеют расширение .gmadv.\n' >> release.md
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Ширма мастера ${TAG#v}" --generate-notes \
-            --notes-file release.md \
-            *_Setup.exe *_Portable.zip SHA256.txt
