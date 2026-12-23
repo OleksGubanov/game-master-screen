@@ -1,6 +1,6 @@
 # Архитектура Game Master Screen
 
-**26.21.0** · Единственный клиент Studio. [Решения](DECISIONS.md) · [Модель данных](DATA_MODEL.md) · [Действия](COMMANDS.md)
+**26.22.0** · Единственный клиент Studio. [Решения](DECISIONS.md) · [Модель данных](DATA_MODEL.md) · [Действия](COMMANDS.md)
 
 ## Запуск и границы
 

@@ -736,10 +736,8 @@ export function PointEditor() {
                 value={owner?.id || ''}
                 onChange={(e) => {
                   const id = e.target.value
-                  change((b) => {
-                    active(b).r.items[p.id] = id
-                  })
-                  journal(p.name + ' → ' + (world.actors.find((a) => a.id === id)?.name || 'Возвращено'))
+                  journal(p.name + ' → ' + (world.actors.find((a) => a.id === id)?.name || 'Возвращено'),
+                    { point: p.id, owner: id })
                 }}
               >
                 <option value="">На месте</option>

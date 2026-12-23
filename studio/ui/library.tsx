@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { active, asset, channel, makeView, type Asset } from '../data/model'
 import { createBook } from '../data/demo'
-import { library, load, media, pack, unpack } from '../data/io'
+import { library, load, media, pack } from '../data/io'
 import {
   change,
   get,
@@ -28,6 +28,7 @@ import {
   say,
   showFile,
   sound,
+  busy,
   switchBook,
   update,
   useDesk,
@@ -62,7 +63,7 @@ export function Projects() {
         >
           Скачать проект
         </Btn>
-        <Btn icon={Upload} onClick={() => input.current?.click()}>
+        <Btn disabled={busy()} icon={Upload} onClick={() => input.current?.click()}>
           Открыть копию
         </Btn>
         <input
@@ -73,13 +74,10 @@ export function Projects() {
           onChange={async (e) => {
             const f = e.target.files?.[0]
             if (!f) return
-            try {
-              const next = await unpack(f)
-              await switchBook(next)
-              say('Импортирована отдельная копия')
-            } catch {
-              error('Архив повреждён или содержит неподдерживаемые данные')
-            }
+            e.target.value = ''
+            error('')
+            const result = await execute({ id: 'project.import', file: f })
+            if (result.status !== 'ok') error(result.reason)
           }}
         />
       </div>
@@ -116,8 +114,8 @@ export function Projects() {
             key={id}
             icon={Folder}
             onClick={async () => {
-              const p = await load(id)
-              if (p) await switchBook(p)
+              const result = await switchBook(() => load(id))
+              if (result.status === 'error') error(result.reason)
             }}
           >
             {n}
@@ -133,8 +131,9 @@ export function Projects() {
           disabled={!name.trim()}
           icon={Plus}
           onClick={async () => {
-            await switchBook(createBook(name.trim()))
-            update({ edit: true })
+            const result = await switchBook(createBook(name.trim()))
+            if (result.status === 'ok') update({ edit: true })
+            else error(result.reason)
           }}
         >
           Создать

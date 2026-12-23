@@ -84,6 +84,29 @@ app.whenReady().then(() => {
     if (preferred === display.id) preferred = 0
     if (player && !player.isDestroyed()) player.close()
   })
+  let ready = false, waiting = false, approved = false
+  ipcMain.on('close-ready', e => {
+    if (e.sender === main.webContents) ready = true
+  })
+  main.on('close', e => {
+    if (approved || !ready || main.webContents.isCrashed()) return
+    e.preventDefault()
+    if (waiting) return
+    waiting = true
+    main.webContents.send('prepare-close')
+  })
+  ipcMain.on('finished-close', async (e, ok) => {
+    if (e.sender !== main.webContents || !waiting) return
+    if (!ok) {
+      const choice = await dialog.showMessageBox(main, {
+        type: 'warning', message: 'Запись не подтверждена. Вернуться к проекту?',
+        buttons: ['Вернуться', 'Выйти без сохранения'], defaultId: 0, cancelId: 0,
+      })
+      if (choice.response !== 1) { waiting = false; return }
+    }
+    approved = true
+    main.close()
+  })
   main.on('closed', () => {
     if (player && !player.isDestroyed()) player.destroy()
   })

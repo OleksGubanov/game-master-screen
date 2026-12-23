@@ -8,6 +8,8 @@ const bundle = build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './studio/engine/commands'
     export * from './studio/engine/session'
+    export * from './studio/engine/game'
+    export {createBook} from './studio/data/demo'
     export { active } from './studio/data/model'
     export { project, compose } from './studio/engine/frame'
     export { writes } from './studio/data/io'` },
@@ -16,6 +18,7 @@ const bundle = build({
     setup(build) {
       build.onLoad({ filter: /[\\/]data[\\/]io\.ts$/ }, () => ({ contents: `
         export const writes = []
+        export const unpack = f => f.read()
         export const load = async () => undefined
         export async function save(b) { writes.push(b) }` }))
     },
@@ -159,4 +162,81 @@ test('Исключение исполнителя не превращается 
   assert.equal(result.error, error)
   assert.equal(get().toast, result.reason)
   assert.deepEqual(log.mock.calls[0].arguments, [hide.id, error])
+})
+
+const redo = { id: 'history.redo' }
+test('A · отмена и повтор сохраняют поздний черновик и камеру, новый шаг сбрасывает повтор', async () => {
+  const { get, active, change, damage, execute, canRedo, canUndo, setCamera, writes } = await setup()
+  const { party, v } = active(get().b)
+  const hero = party[0]
+  const hit = () => change(b => damage(b, hero, -1))
+  hit()
+  hit()
+  change(b => { active(b).r.draft = 'не отправлено' }, false)
+  setCamera({ x: 0.3, y: 0.5, zoom: 2 })
+  await execute(undo)
+  await execute(undo)
+  assert.equal(canUndo(), false)
+  assert.equal(active(get().b).r.hp[hero.id], undefined)
+  await execute(redo)
+  assert.equal(active(get().b).r.hp[hero.id], hero.hp - 1)
+  assert.equal(canRedo(), true)
+  hit()
+  assert.equal((await execute(redo)).status, 'unavailable')
+  await execute(save)
+  assert.equal(active(writes.at(-1)).r.draft, 'не отправлено')
+  assert.equal(writes.at(-1).desk.cameras[v.id].zoom, 2)
+})
+
+test('Один жест, предел 40, очистка обеих историй при смене партии', async () => {
+  const { get, change, undo, redo, canUndo, canRedo, party } = await setup()
+  const gesture = Symbol(), original = get().b.desk.reader
+  for (const n of [14, 15, 16]) change(b => { b.desk.reader = n }, gesture)
+  undo()
+  assert.equal(get().b.desk.reader, original)
+  assert.equal(canUndo(), false)
+  redo()
+  assert.equal(get().b.desk.reader, 16)
+  for (let n = 0; n < 45; n++) change(b => { b.world.name = String(n) })
+  for (let n = 0; n < 41; n++) undo()
+  assert.equal(get().b.world.name, '4')
+  redo()
+  party()
+  assert.ok(!canUndo() && !canRedo())
+})
+
+test('B · отказ любой записи оставляет старую книгу, повтор и закрытие ждут commit', async () => {
+  for (const fail of [1, 2]) {
+    const { get, writes, execute, createBook, finish, flush } = await setup()
+    const before = get().b
+    let n = 0
+    writes.push = () => { if (++n === fail) throw new Error('quota') }
+    const cmd = { id: 'project.import', file: { read: async () => createBook() } }
+    assert.equal((await execute(cmd)).status, 'error')
+    assert.equal(get().b, before)
+    assert.doesNotMatch(get().toast, /Импортирована/)
+    delete writes.push
+    const pending = execute(cmd)
+    assert.equal((await execute(cmd)).status, 'unavailable')
+    const close = finish()
+    const saved = flush()
+    await execute(hide)
+    assert.equal(get().curtain, true)
+    assert.equal((await pending).status, 'ok')
+    assert.equal(await close, true)
+    assert.equal((await saved).status, 'ok')
+    assert.deepEqual(writes, [before, get().b])
+    assert.notEqual(get().b.world.id, before.world.id)
+  }
+})
+
+test('Автозапись объединяет конкурентные запросы и догоняет последнюю правку', async () => {
+  const { get, writes, flush, change } = await setup()
+  const first = flush()
+  for (let i = 0; i < 90; i++) change(b => { b.world.name = String(i) })
+  assert.equal(flush(), first)
+  await first
+  assert.equal(writes.length, 2)
+  assert.equal(writes.at(-1), get().b)
+  assert.equal(get().saving, 'Сохранено')
 })

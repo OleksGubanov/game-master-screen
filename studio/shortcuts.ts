@@ -60,6 +60,8 @@ function route(e: KeyboardEvent, source: CommandWindow, fullscreen?: () => void)
     if (action) return once(action)
   }
   if (gesture) return false
+  if ((ctrl && code === 'KeyY') || (ctrlKey && shiftKey && !metaKey && !altKey && code === 'KeyZ'))
+    return once(() => execute({ id: 'history.redo' }))
   if (ctrl && code === 'KeyZ') return once(() => execute({ id: 'history.undo' }))
   if (alt && /^Digit[1-9]$/.test(code))
     return once(() => execute({ id: 'map.toggleVisibility', shortcut: Number(code.slice(-1)) }))

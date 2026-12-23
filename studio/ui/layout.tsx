@@ -256,11 +256,12 @@ function over(e: DragEvent) {
 function leave(e: DragEvent) {
   e.currentTarget.classList.remove('over')
 }
-function grab(e: PointerEvent, fn: (x: number, y: number) => void) {
+function grab(e: PointerEvent, fn: (x: number, y: number, gesture: symbol) => void) {
   e.preventDefault()
   const el = e.currentTarget as HTMLElement
   el.setPointerCapture(e.pointerId)
-  el.onpointermove = (e) => fn(e.clientX, e.clientY)
+  const gesture = Symbol()
+  el.onpointermove = (e) => fn(e.clientX, e.clientY, gesture)
   el.onlostpointercapture = () => {
     el.onpointermove = null
   }
@@ -341,7 +342,7 @@ function Node({ n }: { n: Tree }) {
         }}
         onPointerDown={(e) => {
           const box = e.currentTarget.parentElement!.getBoundingClientRect()
-          grab(e, (x, y) =>
+          grab(e, (x, y, gesture) =>
             change((b) => {
               const l = active(b).layout
               l.tree = replace(l.tree, n.id, (o) => ({
@@ -352,7 +353,7 @@ function Node({ n }: { n: Tree }) {
                   0.87,
                 ),
               }))
-            }, false),
+            }, gesture),
           )
         }}
       />
@@ -459,10 +460,10 @@ export function Shelf() {
           aria-label="Высота пульта"
           className="resize"
           onPointerDown={(e) =>
-            grab(e, (_, y) =>
+            grab(e, (_, y, gesture) =>
               change((b) => {
                 active(b).layout.height = clamp(innerHeight - y, 92, innerHeight * 0.45)
-              }, false),
+              }, gesture),
             )
           }
         />
@@ -491,12 +492,12 @@ export function Shelf() {
                     const weight =
                       parseFloat(getComputedStyle(current).flexGrow) +
                       parseFloat(getComputedStyle(prev).flexGrow)
-                    grab(e, (x) =>
+                    grab(e, (x, _, gesture) =>
                       change((book) => {
                         const l = active(book).layout
                         const w = clamp((a + x - x0) / (a + b), 0.15, 0.85) * weight
                         l.widths = { ...l.widths, [other]: w, [k]: weight - w }
-                      }, false),
+                      }, gesture),
                     )
                   }}
                 />

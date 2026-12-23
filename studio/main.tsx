@@ -6,7 +6,7 @@ import {
   MonitorOff,
   Monitor,
   SlidersHorizontal,
-  Undo2,
+  Undo2, Redo2,
   Expand,
   HelpCircle,
   BookOpen,
@@ -17,7 +17,7 @@ import {
 import { execute, unavailable } from './engine/commands'
 import { installShortcuts } from './shortcuts'
 import { silence } from './engine/audio'
-import { reveal, init, open, say, update, useDesk, flush } from './engine/session'
+import { reveal, init, open, say, update, useDesk, flush, finish } from './engine/session'
 import { Btn, Modal } from './ui/parts'
 import { Tabs, Workspace, Shelf, ToolEditor, LayoutEditor, AreaEditor } from './ui/layout'
 import { ActorCard, Roster } from './ui/party'
@@ -153,6 +153,7 @@ function Dialog() {
             ['F11', 'Полный экран'],
             ['Ctrl + S', 'Сохранить на устройстве'],
             ['Ctrl + Z', 'Отменить изменение'],
+            ['Ctrl + Shift + Z / Ctrl + Y', 'Повторить изменение'],
             ['F1', 'Эта памятка'],
           ].map(([k, v]) => (
             <div className="row" key={k}>
@@ -248,6 +249,9 @@ function App() {
           disabled={!!unavailable({ id: 'history.undo' })}
           onClick={() => execute({ id: 'history.undo' })}
         />
+        <Btn icon={Redo2} title="Повторить · Ctrl+Shift+Z"
+          disabled={!!unavailable({ id: 'history.redo' })}
+          onClick={() => execute({ id: 'history.redo' })} />
         <Btn icon={Monitor} title="Настроить экран игроков" onClick={() => open('stage')}>
           {connected ? 'Экран подключён' : 'Без второго экрана'}
         </Btn>
@@ -278,4 +282,7 @@ window.addEventListener('pagehide', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) void flush()
 })
-init().then(() => createRoot(document.getElementById('root')!).render(<App />))
+init().then(() => {
+  window.studioOutput?.onClose(finish)
+  createRoot(document.getElementById('root')!).render(<App />)
+})

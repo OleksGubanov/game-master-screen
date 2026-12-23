@@ -62,6 +62,7 @@ jobs:
           export CHROMIUM_PATH="$(command -v google-chrome)"
           python tests/studio.py
           python tests/studio-fusion.py
+          python tests/stability.py
 
   build:
     needs: check
@@ -84,6 +85,8 @@ jobs:
           npm install --global "$manager"
           test "npm@$(npm --version)" = "$manager"
       - run: npm ci
+      - name: Проверить немедленное закрытие и перезапуск Electron
+        run: npm run studio:build && node tests/restart.cjs
       - name: Установщик и переносимая папка
         run: npm run build
       - name: Проверить переносимый профиль, установку, оба окна и удаление

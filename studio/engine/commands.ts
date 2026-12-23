@@ -1,9 +1,13 @@
 import { active, type Book } from '../data/model'
 import { layerList } from './layers'
-import { canUndo, flush, get, hide, say, showPoints, undo } from './session'
+import { canRedo, redo, locked, busy, switchBook, canUndo, flush, get, hide, say, showPoints, undo } from './session'
+
+import { unpack } from '../data/io'
 
 type Target = { project: string; run: string; view: string; ids: readonly string[] }
 type ParametersById = {
+  'project.import': { file: File }
+  'history.redo': {}
   'project.save': {}
   'history.undo': {}
   'screen.hide': {}
@@ -25,7 +29,7 @@ type Definition<K extends Id> = {
   hint: string
   scope: 'master' | 'both'
   save: 'now' | 'auto' | 'none'
-  history: 'push' | 'pop' | 'none'
+  history: 'push' | 'pop' | 'redo' | 'reset' | 'none'
   screen: 'sync' | 'reconcile' | 'hide' | 'none'
   prepare: (ctx: Context, command: Command<K>) => string | Action
 }
@@ -70,13 +74,27 @@ function visibility({ b }: Context, target: Command<'map.toggleVisibility'>): st
 }
 
 export const commands: { readonly [K in Id]: Definition<K> } = {
+  'project.import': {
+    title: 'Открыть копию', hint: 'Проверить архив и записать отдельный проект', scope: 'master',
+    save: 'now', history: 'reset', screen: 'hide',
+    prepare: (_, { file }) => busy() ? 'Дождитесь смены проекта' : !file ? 'Выберите архив' : async () => {
+      const result = await switchBook(() => unpack(file))
+      if (result.status === 'ok') say('Импортирована отдельная копия')
+      return result
+    },
+  },
+  'history.redo': {
+    title: 'Повторить', hint: 'Повторить отменённое изменение', scope: 'master',
+    save: 'auto', history: 'redo', screen: 'reconcile',
+    prepare: ({ modal }) => modal ? 'Закройте диалог' : canRedo() ? redo : 'Нет изменений для повтора',
+  },
   'project.save': {
     title: 'Сохранить', hint: 'Записать проект на устройстве', scope: 'master',
     save: 'now', history: 'none', screen: 'none',
     prepare: () => flush,
   },
   'history.undo': {
-    title: 'Отменить', hint: 'Восстановить предыдущий снимок книги', scope: 'master',
+    title: 'Отменить', hint: 'Отменить последнее изменение', scope: 'master',
     save: 'auto', history: 'pop', screen: 'reconcile',
     prepare: ({ modal }) => modal ? 'Закройте диалог' : canUndo() ? undo : 'Нет изменений для отмены',
   },
@@ -98,6 +116,7 @@ export const commands: { readonly [K in Id]: Definition<K> } = {
 function prepare<K extends Id>(command: Command<K>, source: CommandWindow) {
   const definition: Definition<K> = commands[command.id]
   if (source === 'player' && definition.scope !== 'both') return 'Доступно только мастеру'
+  if (definition.save === 'auto' && locked()) return 'Дождитесь окончания записи'
   return definition.prepare(get(), command)
 }
 

@@ -9,6 +9,7 @@ declare module '*.ogg' {
 declare const __VERSION__: string
 interface Window {
   studioOutput?: {
+    onClose: (fn: () => Promise<boolean>) => void
     list: () => Promise<{ displays: { id: number; name: string }[]; current: number }>
     move: (id: number) => Promise<boolean>
     full: () => Promise<void>

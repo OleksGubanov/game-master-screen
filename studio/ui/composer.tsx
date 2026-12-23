@@ -30,7 +30,7 @@ function drop(t: Composition, id: string): Composition {
 type Preview = {
   active: string
   select: (id: string) => void
-  resize: (id: string, ratio: number) => void
+  resize: (id: string, ratio: number, gesture: symbol) => void
 }
 export function Mosaic({
   t,
@@ -52,6 +52,7 @@ export function Mosaic({
       const el = e.currentTarget,
         box = el.parentElement!.getBoundingClientRect()
       el.setPointerCapture(e.pointerId)
+      const gesture = Symbol()
       el.onpointermove = (e) =>
         preview?.resize(
           t.id,
@@ -60,6 +61,7 @@ export function Mosaic({
             0.1,
             0.9,
           ),
+          gesture,
         )
       el.onlostpointercapture = () => {
         el.onpointermove = null
@@ -122,7 +124,7 @@ export function Composer({ aspect }: { aspect: string }) {
     list = zones(t),
     zone = list.find((l) => l.id === id) || list[0]
   const draft = compose(b, t)
-  function write(plan: Composition, record = true) {
+  function write(plan: Composition, record: boolean | symbol = true) {
     change((b) => {
       active(b).s.stage = plan
     }, record)
@@ -164,10 +166,10 @@ export function Composer({ aspect }: { aspect: string }) {
             preview={{
               active: zone.id,
               select: set,
-              resize: (key, ratio) =>
+              resize: (key, ratio, gesture) =>
                 write(
                   patch(t, key, (n) => ({ ...n, ratio })),
-                  false,
+                  gesture,
                 ),
             }}
           />

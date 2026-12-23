@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { produce } from 'immer'
+import { clearHistory, editBook, replay } from './history'
 import {
   active,
   asset,
@@ -114,62 +114,121 @@ export function say(toast: string) {
 export function open(modal?: Modal, detail = '') {
   update({ modal, detail })
 }
-const past: Book[] = []
-export function change(fn: (b: Book) => void, record = true) {
-  const b = produce(state.b, fn)
-  if (b === state.b) return
-  if (record) {
-    past.push(state.b)
-    if (past.length > 40) past.shift()
-  }
+export { canUndo, canRedo } from './history'
+type Result = { status: 'ok' } | { status: 'error'; reason: string; error: unknown }
+let writing: Promise<Result> | undefined
+let switching: Promise<Result> | undefined
+let committing = false
+let closing = false
+export const busy = () => !!switching || closing
+export const locked = () => committing || closing
+
+function install(b: Book) {
   if (b.mix !== state.b.mix) mixAudio(b.mix)
   update({ b, saving: 'Сохранение…' })
   clearTimeout(persistTimer)
   persistTimer = window.setTimeout(flush, 220)
 }
-export async function flush() {
-  clearTimeout(persistTimer)
-  const b = state.b
+export function change(fn: (b: Book) => void, record: boolean | symbol = true) {
+  if (locked()) return say('Дождитесь окончания записи проекта')
+  const b = editBook(state.b, fn, record)
+  if (b !== state.b) install(b)
+}
+function failure(error: unknown, reason: string): Result {
+  say(reason)
+  return { status: 'error', reason, error }
+}
+async function drain(): Promise<Result> {
   try {
-    await save(b)
-    if (b === state.b) update({ saving: 'Сохранено' })
-    return { status: 'ok' as const }
+    for (;;) {
+      const b = state.b
+      await save(b)
+      if (b !== state.b) continue
+      clearTimeout(persistTimer)
+      update({ saving: 'Сохранено' })
+      return { status: 'ok' }
+    }
   } catch (error) {
-    const reason = 'Нет доступа к хранилищу. Скачайте копию проекта'
     update({ saving: 'Ошибка записи' })
-    say(reason)
-    return { status: 'error' as const, reason, error }
+    return failure(error, 'Ошибка записи. Проверьте место на диске и повторите Ctrl+S. Скачайте копию проекта')
   }
 }
-export const canUndo = () => past.length > 0
-export function undo() {
-  const prev = past.pop()
-  if (prev) {
-    change(() => prev, false)
-    update({ focus: '', max: '', modal: undefined })
-    reconcile()
-    say('Изменение отменено')
-  }
+function persist() {
+  clearTimeout(persistTimer)
+  return writing ??= drain().finally(() => { writing = undefined })
 }
+export function flush() {
+  return switching ?? persist()
+}
+export async function finish() {
+  closing = true
+  const result = await (switching ?? persist())
+  if (result.status !== 'ok') closing = false
+  return result.status === 'ok'
+}
+function travel(forward: boolean) {
+  if (locked()) return
+  const b = replay(state.b, forward)
+  if (!b) return
+  install(b)
+  update({ focus: '', max: '', modal: undefined })
+  reconcile()
+  say(forward ? 'Изменение повторено' : 'Изменение отменено')
+}
+export const undo = () => travel(false)
+export const redo = () => travel(true)
 export async function init() {
   try {
     const b = await load()
-    if (b) state = fresh(b)
+    if (b) state = { ...fresh(b), saving: 'Сохранено' }
     else await flush()
   } catch {
-    say('Хранилище недоступно. Сохраните копию в файл')
+    update({ saving: 'Ошибка загрузки' })
+    say('Проект не открыт. Проверьте каталог проектов. Загружена отдельная демосцена')
   }
 }
-export async function switchBook(b: Book) {
-  if ((await flush()).status === 'error') return
+function release(b: Book) {
+  for (const a of b.world.assets) if (a.binary) URL.revokeObjectURL(a.src)
+}
+async function replaceBook(source: Book | (() => Promise<Book | undefined>)): Promise<Result> {
+  let next: Book | undefined
+  try {
+    next = typeof source === 'function' ? await source() : source
+    if (!next) throw Error('Missing project')
+  } catch (error) {
+    return failure(error, 'Архив повреждён или содержит неподдерживаемые данные. Проверьте источник')
+  }
+  committing = true
+  const previous = await persist()
+  if (previous.status === 'error') {
+    release(next)
+    return previous
+  }
+  try {
+    await save(next)
+  } catch (error) {
+    release(next)
+    return failure(error, 'Новый проект не записан. Освободите место и повторите. Прежний проект открыт')
+  }
   silence()
-  past.length = 0
-  for (const a of state.b.world.assets) if (a.binary) URL.revokeObjectURL(a.src)
-  state = { ...fresh(b), connected: state.connected }
+  clearHistory()
+  release(state.b)
+  state = { ...fresh(next), connected: state.connected, curtain: true, saving: 'Сохранено' }
   update({})
-  await flush()
+  return { status: 'ok' }
+}
+export function switchBook(source: Book | (() => Promise<Book | undefined>)): Promise<Result> {
+  if (busy()) return Promise.resolve(failure(null, 'Уже выполняется смена проекта'))
+  switching = replaceBook(source).finally(() => {
+    committing = false
+    switching = undefined
+    update({})
+  })
+  update({})
+  return switching
 }
 export function party(id?: string) {
+  if (busy() || (id && !state.b.runs.some(r => r.id === id))) return say('Партия недоступна')
   silence()
   hide()
   update({
@@ -183,7 +242,7 @@ export function party(id?: string) {
     elapsed: 0,
     stopwatch: 0,
   })
-  past.length = 0
+  clearHistory()
   change((b) => {
     if (!id) {
       const r = newRun(b.world.scenes[0].id, 'Партия ' + (b.runs.length + 1))
@@ -220,10 +279,11 @@ export const tree = (fn: (t: Tree) => Tree) =>
     const { layout } = active(b)
     layout.tree = fn(layout.tree)
   })
-export function journal(text: string) {
+export function journal(text: string, item?: { point: string; owner: string }) {
   if (text.trim())
     change((b) => {
       const { r, s } = active(b)
+      if (item) r.items[item.point] = item.owner
       r.notes.unshift({ id: uid(), time: stamp(), scene: s.name, text: text.trim() })
     })
 }
@@ -249,7 +309,7 @@ export function roll(sides: number, opts?: Partial<Desk['dice']> & { name?: stri
     const { r } = active(b)
     r.rolls.unshift(result)
     r.rolls.length = Math.min(100, r.rolls.length)
-  })
+  }, false)
   return result
 }
 export const resultText = (x: Roll) =>

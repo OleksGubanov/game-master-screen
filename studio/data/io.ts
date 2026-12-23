@@ -276,44 +276,94 @@ export async function unpack(f: File): Promise<Book> {
   return upgrade(b)
 }
 
-const db = new Promise<IDBDatabase>((resolve, reject) => {
-  const req = indexedDB.open('shirma-studio-1', 1)
-  req.onupgradeneeded = () => req.result.createObjectStore('projects')
-  req.onsuccess = () => resolve(req.result)
-  req.onerror = () => reject(req.error)
-})
+let connection: Promise<IDBDatabase> | undefined
+function database() {
+  return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open('shirma-studio-1', 1)
+    req.onupgradeneeded = () => req.result.createObjectStore('projects')
+    req.onsuccess = () => {
+      req.result.onclose = () => { connection = undefined }
+      req.result.onversionchange = () => { req.result.close(); connection = undefined }
+      resolve(req.result)
+    }
+    req.onerror = () => { connection = undefined; reject(req.error) }
+  })
+}
 
 const blocks = ['world', 'runs', 'current', 'desk', 'mix', 'output'] as const
+const catalog = new Map<string, string>()
 let stored: Book | undefined
-export async function load(id = localStorage.getItem('studio-id')): Promise<Book | undefined> {
+const completed = (tx: IDBTransaction) => new Promise<void>((resolve, reject) => {
+  tx.oncomplete = () => resolve()
+  tx.onabort = () => reject(tx.error ?? Error('Transaction aborted'))
+})
+
+// Enumerate section keys as well as the index, so pre-index projects remain discoverable.
+async function startup() {
+  const tx = (await database()).transaction('projects')
+  const table = tx.objectStore('projects')
+  const keys = table.getAllKeys()
+  const current = table.get('@current')
+  const names = table.getAll(IDBKeyRange.bound(['@name'], ['@name', []]))
+  await completed(tx)
+  for (const k of keys.result)
+    if (Array.isArray(k) && typeof k[0] === 'string' && k[1] === 'world')
+      catalog.set(k[0], 'Проект ' + k[0])
+  let legacy: string | null = null
+  try {
+    legacy = localStorage.getItem('studio-id')
+    for (const key of catalog.keys()) {
+      const name = localStorage.getItem('studio-book:' + key)
+      if (name) catalog.set(key, name)
+    }
+  } catch { /* The legacy mirror is optional. */ }
+  for (const item of names.result)
+    if (catalog.has(item?.id) && typeof item.name === 'string') catalog.set(item.id, item.name)
+  return [current.result, legacy, ...catalog.keys()].find(k => catalog.has(k)) as string | undefined
+}
+
+export async function load(id?: string): Promise<Book | undefined> {
+  id ??= await startup()
   if (!id) return
-  const tx = (await db).transaction('projects'),
-    table = tx.objectStore('projects')
+  const tx = (await database()).transaction('projects')
+  const table = tx.objectStore('projects')
   const req = blocks.map((key) => table.get([id, key]))
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () =>
-      resolve(
-        req[0].result
-          ? upgrade(Object.fromEntries(blocks.map((key, i) => [key, req[i].result])) as Book)
-          : undefined,
-      )
-    tx.onabort = () => reject(tx.error)
-  })
+  await completed(tx)
+  const book = Object.fromEntries(blocks.map((key, i) => [key, req[i].result])) as Book
+  if (book.world?.id !== id) throw Error('Project mismatch')
+  validate(book)
+  return upgrade(book)
 }
+
+function validate(b: Book) {
+  file.parse({ ...b, world: { ...b.world, assets: b.world.assets.map(a =>
+    a.binary instanceof Blob ? { ...a, src: '' } : a) } })
+  if (!b.runs.some(r => r.id === b.current) || !b.desk.layouts.some(l => l.id === b.desk.active) ||
+      b.runs.some(r => !b.world.scenes.some(s => s.id === r.scene))) throw Error('Broken book')
+}
+
 export async function save(b: Book) {
-  const tx = (await db).transaction('projects', 'readwrite'),
-    table = tx.objectStore('projects')
-  for (const key of blocks)
-    if (b.world.id !== stored?.world.id || stored[key] !== b[key]) table.put(b[key], [b.world.id, key])
-  await new Promise<void>((resolve, reject) => {
-    tx.oncomplete = () => resolve()
-    tx.onabort = () => reject(tx.error)
-  })
+  validate(b)
+  const { id, name } = b.world
+  const tx = (await database()).transaction('projects', 'readwrite')
+  const table = tx.objectStore('projects')
+  const done = completed(tx)
+  try {
+    for (const key of blocks)
+      if (id !== stored?.world.id || stored[key] !== b[key]) table.put(b[key], [id, key])
+    table.put({ id, name }, ['@name', id])
+    table.put(id, '@current')
+  } catch (error) {
+    tx.abort()
+    await done.catch(() => {})
+    throw error
+  }
+  await done
   stored = b
-  localStorage.setItem('studio-id', b.world.id)
-  localStorage.setItem('studio-book:' + b.world.id, b.world.name)
+  catalog.set(id, name)
+  try {
+    localStorage.setItem('studio-id', id)
+    localStorage.setItem('studio-book:' + id, name)
+  } catch { /* Committed data and authoritative index are both in IndexedDB. */ }
 }
-export const library = () =>
-  Object.keys(localStorage)
-    .filter((k) => k.startsWith('studio-book:'))
-    .map((k) => [k.slice(12), localStorage.getItem(k)!])
+export const library = () => [...catalog]
