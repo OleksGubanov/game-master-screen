@@ -240,3 +240,43 @@ test('Автозапись объединяет конкурентные зап�
   assert.equal(writes.at(-1), get().b)
   assert.equal(get().saving, 'Сохранено')
 })
+
+test('C · состав, движение и отзыв доступа пересчитывают эфир и макет по источнику', async () => {
+  for (const plan of [false, true]) {
+    const { get, active, publish, project, compose, change, moveToken, membership,
+      scene, update, execute, reveal } = await setup()
+    await execute(key)
+    change(b => { b.output.roster = true })
+    const { b } = get()
+    const { v, party } = active(b)
+    const actor = party[0]
+    const point = v.points.find(p => p.actor === actor.id)
+    publish(plan ? compose(b, { id: 'slot', kind: 'map' }) : project(b))
+    const old = get().air
+    change(b => moveToken(b, point.id, { x: 0.2, y: 0.3 }, false))
+    assert.equal(get().air.tokens.find(t => t.point === point.id).x, 0.2)
+    change(b => membership(b, actor.id, false))
+    assert.equal(get().air.tokens.length, 3)
+    assert.ok(!(get().air.cast ?? get().air.roster).some(a => a.name === actor.name))
+    publish(old)
+    assert.equal(get().air.tokens.length, 3)
+    await execute(undo)
+    assert.equal(get().curtain, true)
+    reveal()
+    assert.equal(get().air.tokens.length, 4)
+    update({ paused: true })
+    await execute(redo)
+    assert.equal(get().curtain, true)
+    reveal()
+    assert.equal(get().air.tokens.length, 3)
+    const live = get().air
+    scene(b.world.scenes[1].id)
+    change(b => membership(b, actor.id, false))
+    assert.equal(get().air, live)
+    change(b => { b.world.assets.find(a => a.id === v.image).private = true })
+    assert.equal(get().curtain, true)
+    assert.equal(get().air, undefined)
+    publish(old)
+    assert.equal(get().air, undefined)
+  }
+})

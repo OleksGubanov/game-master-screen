@@ -19,7 +19,7 @@ import { createBook } from '../data/demo'
 import { load, save } from '../data/io'
 import { mixAudio, play, silence } from './audio'
 import { inside } from './layers'
-import { hasMap, project, refresh, still, type Frame } from './frame'
+import { affected, permitted, hasMap, project, refresh, still, type Frame } from './frame'
 export type Modal =
   | 'outline'
   | 'collection'
@@ -59,6 +59,9 @@ type Session = {
   pulse: Pos[]
   playing: string[]
   connected: boolean
+  revision: number
+  confirmed?: number
+  pendingError?: boolean
   alarm: number
   stopwatch: number
   elapsed: number
@@ -81,6 +84,7 @@ function fresh(b: Book): Session {
     pulse: [],
     playing: [],
     connected: false,
+    revision: 0,
     alarm: 0,
     stopwatch: 0,
     elapsed: 0,
@@ -100,7 +104,10 @@ export function useDesk() {
   const data = useSyncExternalStore(subscribe, get)
   return { ...data, ...active(data.b), world: data.b.world, desk: data.b.desk }
 }
+let revision = 0
 export function update(patch: Partial<Session>) {
+  if ('air' in patch || 'curtain' in patch || 'connected' in patch || 'paused' in patch || 'pulse' in patch)
+    patch = { ...patch, revision: ++revision, confirmed: undefined, pendingError: false }
   state = { ...state, ...patch }
   listeners.forEach((fn) => fn())
 }
@@ -123,9 +130,9 @@ let closing = false
 export const busy = () => !!switching || closing
 export const locked = () => committing || closing
 
-function install(b: Book) {
+function install(b: Book, replaying = false) {
   if (b.mix !== state.b.mix) mixAudio(b.mix)
-  update({ b, saving: 'Сохранение…' })
+  update({ b, saving: 'Сохранение…', ...projection(b, replaying) })
   clearTimeout(persistTimer)
   persistTimer = window.setTimeout(flush, 220)
 }
@@ -170,9 +177,8 @@ function travel(forward: boolean) {
   if (locked()) return
   const b = replay(state.b, forward)
   if (!b) return
-  install(b)
+  install(b, true)
   update({ focus: '', max: '', modal: undefined })
-  reconcile()
   say(forward ? 'Изменение повторено' : 'Изменение отменено')
 }
 export const undo = () => travel(false)
@@ -214,7 +220,7 @@ async function replaceBook(source: Book | (() => Promise<Book | undefined>)): Pr
   clearHistory()
   release(state.b)
   state = { ...fresh(next), connected: state.connected, curtain: true, saving: 'Сохранено' }
-  update({})
+  update({ curtain: true })
   return { status: 'ok' }
 }
 export function switchBook(source: Book | (() => Promise<Book | undefined>)): Promise<Result> {
@@ -351,15 +357,28 @@ export function publish(frame: Frame) {
   })
   if (!state.connected) say('Кадр готов. Откройте экран игроков')
 }
-export function reconcile() {
-  const { b, air, reserve, history } = state
-  const fresh = (f?: Frame) => f && refresh(b, f)
-  update({
-    air: fresh(air),
-    reserve: fresh(reserve),
-    history: history.map(fresh).filter((f): f is Frame => !!f),
-    pulse: [],
-  })
+// Apply permission changes in the same notification as the book edit.
+// The held source can only return via refresh, even after a forced blackout.
+function projection(b: Book, replaying: boolean): Partial<Session> {
+  const { b: old, air, paused } = state
+  if (!air || !affected(old, b, air)) return {}
+  const next = refresh(b, air)
+  const blackout = { curtain: true, videoAudio: false, pulse: [] }
+  if (!next) return { ...blackout, air: undefined, paused: false }
+  if (air.kind === 'map' && air.source === active(b).v.id) {
+    next.fill = b.output.fill
+    if (next.follow !== b.output.follow) {
+      next.follow = b.output.follow
+      next.camera = project(b).camera
+    }
+  }
+  if (paused) return permitted(air, next) ? {} : blackout
+  if (replaying && !permitted(next, air)) return { ...blackout, air: next }
+  return { air: next, pulse: [] }
+}
+export function pauseScreen() {
+  if (!state.paused) return update({ paused: true, pulse: [] })
+  reveal()
 }
 export function presentMap() {
   const { air, b, curtain } = state
@@ -373,21 +392,6 @@ export function showFile(id: string, draft = false) {
   if (draft) update({ reserve: f })
   else publish(f)
 }
-export function sync(cameraOnly = false) {
-  const { air, b, paused } = state
-  if (!air || paused || air.kind !== 'map' || air.source !== active(b).v.id) return
-  const next = refresh(b, air)
-  if (!next) {
-    hide()
-    return
-  }
-  if (cameraOnly) {
-    next.follow = b.output.follow
-    next.camera = project(b).camera
-  }
-  next.fill = b.output.fill
-  update({ air: next, pulse: state.pulse.filter((p) => !next.fog.some((z) => inside(p, z))) })
-}
 let flashTimer = 0
 export function flash(ids: string[]) {
   const { air, b } = state,
@@ -397,7 +401,7 @@ export function flash(ids: string[]) {
     return
   }
   const pulse = v.points
-    .filter((p) => ids.includes(p.id))
+    .filter((p) => ids.includes(p.id) && (!p.actor || air.tokens.some(t => t.point === p.id)))
     .map((p) => {
       const { x, y } = locate(p, r)
       return { x, y }
@@ -413,13 +417,11 @@ export function showPoints(ids: readonly string[], value: boolean) {
     const { r } = active(b)
     for (const id of ids) r.visible[id] = value
   })
-  sync()
 }
 export function setCamera(cam: import('../data/model').Camera) {
   change((b) => {
     b.desk.cameras[active(b).v.id] = cam
   }, false)
-  if (state.air?.follow) sync(true)
 }
 export function startWatch() {
   update(

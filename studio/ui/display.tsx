@@ -1,7 +1,7 @@
 import { execute } from '../engine/commands'
 import { installShortcuts } from '../shortcuts'
 import { createPortal } from 'react-dom'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useEffect, useState, type ReactNode } from 'react'
 import {
   Volume2,
   Monitor,
@@ -24,14 +24,13 @@ import { allowed, channel, clamp, type Camera, type Pos } from '../data/model'
 import { project, refresh, hasMap, type Frame } from '../engine/frame'
 import {
   change,
-  hide,
+  hide, get,
   open,
   publish,
   say,
-  sync,
   update,
   useDesk,
-  reveal,
+  reveal, pauseScreen,
   showFile,
 } from '../engine/session'
 import { Mosaic, Composer } from './composer'
@@ -50,21 +49,23 @@ export function connect() {
   }
   const w = window.open('', '_blank', 'popup,width=1120,height=700')
   if (!w) return say('Разрешите открытие окна игроков')
+  hide()
   screenWindow = w
   w.document.title = 'Экран игроков'
   for (const s of document.querySelectorAll('style')) w.document.head.appendChild(s.cloneNode(true))
   w.document.body.className = 'audience'
+  w.document.body.style.visibility = 'hidden'
   w.document.body.ondblclick = () => fullscreen(w)
   installShortcuts(w, 'player', () => fullscreen(w))
-  w.addEventListener(
-    'pagehide',
-    () => {
-      screenWindow = null
-      hide()
-      update({ connected: false })
-    },
-    { once: true },
-  )
+  const disconnect = () => {
+    clearInterval(watch)
+    if (screenWindow !== w) return
+    screenWindow = null
+    hide()
+    update({ connected: false })
+  }
+  const watch = window.setInterval(() => { if (w.closed) disconnect() }, 300)
+  w.addEventListener('pagehide', disconnect, { once: true })
   update({ connected: true })
 }
 export function Plane({
@@ -175,11 +176,70 @@ export function Picture({
     </div>
   )
 }
+function useConfirmation(w: Window | null, revision: number, showing: boolean) {
+  useLayoutEffect(() => {
+    if (!w || w.closed) return
+    const body = w.document.body
+    const current = () => w === screenWindow && !w.closed && revision === get().revision
+    if (!showing) {
+      body.style.visibility = 'hidden'
+      body.querySelectorAll('video').forEach(v => v.pause())
+      return
+    }
+    let cancelled = false
+    const timeout = window.setTimeout(() => {
+      if (current()) update({ pendingError: true })
+    }, 2000)
+    const abort = new AbortController()
+    const images = [...body.querySelectorAll('img')]
+    const videos = [...body.querySelectorAll('video')]
+    // Keep already loaded resources visible during live camera and geometry updates.
+    if (images.some(img => !img.complete || !img.naturalWidth) || videos.some(v => v.readyState < 2))
+      body.style.visibility = 'hidden'
+    const media = [...images, ...videos]
+    const ready = media.map(node => new Promise<void>((resolve, reject) => {
+      const options = { once: true, signal: abort.signal }
+      node.addEventListener('error', reject, options)
+      if (node.tagName === 'IMG') {
+        const image = node as HTMLImageElement
+        if (image.complete && !image.naturalWidth) return reject()
+        image.decode().then(resolve, reject)
+      } else {
+        const video = node as HTMLVideoElement
+        if (video.error) return reject()
+        if (video.readyState >= 2) resolve()
+        else video.addEventListener('loadeddata', () => resolve(), options)
+      }
+    }))
+    Promise.all(ready).then(() => {
+      if (cancelled || !current()) return
+      w.requestAnimationFrame(() => {
+        if (cancelled || !current()) return
+        body.style.visibility = ''
+        w.requestAnimationFrame(() => {
+          if (cancelled || !current()) return
+          clearTimeout(timeout)
+          update({ confirmed: revision, pendingError: false })
+        })
+      })
+    }).catch(() => {
+      if (cancelled || !current()) return
+      hide()
+      say('Не удалось загрузить кадр. Экран скрыт')
+    })
+    return () => {
+      cancelled = true
+      clearTimeout(timeout)
+      abort.abort()
+    }
+  }, [w, revision, showing])
+}
 export function Projection() {
-  const { air, curtain, pulse, paused, connected, b, world, videoAudio } = useDesk()
+  const { air, curtain, pulse, paused, connected, b, world, videoAudio, revision } = useDesk()
+  useConfirmation(connected ? screenWindow : null, revision, !!air && !curtain)
   const a = allowed(world, air?.source || ''),
     gain = b.mix.channels.find((c) => c.id === (a ? channel(b.mix, a) : 'video'))?.gain || 0
-  return connected && screenWindow
+  return connected && screenWindow && !screenWindow.closed
     ? createPortal(
         <Picture
           f={curtain ? undefined : air}
@@ -205,7 +265,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
     curtain,
     world,
     s,
-    videoAudio,
+    videoAudio, revision, confirmed, pendingError,
     detail,
     modal,
   } = useDesk()
@@ -230,30 +290,34 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
   }, [connected])
   useEffect(() => {
     if (!window.studioOutput) return
-    const refresh = () =>
+    let request = 0
+    const refresh = () => {
+      const id = ++request
       void window.studioOutput?.list().then((o) => {
+        if (request !== id) return
         outputs(o.displays)
         pick(o.current)
-      })
+      }).catch(() => { if (request === id) say('Не получен список дисплеев') })
+    }
     refresh()
+    const unsubscribe = window.studioOutput.monitors(refresh)
     window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
+    return () => {
+      request++
+      unsubscribe()
+      window.removeEventListener('focus', refresh)
+    }
   }, [connected])
   const active = air && !curtain ? air : undefined,
     standby = reserve && refresh(b, reserve)
   const isMap = hasMap(active, v.id)
+  const verified = connected && revision === confirmed
+  const label = !connected ? 'Кадр' : verified ? 'Эфир' : pendingError ? 'Нет подтверждения' : 'Отправлен'
   const title = active
-    ? (connected ? 'Эфир' : 'Кадр') + (active.plan ? ' · Макет' : ' · ' + active.title)
+    ? label + (active.plan ? ' · Макет' : ' · ' + active.title)
     : connected
       ? 'Чёрный экран'
       : 'Экран отключён'
-  const pause = () => {
-    if (!paused) return update({ paused: true, pulse: [] })
-    const fresh = air && refresh(b, air)
-    if (!fresh) return hide()
-    update({ paused: false, air: fresh })
-    sync(true)
-  }
   const swap = (
     <Btn
       icon={ArrowLeftRight}
@@ -278,7 +342,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
           icon={paused ? Play : Pause}
           aria-pressed={paused}
           title={paused ? 'Продолжить' : 'Пауза'}
-          onClick={pause}
+          onClick={pauseScreen}
         />
       )}
     </>
@@ -338,8 +402,8 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
     return (
       <div className="row compactCast">
         <button className="slot" title="Эфир, запас и история" onClick={() => open('stage')}>
-          {item(active, true)}
-          <span className={active && connected ? 'onAir' : ''}>
+          {item(verified ? active : undefined, true)}
+          <span className={active && verified ? 'onAir' : ''}>
             {paused && active ? 'Пауза · ' : ''}
             {title}
           </span>
@@ -375,7 +439,9 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
             value={monitor}
             onChange={async (e) => {
               const id = Number(e.target.value)
-              if (await window.studioOutput?.move(id)) pick(id)
+              hide()
+              if (await window.studioOutput?.move(id).catch(() => false)) pick(id)
+              else say('Дисплей недоступен')
             }}
           >
             <option value={0}>Автовыбор</option>
@@ -393,7 +459,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
           aria-pressed={!!active}
           onClick={() => active ? execute({ id: 'screen.hide' }) : reveal()}
         >
-          {active ? (connected ? 'Виден' : 'Кадр') : 'Скрыт'}
+          {active ? (verified ? 'Виден' : label) : 'Скрыт'}
         </Btn>
       </div>
       <div className="row wrap outputTabs">
@@ -492,7 +558,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
                 {title}
                 {paused ? ' · Пауза' : ''}
               </h4>
-              {item(active, true)}
+              {item(verified ? active : undefined, true)}
             </section>
             {swap}
             <section>
@@ -525,7 +591,6 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
                   change((b) => {
                     b.output[k] = !b.output[k]
                   })
-                  if (isMap && !paused) sync(k === 'follow')
                 }}
               >
                 {t}

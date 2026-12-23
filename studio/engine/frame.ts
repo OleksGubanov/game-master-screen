@@ -18,7 +18,7 @@ export type Frame = {
   title: string
   src: string
   roster: PublicActor[]
-  tokens: (Pos & { photo: string })[]
+  tokens: (Pos & { photo: string; point: string })[]
   fog: Geometry[]
   ink: (Geometry & { color: string })[]
   plan?: Composition
@@ -64,7 +64,7 @@ export function project(b: Book): Frame {
     if (!visible(p, r) || (p.actor && !a)) continue
     const { x, y } = locate(p, r)
     if (f.fog.some((zone) => inside({ x, y }, zone))) continue
-    f.tokens.push({ x, y, photo: a ? url(a.photo) : '' })
+    f.tokens.push({ x, y, point: p.id, photo: a ? url(a.photo) : '' })
     if (a && b.output.roster) f.roster.push({ name: a.name, photo: url(a.photo) })
   }
 
@@ -87,7 +87,7 @@ export function compose(b: Book, plan: Composition, base = project(b)): Frame {
   for (const z of zones(plan)) {
     if (z.kind !== 'asset' || !z.asset) continue
     const a = allowed(b.world, z.asset)
-    if (a && a.kind !== 'audio') frame.media[z.id] = { src: a.src, video: a.kind === 'video' }
+    if (a?.src && a.kind !== 'audio') frame.media[z.id] = { src: a.src, video: a.kind === 'video' }
   }
   if (!base.roster.length) {
     const withCast = project({ ...b, output: { ...b.output, roster: true } })
@@ -99,7 +99,7 @@ export function compose(b: Book, plan: Composition, base = project(b)): Frame {
 // Rebuild old slots with current permissions and masks, retaining the chosen camera and crop.
 export function refresh(b: Book, old: Frame): Frame | undefined {
   if (old.kind === 'text') return old
-  if (old.kind !== 'map') return allowed(b.world, old.source)?.src === old.src ? old : undefined
+  if (old.kind !== 'map') return old.src && allowed(b.world, old.source)?.src === old.src ? old : undefined
   const s = b.world.scenes.find((s) =>
     s.views.some((v) => v.id === old.source && v.image === old.background),
   )
@@ -110,9 +110,43 @@ export function refresh(b: Book, old: Frame): Frame | undefined {
     runs: b.runs.map((r) => (r.id === b.current ? { ...r, scene: s.id } : r)),
   }
   const f = project(selected)
-  if (old.src !== f.src) return
+  if ((old.background && !f.src) || old.src !== f.src) return
   f.fill = old.fill
   f.follow = old.follow
   f.camera = old.follow ? active(selected).cam : old.camera
   return old.plan ? compose(selected, old.plan, f) : f
+}
+
+// A frozen picture may keep old positions, but cannot retain withdrawn sources,
+// names, ink or tokens. Reversing the comparison detects expansion on undo.
+export function permitted(picture: Frame, permissions: Frame) {
+  const includes = (items: PublicActor[], allowed: PublicActor[]) =>
+    items.every(a => allowed.some(x => a.name === x.name && a.photo === x.photo))
+  return picture.src === permissions.src &&
+    permissions.fog.every(mask => picture.fog.some(old =>
+      mask.shape === old.shape && JSON.stringify(mask.path) === JSON.stringify(old.path))) &&
+    picture.tokens.every(t => permissions.tokens.some(x => x.point === t.point && x.photo === t.photo)) &&
+    picture.ink.every(line => permissions.ink.some(x => x.shape === line.shape && x.path === line.path)) &&
+    includes(picture.roster, permissions.roster) && includes(picture.cast ?? [], permissions.cast ?? []) &&
+    Object.entries(picture.media ?? {}).every(([key, item]) => permissions.media?.[key]?.src === item.src)
+}
+
+export function affected(old: Book, b: Book, frame: Frame) {
+  if (frame.kind === 'text') return false
+  if (old.world.assets !== b.world.assets) return true
+  if (frame.kind !== 'map') return false
+  const { r, v } = active(b), prior = active(old).r
+  const scene = b.world.scenes.find(s => s.views.some(x => x.id === frame.source))
+  if (!scene) return true
+  const was = old.world.scenes.find(s => s.id === scene.id)
+  if (old.world.actors !== b.world.actors || was?.actors !== scene.actors ||
+      prior.cast?.[scene.id] !== r.cast?.[scene.id]) return true
+  const view = scene.views.find(x => x.id === frame.source)!
+  if (view !== was?.views.find(x => x.id === frame.source) ||
+      prior.layers?.[view.id] !== r.layers?.[view.id]) return true
+  if (view === v && (b.output !== old.output ||
+      (frame.follow && old.desk.cameras[v.id] !== b.desk.cameras[v.id]))) return true
+  if (prior.visible === r.visible && prior.positions === r.positions) return false
+  return [...view.points, ...layerList(view, r)].some(({ id }) =>
+    prior.visible[id] !== r.visible[id] || prior.positions[id] !== r.positions[id])
 }

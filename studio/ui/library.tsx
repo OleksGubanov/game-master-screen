@@ -341,7 +341,7 @@ export function Files() {
   )
 }
 export function Card() {
-  const { focus, world, s, b, playing, edit, air, reserve, curtain, connected } = useDesk(),
+  const { focus, world, s, b, playing, edit, air, reserve, curtain, connected, confirmed, revision } = useDesk(),
     a = asset(world, focus)
   const shown = !!a && air?.source === a.id && !curtain,
     ready = !!a && reserve?.source === a.id
@@ -373,7 +373,7 @@ export function Card() {
             aria-pressed={shown}
             onClick={() => (shown ? execute({ id: 'screen.hide' }) : showFile(a.id))}
           >
-            {shown ? (connected ? 'В эфире' : 'В кадре') : 'В эфир'}
+            {shown ? (connected && confirmed === revision ? 'В эфире' : 'В кадре') : 'В эфир'}
           </Btn>
           <Btn
             icon={Copy}

@@ -45,7 +45,6 @@ import {
   open,
   say,
   setCamera,
-  sync,
   presentMap,
   update,
   useDesk,
@@ -98,11 +97,11 @@ function valid(shape: Shape, pts: Pos[], fog: boolean) {
   )
 }
 export function MapArea() {
-  const { v, r } = useDesk()
-  return <Board key={r.id + v.id} />
+  const { v, r, world } = useDesk()
+  return <Board key={[world.id, r.id, v.id].join(':')} />
 }
 function Board() {
-  const { s, v, cam, world, r, focus, edit, air, curtain, b, connected } = useDesk(),
+  const { s, v, cam, world, r, focus, edit, air, curtain, b, connected, confirmed, revision } = useDesk(),
     src = asset(world, v.image)?.src || ''
   const [tool, choose] = useState<Tool>('hand'),
     [drag, move] = useState<Drag>(),
@@ -144,7 +143,6 @@ function Board() {
       list.push(l)
     })
     update({ focus: l.id })
-    sync()
     set('hand')
   }
   useEffect(() => {
@@ -284,11 +282,11 @@ function Board() {
       return
     }
     if (id) {
-      const point = v.points.find((p) => p.id === id)!
+      const point = v.points.find((p) => p.id === id)
+      if (!point) return say('Объект больше не существует')
       if (changed) {
         if (!edit && !point.actor) return say('Для переноса улики включите правку')
         change((b) => moveToken(b, id, p, edit))
-        sync()
         return
       }
       update({ focus: point.actor || id })
@@ -336,7 +334,6 @@ function Board() {
             change((b) => {
               active(b).v.grid = !v.grid
             })
-            sync()
           }}
         />
         <Btn
@@ -353,7 +350,7 @@ function Board() {
           }
           onClick={() => live ? execute({ id: 'screen.hide' }) : presentMap()}
         >
-          {live ? (air?.plan ? 'В макете' : connected ? 'В эфире' : 'В кадре') : 'Показать'}
+          {live ? (air?.plan ? 'В макете' : connected && confirmed === revision ? 'В эфире' : 'В кадре') : 'Показать'}
         </Btn>
       </div>
       {draw && (
@@ -634,7 +631,6 @@ function Board() {
             change((b) => {
               b.output.follow = !b.output.follow
             })
-            sync(true)
           }}
         >
           Моя камера
@@ -685,7 +681,6 @@ export function PointEditor() {
       delete r.positions[a.id]
     })
     update({ modal: undefined, focus: a.id })
-    sync()
   }
   return (
     <Modal title={p?.name || 'Новая точка'}>
@@ -849,9 +844,14 @@ export function PointEditor() {
                   change((b) => {
                     const { s, v } = active(b)
                     v.points = v.points.filter((x) => x.id !== p.id)
+                    for (const run of b.runs) {
+                      delete run.positions[p.id]
+                      delete run.visible[p.id]
+                      delete run.items[p.id]
+                    }
                     for (const block of s.blocks) if (block.point === p.id) delete block.point
                   })
-                  open()
+                  update({ focus: '', modal: undefined })
                 }}
               />
             )}

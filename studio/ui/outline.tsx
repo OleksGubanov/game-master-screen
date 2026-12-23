@@ -29,7 +29,6 @@ import {
   open,
   update,
   flash,
-  sync,
   view,
   setCamera,
 } from '../engine/session'
@@ -118,7 +117,6 @@ export function mutateLayer(l: Layer, edit: (l: Layer) => void) {
     const item = writable(b, l).find((x) => x.id === l.id)
     if (item) edit(item)
   })
-  sync()
 }
 export function LayerFields({ l }: { l: Layer }) {
   const { v, r, edit } = useDesk(),
@@ -218,7 +216,6 @@ export function LayerFields({ l }: { l: Layer }) {
                   writable(b, l).push(next)
                 })
                 update({ focus: next.id })
-                sync()
               }}
             >
               Копия
@@ -233,13 +230,12 @@ export function LayerFields({ l }: { l: Layer }) {
                 }
                 change((b) => {
                   const a = writable(b, l)
-                  a.splice(
-                    a.findIndex((x) => x.id === l.id),
-                    1,
-                  )
+                  const index = a.findIndex(x => x.id === l.id)
+                  if (index < 0) return
+                  a.splice(index, 1)
+                  for (const run of b.runs) delete run.visible[l.id]
                 })
                 update({ focus: '' })
-                sync()
               }}
             >
               {armed ? 'Подтвердить' : 'Удалить'}
@@ -251,7 +247,7 @@ export function LayerFields({ l }: { l: Layer }) {
   )
 }
 export function Index() {
-  const { b, s, v, world, edit, r, focus, air, curtain, modal, connected, paused } = useDesk(),
+  const { b, s, v, world, edit, r, focus, air, curtain, modal, connected, paused, confirmed, revision } = useDesk(),
     [q, set] = useState('')
   const layers = layerList(v, r),
     zones = masks(v, r)
@@ -294,7 +290,6 @@ export function Index() {
             change((b) => {
               active(b).v.grid = !v.grid
             })
-            sync()
           }}
         />
       </div>
@@ -302,7 +297,7 @@ export function Index() {
         {hasMap(air, v.id) && !curtain
           ? paused
             ? 'Пауза'
-            : connected
+            : connected && confirmed === revision
               ? 'В эфире'
               : 'В кадре'
           : 'Подготовка вида'}{' '}

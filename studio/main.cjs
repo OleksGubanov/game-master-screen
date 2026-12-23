@@ -45,7 +45,8 @@ app.whenReady().then(() => {
     webPreferences: { ...webPreferences, preload: path.join(__dirname, 'preload.cjs') },
   })
   let player,
-    preferred = 0
+    preferred = 0,
+    displayedOn
   const target = () =>
     screen
       .getAllDisplays()
@@ -71,6 +72,7 @@ app.whenReady().then(() => {
     const d = target()
     if (d && player && !player.isDestroyed()) {
       player.setFullScreen(false)
+      displayedOn = d.id
       player.setBounds(d.bounds)
       player.setFullScreen(true)
     }
@@ -80,9 +82,15 @@ app.whenReady().then(() => {
     if (e.sender === main.webContents && player && !player.isDestroyed())
       player.setFullScreen(!player.isFullScreen())
   })
+  const monitorsChanged = () => {
+    if (!main.isDestroyed()) main.webContents.send('displays-changed')
+  }
+  screen.on('display-added', monitorsChanged)
+  screen.on('display-metrics-changed', monitorsChanged)
   screen.on('display-removed', (_e, display) => {
     if (preferred === display.id) preferred = 0
-    if (player && !player.isDestroyed()) player.close()
+    monitorsChanged()
+    if (displayedOn === display.id && player && !player.isDestroyed()) player.destroy()
   })
   let ready = false, waiting = false, approved = false
   ipcMain.on('close-ready', e => {
@@ -112,7 +120,7 @@ app.whenReady().then(() => {
   })
   setup(main)
   main.webContents.setWindowOpenHandler(({ url }) => {
-    if (url !== 'about:blank') return { action: 'deny' }
+    if (url !== 'about:blank' || (player && !player.isDestroyed())) return { action: 'deny' }
     const second = target()
     return {
       action: 'allow',
@@ -126,6 +134,16 @@ app.whenReady().then(() => {
   })
   main.webContents.on('did-create-window', (win) => {
     player = win
+    displayedOn = target()?.id ?? screen.getDisplayMatching(win.getBounds()).id
+    win.on('moved', () => {
+      if (player === win && !win.isDestroyed()) displayedOn = screen.getDisplayMatching(win.getBounds()).id
+    })
+    win.webContents.on('render-process-gone', () => {
+      if (!win.isDestroyed()) win.destroy()
+    })
+    win.on('unresponsive', () => {
+      if (!win.isDestroyed()) win.destroy()
+    })
     win.on('closed', () => {
       if (player === win) player = undefined
     })

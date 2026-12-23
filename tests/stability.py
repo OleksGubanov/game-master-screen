@@ -70,5 +70,73 @@ with sync_playwright() as pw:
     expect(p.locator(".project")).to_contain_text("Последний фонарь")
     expect(field).to_have_value("не отправлять")
     print("OK B, rollback of either transaction, retry, isolated projects and restart")
+    show = p.get_by_title("Показать этот вид на экране игроков")
+    live = p.locator(".liveSwitch")
+    show.click()
+    expect(live).to_have_text("Кадр")
+
+    def connect():
+        with p.expect_popup() as window:
+            p.get_by_text("Открыть экран", exact=True).click()
+        q = window.value
+        q.on("pageerror", lambda e: errors.append(str(e)))
+        expect(live).to_have_text("Скрыт")
+        expect(q.locator(".surface")).to_have_count(0)
+        return q
+
+    q = connect()
+    # The portal shares the renderer. Hold image decoding beyond the ack deadline.
+    q.evaluate("""() => {
+        const original = HTMLImageElement.prototype.decode
+        let resume
+        const pending = new Promise(ok => resume = ok)
+        HTMLImageElement.prototype.decode = function() { return pending.then(() => original.call(this)) }
+        window.resume = () => { HTMLImageElement.prototype.decode = original; resume() }
+    }""")
+    live.click()
+    expect(live).to_have_text("Отправлен")
+    expect(live).to_have_text("Нет ответа")
+    expect(q.locator(".picture")).to_be_hidden()
+    p.keyboard.press("Alt+h")
+    q.evaluate("resume()")
+    p.wait_for_timeout(250)
+    expect(q.locator(".surface")).to_have_count(0)
+    live.click()
+    expect(live).to_have_text("Эфир")
+    expect(q.locator(".publicToken")).to_have_count(4)
+    p.get_by_title("Эфир, запас и история").click()
+    p.locator("dialog").get_by_text("Участники", exact=True).click()
+    p.keyboard.press("Escape")
+    expect(q.locator("body")).to_contain_text("Эйра")
+
+    def toggle():
+        p.get_by_text("Состав", exact=True).first.click()
+        p.locator("dialog button").filter(has_text="Эйра").click()
+        p.keyboard.press("Escape")
+
+    toggle()
+    expect(q.locator(".publicToken")).to_have_count(3)
+    expect(q.locator("body")).not_to_contain_text("Эйра")
+    expect(live).to_have_text("Эфир")
+    expect(p.locator(".broadcast .publicToken").first).to_be_visible()
+    p.keyboard.press("Control+z")
+    expect(q.locator(".surface")).to_have_count(0)
+    live.click()
+    expect(q.locator(".publicToken")).to_have_count(4)
+    p.get_by_title("Пауза", exact=True).first.click()
+    toggle()
+    expect(q.locator(".surface")).to_have_count(0)
+    live.click()
+    expect(q.locator(".publicToken")).to_have_count(3)
+    q.close()
+    expect(p.get_by_text("Без второго экрана", exact=True)).to_be_visible()
+    q = connect()
+    live.click()
+    expect(q.locator(".publicToken")).to_have_count(3)
+    expect(q.locator("body")).not_to_contain_text("Эйра")
+    q.keyboard.press("Alt+h")
+    q.keyboard.press("Alt+h")
+    expect(q.locator(".surface")).to_have_count(0)
+    print("OK C, delayed decode, timeout, revocation during pause, undo, black reconnect")
     assert not errors, errors
     browser.close()

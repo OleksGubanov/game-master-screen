@@ -168,7 +168,8 @@ function Dialog() {
   }
 }
 function App() {
-  const { world, edit, modal, s, air, curtain, saving, toast, connected, alarm } = useDesk()
+  const { world, edit, modal, s, air, curtain, saving, toast, connected, alarm, revision, confirmed, pendingError } = useDesk()
+  const verified = connected && revision === confirmed
   useEffect(() => {
     if (!alarm) return
     const t = setTimeout(
@@ -225,11 +226,11 @@ function App() {
           <Btn
             icon={air && !curtain ? Monitor : MonitorOff}
             aria-pressed={!!air && !curtain}
-            className={'liveSwitch ' + (air && !curtain ? 'onAir' : '')}
+            className={'liveSwitch ' + (air && !curtain && verified ? 'onAir' : '')}
             title={air ? (curtain ? 'Вернуть кадр' : 'Скрыть экран игроков · Alt+H') : 'Настроить показ'}
             onClick={() => !air ? open('stage') : curtain ? reveal() : execute({ id: 'screen.hide' })}
           >
-            {air && !curtain ? (connected ? 'Эфир' : 'Кадр') : 'Скрыт'}
+            {air && !curtain ? (!connected ? 'Кадр' : verified ? 'Эфир' : pendingError ? 'Нет ответа' : 'Отправлен') : 'Скрыт'}
           </Btn>
         </div>
       </div>
