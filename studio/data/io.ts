@@ -1,7 +1,9 @@
+import { checkLinks, InvalidBook } from './integrity'
+import { log } from '../engine/diagnostics'
 import { Zip, ZipPassThrough, unzipSync, strFromU8, strToU8 } from 'fflate'
 import { z } from 'zod'
 import { upgrade } from './upgrade'
-import { active, uid, type Book, type Tree, type Asset, type Composition } from './model'
+import { uid, type Book, type Tree, type Asset, type Composition } from './model'
 
 const id = z
   .string()
@@ -250,8 +252,11 @@ export async function unpack(f: File): Promise<Book> {
   let size = 0,
     count = 0
   if (f.size > 768 * 1024 ** 2) throw Error('Слишком большой архив')
+  const entries = new Set<string>()
   const files = unzipSync(new Uint8Array(await f.arrayBuffer()), {
     filter(e) {
+      if (entries.has(e.name)) throw Error('Повтор секции архива')
+      entries.add(e.name)
       if ((size += e.originalSize) > 1024 ** 3 || ++count > 5000) throw Error('Превышен размер проекта')
       return true
     },
@@ -261,10 +266,6 @@ export async function unpack(f: File): Promise<Book> {
     throw Error('Неизвестный формат')
   const result = Object.fromEntries(Object.keys(file.shape).map((key) => [key, read(key + '.json')]))
   const b: Book = file.parse(result)
-  if (!b.desk.layouts.some((l) => l.id === b.desk.active) || !b.runs.some((r) => r.id === b.current))
-    throw Error('Не найдена партия или раскладка')
-  if (!b.runs.every((r) => b.world.scenes.some((s) => s.id === r.scene)) || !active(b).layout)
-    throw Error('Нарушены связи')
   for (const a of b.world.assets) {
     const payload = files['audio/' + a.id]
     if (!payload || a.kind !== 'audio') continue
@@ -272,31 +273,43 @@ export async function unpack(f: File): Promise<Book> {
     if (!/^audio\/[a-z0-9.+-]+$/i.test(type)) throw Error('Неизвестный формат аудио')
     a.binary = new Blob([new Uint8Array(payload)], { type })
   }
+  checkLinks(b)
   b.world.id = uid()
   return upgrade(b)
 }
 
 let connection: Promise<IDBDatabase> | undefined
 function database() {
-  return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
+  return (connection ??= new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open('shirma-studio-1', 1)
     req.onupgradeneeded = () => req.result.createObjectStore('projects')
     req.onsuccess = () => {
-      req.result.onclose = () => { connection = undefined }
-      req.result.onversionchange = () => { req.result.close(); connection = undefined }
+      req.result.onclose = () => {
+        connection = undefined
+        stored = undefined
+      }
+      req.result.onversionchange = () => {
+        req.result.close()
+        connection = undefined
+        stored = undefined
+      }
       resolve(req.result)
     }
-    req.onerror = () => { connection = undefined; reject(req.error) }
-  })
+    req.onerror = () => {
+      connection = undefined
+      reject(req.error)
+    }
+  }))
 }
 
 const blocks = ['world', 'runs', 'current', 'desk', 'mix', 'output'] as const
 const catalog = new Map<string, string>()
 let stored: Book | undefined
-const completed = (tx: IDBTransaction) => new Promise<void>((resolve, reject) => {
-  tx.oncomplete = () => resolve()
-  tx.onabort = () => reject(tx.error ?? Error('Transaction aborted'))
-})
+const completed = (tx: IDBTransaction) =>
+  new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error ?? Error('Transaction aborted'))
+  })
 
 // Enumerate section keys as well as the index, so pre-index projects remain discoverable.
 async function startup() {
@@ -316,10 +329,16 @@ async function startup() {
       const name = localStorage.getItem('studio-book:' + key)
       if (name) catalog.set(key, name)
     }
-  } catch { /* The legacy mirror is optional. */ }
+  } catch {
+    log('storage', 'legacy-read', 'warning')
+  }
   for (const item of names.result)
     if (catalog.has(item?.id) && typeof item.name === 'string') catalog.set(item.id, item.name)
-  return [current.result, legacy, ...catalog.keys()].find(k => catalog.has(k)) as string | undefined
+  if (current.result !== undefined && !catalog.has(current.result)) log('storage', 'catalog', 'warning')
+  const known = [current.result, legacy].find((k) => catalog.has(k))
+  if (known) return known as string
+  if (catalog.size > 1) throw new InvalidBook('ambiguous-catalog')
+  return catalog.keys().next().value
 }
 
 export async function load(id?: string): Promise<Book | undefined> {
@@ -331,19 +350,35 @@ export async function load(id?: string): Promise<Book | undefined> {
   await completed(tx)
   const book = Object.fromEntries(blocks.map((key, i) => [key, req[i].result])) as Book
   if (book.world?.id !== id) throw Error('Project mismatch')
-  validate(book)
+  const warnings = validate(book)
+  if (warnings.length) issues.set(id, warnings)
   return upgrade(book)
 }
 
+const issues = new Map<string, string[]>()
+export const warningsFor = (id: string) => issues.get(id) ?? []
+
 function validate(b: Book) {
-  file.parse({ ...b, world: { ...b.world, assets: b.world.assets.map(a =>
-    a.binary instanceof Blob ? { ...a, src: '' } : a) } })
-  if (!b.runs.some(r => r.id === b.current) || !b.desk.layouts.some(l => l.id === b.desk.active) ||
-      b.runs.some(r => !b.world.scenes.some(s => s.id === r.scene))) throw Error('Broken book')
+  try {
+    // Published sections are immutable. Avoid scanning unchanged media on every journal edit.
+    for (const key of blocks) {
+      if (stored?.[key] === b[key]) continue
+      if (key === 'world') {
+        file.shape.world.parse({
+          ...b.world,
+          assets: b.world.assets.map((a) => (a.binary instanceof Blob ? { ...a, src: '' } : a)),
+        })
+      } else file.shape[key].parse(b[key])
+    }
+  } catch {
+    log('integrity', 'schema', 'error')
+    throw new InvalidBook('schema')
+  }
+  return checkLinks(b)
 }
 
 export async function save(b: Book) {
-  validate(b)
+  const warnings = validate(b)
   const { id, name } = b.world
   const tx = (await database()).transaction('projects', 'readwrite')
   const table = tx.objectStore('projects')
@@ -359,11 +394,14 @@ export async function save(b: Book) {
     throw error
   }
   await done
+  issues.set(id, warnings)
   stored = b
   catalog.set(id, name)
   try {
     localStorage.setItem('studio-id', id)
     localStorage.setItem('studio-book:' + id, name)
-  } catch { /* Committed data and authoritative index are both in IndexedDB. */ }
+  } catch {
+    log('storage', 'legacy-write', 'warning')
+  }
 }
 export const library = () => [...catalog]

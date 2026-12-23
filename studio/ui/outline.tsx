@@ -1,3 +1,4 @@
+import { fieldGesture } from './parts'
 import { execute, visibilityCommand } from '../engine/commands'
 import { hasMap } from '../engine/frame'
 import { useState } from 'react'
@@ -112,11 +113,11 @@ export function LayerEye({ l, label = false }: { l: Layer; label?: boolean }) {
     </Btn>
   )
 }
-export function mutateLayer(l: Layer, edit: (l: Layer) => void) {
+export function mutateLayer(l: Layer, edit: (l: Layer) => void, record: boolean | symbol = true) {
   change((b) => {
     const item = writable(b, l).find((x) => x.id === l.id)
     if (item) edit(item)
-  })
+  }, record)
 }
 export function LayerFields({ l }: { l: Layer }) {
   const { v, r, edit } = useDesk(),
@@ -133,7 +134,7 @@ export function LayerFields({ l }: { l: Layer }) {
           onChange={(e) =>
             mutateLayer(l, (x) => {
               x.name = e.target.value
-            })
+            }, fieldGesture(e.currentTarget))
           }
         />
         <Btn

@@ -138,3 +138,14 @@ export function Num({
     />
   )
 }
+
+// Continuous edits in a single focused field form one step, including paste.
+const fields = new WeakMap<HTMLElement, symbol>()
+export function fieldGesture(input: HTMLElement) {
+  const existing = fields.get(input)
+  if (existing) return existing
+  const gesture = Symbol()
+  fields.set(input, gesture)
+  input.addEventListener('blur', () => fields.delete(input), { once: true })
+  return gesture
+}

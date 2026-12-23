@@ -1,3 +1,4 @@
+import { log } from './diagnostics'
 import { useSyncExternalStore } from 'react'
 import { channel, clamp, type Mixer, type Asset } from '../data/model'
 type Voice = { gain: GainNode; stop: () => void; asset: Asset }
@@ -43,6 +44,7 @@ export const useSong = () =>
     () => current,
   )
 function emit(patch: Partial<Queue>) {
+  if (patch.error) log('media', 'playback', 'error')
   current = { ...current, ...patch }
   listeners.forEach((fn) => fn())
 }
@@ -123,6 +125,7 @@ export function queue(list: Asset[], index: number, mix: Mixer) {
 }
 
 export async function play(a: Asset, m: Mixer, notify: (ids: string[]) => void) {
+  if (!a.src && !['rain', 'lute', 'knock', 'thunder'].includes(a.id)) throw Error('Missing audio')
   if (voices.has(a.id)) return voices.get(a.id)!.stop()
   const c = (ctx ??= new AudioContext())
   void c.resume()

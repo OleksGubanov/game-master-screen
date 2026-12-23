@@ -1,4 +1,5 @@
 """Real IndexedDB, controlled failures, independent private and public pages."""
+import json
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -138,5 +139,46 @@ with sync_playwright() as pw:
     q.keyboard.press("Alt+h")
     expect(q.locator(".surface")).to_have_count(0)
     print("OK C, delayed decode, timeout, revocation during pause, undo, black reconnect")
+    q.close()
+    # The journal is process-local. Exercise a bad import in this renderer too.
+    p.locator(".project").click()
+    picker.set_input_files(dict(name="bad.gmsdesk", mimeType="application/zip", buffer=b"bad"))
+    expect(p.locator("dialog .danger")).to_contain_text("повреждён")
+    p.keyboard.press("Escape")
+    p.locator("dialog").wait_for(state="detached")
+    p.keyboard.press("F1")
+    with p.expect_download() as report:
+        p.get_by_text("Скачать диагностику", exact=True).click()
+    raw = report.value.path().read_text()
+    log = json.loads(raw)["entries"]
+    assert any(e["operation"] == "project.import" and e["result"] == "error" for e in log)
+    assert any(e["operation"] == "confirmation" and e["result"] == "warning" for e in log)
+    assert all(private not in raw for private in ["Эйра", "не отправлять", original, "копия проекта"])
+    p.keyboard.press("Escape")
+    p.locator("dialog").wait_for(state="detached")
+
+    # A failed legacy mirror cannot undo an IndexedDB commit.
+    p.evaluate("""() => {Storage.prototype.setItem = () => { throw new DOMException('quota','QuotaExceededError') }}""")
+    field.fill("самое новое")
+    expect(status).to_have_text("Сохранено")
+    p.reload()
+    expect(field).to_have_value("самое новое")
+    # Corrupt one required section, then open a known-good copy without overwriting it.
+    p.evaluate("""id => new Promise((resolve, reject) => {
+        const req = indexedDB.open('shirma-studio-1')
+        req.onsuccess = () => {
+            const tx = req.result.transaction('projects', 'readwrite')
+            tx.objectStore('projects').put('missing', [id, 'current'])
+            tx.onabort = reject
+            tx.oncomplete = () => resolve()
+        }
+    })""", original)
+    p.reload()
+    expect(status).to_have_text("Ошибка загрузки")
+    p.locator(".project").click()
+    p.locator("dialog button").filter(has_text="копия проекта").click()
+    expect(p.locator(".project")).to_contain_text("копия проекта")
+    expect(field).to_have_value("не отправлять")
+    print("OK diagnostic download, mirror failure, corrupt active project and recovery")
     assert not errors, errors
     browser.close()

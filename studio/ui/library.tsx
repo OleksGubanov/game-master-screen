@@ -1,4 +1,5 @@
-import { execute } from '../engine/commands'
+import { fieldGesture } from './parts'
+import { execute, sendFrame } from '../engine/commands'
 import { useRef, useState } from 'react'
 import {
   LockKeyhole,
@@ -19,14 +20,14 @@ import {
 } from 'lucide-react'
 import { active, asset, channel, makeView, type Asset } from '../data/model'
 import { createBook } from '../data/demo'
-import { library, load, media, pack } from '../data/io'
+import { warningsFor, library, load, media, pack } from '../data/io'
 import {
   change,
   get,
   open,
   party,
   say,
-  showFile,
+  prepareFile,
   sound,
   busy,
   switchBook,
@@ -49,7 +50,7 @@ export function Projects() {
           onChange={(e) =>
             change((b) => {
               b.world.name = e.target.value
-            })
+            }, fieldGesture(e.currentTarget))
           }
         />
       </Field>
@@ -84,6 +85,9 @@ export function Projects() {
       <small>
         {saving} · .gmsdesk включает все партии, секреты, файлы и раскладки.
       </small>
+      {!!warningsFor(world.id).length && (
+        <small className="danger">Проверьте связи и файлы проекта · {warningsFor(world.id).join(', ')}. Подробности в диагностике F1.</small>
+      )}
       {err && <b className="danger">{err}</b>}
       <h4>Партии этого проекта</h4>
       <div className="row wrap">
@@ -102,7 +106,7 @@ export function Projects() {
           onChange={(e) =>
             change((b) => {
               active(b).r.name = e.target.value
-            })
+            }, fieldGesture(e.currentTarget))
           }
         />
       </Field>
@@ -371,7 +375,7 @@ export function Card() {
             className={shown ? 'live' : 'accent'}
             title={shown ? 'Скрыть экран игроков' : 'Показать материал игрокам'}
             aria-pressed={shown}
-            onClick={() => (shown ? execute({ id: 'screen.hide' }) : showFile(a.id))}
+            onClick={() => (shown ? execute({ id: 'screen.hide' }) : sendFrame(b, { asset: a.id }))}
           >
             {shown ? (connected && confirmed === revision ? 'В эфире' : 'В кадре') : 'В эфир'}
           </Btn>
@@ -380,7 +384,7 @@ export function Card() {
             aria-pressed={ready}
             onClick={() => {
               if (ready) return update({ reserve: undefined })
-              showFile(a.id, true)
+              prepareFile(a.id)
               say('Подготовлено в запасе')
             }}
           >
@@ -421,7 +425,7 @@ export function Card() {
               onChange={(e) =>
                 change((b) => {
                   asset(b.world, a.id)!.name = e.target.value
-                })
+                }, fieldGesture(e.currentTarget))
               }
             />
           </Field>
@@ -431,7 +435,7 @@ export function Card() {
               onChange={(e) =>
                 change((b) => {
                   asset(b.world, a.id)!.folder = e.target.value
-                })
+                }, fieldGesture(e.currentTarget))
               }
             />
           </Field>

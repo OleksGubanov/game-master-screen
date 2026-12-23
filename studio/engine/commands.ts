@@ -1,11 +1,55 @@
-import { active, type Book } from '../data/model'
+import { active, allowed, type Book, type Composition } from '../data/model'
 import { layerList } from './layers'
-import { canRedo, redo, locked, busy, switchBook, canUndo, flush, get, hide, say, showPoints, undo } from './session'
+import { compose, hasMap, project, refresh, still, type Frame } from './frame'
+import { damage, membership, moveToken } from './game'
+import { log } from './diagnostics'
+import {
+  change,
+  pauseScreen,
+  publish,
+  resultText,
+  reveal,
+  canRedo,
+  redo,
+  locked,
+  busy,
+  switchBook,
+  canUndo,
+  flush,
+  get,
+  hide,
+  say,
+  showPoints,
+  undo,
+} from './session'
 
 import { unpack } from '../data/io'
 
-type Target = { project: string; run: string; view: string; ids: readonly string[] }
+type Location = { project: string; run: string; view: string }
+type Target = Location & { ids: readonly string[] }
+type Source =
+  'current' | 'map' | 'reserve' | { plan: Composition } | { asset: string } | { roll: string }
+let output: { open: () => void; close: () => void } | undefined
+export function bindOutput(adapter: NonNullable<typeof output>) {
+  output = adapter
+}
+export const locationOf = (b: Book): Location => ({
+  project: b.world.id,
+  run: b.current,
+  view: active(b).v.id,
+})
+export const sendFrame = (b: Book, source: Source) =>
+  execute({ id: 'screen.publish', ...locationOf(b), source })
+
 type ParametersById = {
+  'actor.adjustHP': Location & { actor: string; delta: number }
+  'scene.setMember': Location & { actor: string; include: boolean; author: boolean }
+  'map.moveToken': Location & { point: string; x: number; y: number; author: boolean }
+  'screen.publish': Location & { source: Source }
+  'screen.connect': {}
+  'screen.disconnect': {}
+  'screen.reveal': {}
+  'screen.pause': { value: boolean }
   'project.import': { file: File }
   'history.redo': {}
   'project.save': {}
@@ -30,7 +74,7 @@ type Definition<K extends Id> = {
   scope: 'master' | 'both'
   save: 'now' | 'auto' | 'none'
   history: 'push' | 'pop' | 'redo' | 'reset' | 'none'
-  screen: 'sync' | 'reconcile' | 'hide' | 'none'
+  screen: 'window' | 'publish' | 'sync' | 'reconcile' | 'hide' | 'none'
   prepare: (ctx: Context, command: Command<K>) => string | Action
 }
 
@@ -56,8 +100,6 @@ function visibility({ b }: Context, target: Command<'map.toggleVisibility'>): st
       return matches.length ? 'Проверьте совпадающие клавиши зон' : 'Назначьте клавишу в дереве карты'
     ids = [matches[0].id]
   } else {
-    if (target.project !== b.world.id || target.run !== r.id || target.view !== v.id)
-      return 'Изменился проект, партия или вид карты'
     ids = target.ids
   }
   const selected = new Set(ids)
@@ -74,41 +116,184 @@ function visibility({ b }: Context, target: Command<'map.toggleVisibility'>): st
 }
 
 export const commands: { readonly [K in Id]: Definition<K> } = {
-  'project.import': {
-    title: 'Открыть копию', hint: 'Проверить архив и записать отдельный проект', scope: 'master',
-    save: 'now', history: 'reset', screen: 'hide',
-    prepare: (_, { file }) => busy() ? 'Дождитесь смены проекта' : !file ? 'Выберите архив' : async () => {
-      const result = await switchBook(() => unpack(file))
-      if (result.status === 'ok') say('Импортирована отдельная копия')
-      return result
+  'actor.adjustHP': {
+    title: 'Изменить здоровье',
+    hint: 'Изменить хиты персонажа в партии',
+    scope: 'master',
+    save: 'auto',
+    history: 'push',
+    screen: 'none',
+    prepare: ({ b }, cmd) => {
+      const actor = b.world.actors.find((a) => a.id === cmd.actor)
+      if (!actor || !Number.isSafeInteger(cmd.delta) || !cmd.delta)
+        return 'Проверьте героя и изменение хитов'
+      return () => change((book) => damage(book, actor, cmd.delta))
     },
   },
+  'scene.setMember': {
+    title: 'Состав сцены',
+    hint: 'Включить или исключить участника',
+    scope: 'master',
+    save: 'auto',
+    history: 'push',
+    screen: 'sync',
+    prepare: ({ b, edit }, cmd) => {
+      const { s, r } = active(b)
+      if (cmd.author !== edit || !b.world.actors.some((a) => a.id === cmd.actor))
+        return 'Состав недоступен'
+      const members = edit ? s.actors : (r.cast?.[s.id] ?? s.actors)
+      if (members.includes(cmd.actor) === cmd.include) return 'Состав уже изменён'
+      return () => change((book) => membership(book, cmd.actor, edit))
+    },
+  },
+  'map.moveToken': {
+    title: 'Переместить фигуру',
+    hint: 'Завершить перенос на текущей карте',
+    scope: 'master',
+    save: 'auto',
+    history: 'push',
+    screen: 'sync',
+    prepare: ({ b, edit }, cmd) => {
+      const { v, party } = active(b)
+      const point = v.points.find((p) => p.id === cmd.point)
+      if (!point || cmd.author !== edit || (!edit && !party.some((a) => a.id === point.actor)))
+        return 'Цель или режим изменились'
+      if (![cmd.x, cmd.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) return 'Точка вне карты'
+      return () => change((book) => moveToken(book, cmd.point, { x: cmd.x, y: cmd.y }, edit))
+    },
+  },
+  'screen.connect': {
+    title: 'Открыть экран',
+    hint: 'Подключить скрытое окно или перейти к открытому',
+    scope: 'master',
+    save: 'none',
+    history: 'none',
+    screen: 'window',
+    prepare: () => (output ? output.open : 'Окно показа недоступно'),
+  },
+  'screen.disconnect': {
+    title: 'Отключить экран',
+    hint: 'Скрыть и закрыть окно игроков',
+    scope: 'master',
+    save: 'none',
+    history: 'none',
+    screen: 'hide',
+    prepare: ({ connected }) => (connected && output ? output.close : 'Экран уже отключён'),
+  },
+  'screen.reveal': {
+    title: 'Вернуть кадр',
+    hint: 'Проверить источник и снять шторку',
+    scope: 'master',
+    save: 'none',
+    history: 'none',
+    screen: 'publish',
+    prepare: ({ b, curtain, air }) =>
+      curtain && air && refresh(b, air) ? reveal : 'Нет скрытого доступного кадра',
+  },
+  'screen.pause': {
+    title: 'Пауза',
+    hint: 'Приостановить или продолжить показ',
+    scope: 'master',
+    save: 'none',
+    history: 'none',
+    screen: 'reconcile',
+    prepare: ({ air, curtain, paused }, cmd) =>
+      !curtain && air && (air.kind === 'map' || air.kind === 'video') && paused !== cmd.value
+        ? pauseScreen
+        : 'Пауза недоступна',
+  },
+  'screen.publish': {
+    title: 'Показать',
+    hint: 'Проверить публичный источник перед отправкой',
+    scope: 'master',
+    save: 'none',
+    history: 'none',
+    screen: 'publish',
+    prepare: ({ b, reserve, curtain, air }, cmd) => {
+      const { v, r } = active(b)
+      const source = cmd.source
+      if ((source === 'map' || source === 'current') && !v.image) return 'Выберите фон карты'
+      if (source === 'current' && curtain && hasMap(air, v.id) && air && refresh(b, air)) return reveal
+      let frame: Frame | undefined
+      if (source === 'reserve') frame = reserve
+      else if (source === 'current' || source === 'map') frame = project(b)
+      else if ('plan' in source) frame = compose(b, source.plan)
+      else if ('roll' in source) {
+        const roll = r.rolls.find((x) => x.id === source.roll)
+        if (roll) frame = still('text', resultText(roll))
+      } else {
+        const a = allowed(b.world, source.asset)
+        if (a?.src && a.kind !== 'audio') frame = still(a.kind, a.name, a.src, a.id)
+      }
+      if (!frame || !refresh(b, frame)) return 'Кадр недоступен. Проверьте источник'
+      const selected = frame
+      return () => publish(selected)
+    },
+  },
+  'project.import': {
+    title: 'Открыть копию',
+    hint: 'Проверить архив и записать отдельный проект',
+    scope: 'master',
+    save: 'now',
+    history: 'reset',
+    screen: 'hide',
+    prepare: (_, { file }) =>
+      busy()
+        ? 'Дождитесь смены проекта'
+        : !file
+          ? 'Выберите архив'
+          : async () => {
+              const result = await switchBook(() => unpack(file))
+              if (result.status === 'ok') say('Импортирована отдельная копия')
+              return result
+            },
+  },
   'history.redo': {
-    title: 'Повторить', hint: 'Повторить отменённое изменение', scope: 'master',
-    save: 'auto', history: 'redo', screen: 'reconcile',
-    prepare: ({ modal }) => modal ? 'Закройте диалог' : canRedo() ? redo : 'Нет изменений для повтора',
+    title: 'Повторить',
+    hint: 'Повторить отменённое изменение',
+    scope: 'master',
+    save: 'auto',
+    history: 'redo',
+    screen: 'reconcile',
+    prepare: ({ modal }) => (modal ? 'Закройте диалог' : canRedo() ? redo : 'Нет изменений для повтора'),
   },
   'project.save': {
-    title: 'Сохранить', hint: 'Записать проект на устройстве', scope: 'master',
-    save: 'now', history: 'none', screen: 'none',
+    title: 'Сохранить',
+    hint: 'Записать проект на устройстве',
+    scope: 'master',
+    save: 'now',
+    history: 'none',
+    screen: 'none',
     prepare: () => flush,
   },
   'history.undo': {
-    title: 'Отменить', hint: 'Отменить последнее изменение', scope: 'master',
-    save: 'auto', history: 'pop', screen: 'reconcile',
-    prepare: ({ modal }) => modal ? 'Закройте диалог' : canUndo() ? undo : 'Нет изменений для отмены',
+    title: 'Отменить',
+    hint: 'Отменить последнее изменение',
+    scope: 'master',
+    save: 'auto',
+    history: 'pop',
+    screen: 'reconcile',
+    prepare: ({ modal }) => (modal ? 'Закройте диалог' : canUndo() ? undo : 'Нет изменений для отмены'),
   },
   'screen.hide': {
-    title: 'Скрыть экран игроков', hint: 'Закрыть кадр и заглушить видео', scope: 'both',
-    save: 'none', history: 'none', screen: 'hide',
+    title: 'Скрыть экран игроков',
+    hint: 'Закрыть кадр и заглушить видео',
+    scope: 'both',
+    save: 'none',
+    history: 'none',
+    screen: 'hide',
     prepare: () => () => {
       hide()
       say('Экран игроков скрыт')
     },
   },
   'map.toggleVisibility': {
-    title: 'Изменить видимость', hint: 'Показать или скрыть выбранные объекты карты', scope: 'master',
-    save: 'auto', history: 'push', screen: 'sync',
+    title: 'Изменить видимость',
+    hint: 'Показать или скрыть выбранные объекты карты',
+    scope: 'master',
+    save: 'auto',
+    history: 'push',
+    screen: 'sync',
     prepare: visibility,
   },
 }
@@ -117,7 +302,13 @@ function prepare<K extends Id>(command: Command<K>, source: CommandWindow) {
   const definition: Definition<K> = commands[command.id]
   if (source === 'player' && definition.scope !== 'both') return 'Доступно только мастеру'
   if (definition.save === 'auto' && locked()) return 'Дождитесь окончания записи'
-  return definition.prepare(get(), command)
+  const ctx = get()
+  if ('project' in command) {
+    const here = locationOf(ctx.b)
+    if (command.project !== here.project || command.run !== here.run || command.view !== here.view)
+      return 'Изменился проект, партия или вид карты'
+  }
+  return definition.prepare(ctx, command)
 }
 
 export function unavailable(command: Command, source: CommandWindow = 'master') {
@@ -125,16 +316,23 @@ export function unavailable(command: Command, source: CommandWindow = 'master') 
   return typeof result === 'string' ? result : undefined
 }
 
-export async function execute(command: Command, source: CommandWindow = 'master'): Promise<CommandResult> {
+export async function execute(
+  command: Command,
+  source: CommandWindow = 'master',
+): Promise<CommandResult> {
   try {
     const action = prepare(command, source)
     if (typeof action === 'string') {
+      log('command', command.id, 'unavailable')
       say(action)
       return { status: 'unavailable', reason: action }
     }
-    return (await action()) ?? { status: 'ok' }
+    const result = (await action()) ?? { status: 'ok' as const }
+    log('command', command.id, result.status, result.status === 'error' ? result.error : undefined)
+    return result
   } catch (error) {
     const reason = 'Не удалось выполнить действие «' + (commands[command.id]?.title ?? command.id) + '»'
+    log('command', Object.hasOwn(commands, command.id) ? command.id : 'unknown', 'error', error)
     console.error(command.id, error)
     say(reason)
     return { status: 'error', reason, error }

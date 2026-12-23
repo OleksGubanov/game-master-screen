@@ -1,3 +1,4 @@
+import { fieldGesture } from './parts'
 import { useState, type PointerEvent, type DragEvent } from 'react'
 import {
   BookOpen,
@@ -134,7 +135,7 @@ export function LayoutEditor() {
           onChange={(e) =>
             change((b) => {
               active(b).layout.name = e.target.value
-            })
+            }, fieldGesture(e.currentTarget))
           }
         />
       </Field>

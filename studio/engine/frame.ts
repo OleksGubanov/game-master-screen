@@ -48,7 +48,10 @@ export function still(kind: Frame['kind'], title: string, src = '', source = '')
 }
 export function project(b: Book): Frame {
   const { v, r, cam, party } = active(b),
-    url = (id: string) => allowed(b.world, id)?.src || ''
+    url = (id: string) => {
+      const a = allowed(b.world, id)
+      return a?.kind === 'image' ? a.src : ''
+    }
   const f = still('map', v.name, url(v.image), v.id)
   f.background = v.image
   f.fog = masks(v, r)
@@ -99,7 +102,8 @@ export function compose(b: Book, plan: Composition, base = project(b)): Frame {
 // Rebuild old slots with current permissions and masks, retaining the chosen camera and crop.
 export function refresh(b: Book, old: Frame): Frame | undefined {
   if (old.kind === 'text') return old
-  if (old.kind !== 'map') return old.src && allowed(b.world, old.source)?.src === old.src ? old : undefined
+  if (old.kind !== 'map')
+    return old.src && allowed(b.world, old.source)?.src === old.src ? old : undefined
   const s = b.world.scenes.find((s) =>
     s.views.some((v) => v.id === old.source && v.image === old.background),
   )
@@ -121,32 +125,56 @@ export function refresh(b: Book, old: Frame): Frame | undefined {
 // names, ink or tokens. Reversing the comparison detects expansion on undo.
 export function permitted(picture: Frame, permissions: Frame) {
   const includes = (items: PublicActor[], allowed: PublicActor[]) =>
-    items.every(a => allowed.some(x => a.name === x.name && a.photo === x.photo))
-  return picture.src === permissions.src &&
-    permissions.fog.every(mask => picture.fog.some(old =>
-      mask.shape === old.shape && JSON.stringify(mask.path) === JSON.stringify(old.path))) &&
-    picture.tokens.every(t => permissions.tokens.some(x => x.point === t.point && x.photo === t.photo)) &&
-    picture.ink.every(line => permissions.ink.some(x => x.shape === line.shape && x.path === line.path)) &&
-    includes(picture.roster, permissions.roster) && includes(picture.cast ?? [], permissions.cast ?? []) &&
-    Object.entries(picture.media ?? {}).every(([key, item]) => permissions.media?.[key]?.src === item.src)
+    items.every((a) => allowed.some((x) => a.name === x.name && a.photo === x.photo))
+  return (
+    picture.src === permissions.src &&
+    permissions.fog.every((mask) =>
+      picture.fog.some(
+        (old) => mask.shape === old.shape && JSON.stringify(mask.path) === JSON.stringify(old.path),
+      ),
+    ) &&
+    picture.tokens.every((t) =>
+      permissions.tokens.some((x) => x.point === t.point && x.photo === t.photo),
+    ) &&
+    picture.ink.every((line) =>
+      permissions.ink.some((x) => x.shape === line.shape && x.path === line.path),
+    ) &&
+    includes(picture.roster, permissions.roster) &&
+    includes(picture.cast ?? [], permissions.cast ?? []) &&
+    Object.entries(picture.media ?? {}).every(
+      ([key, item]) => permissions.media?.[key]?.src === item.src,
+    )
+  )
 }
 
 export function affected(old: Book, b: Book, frame: Frame) {
   if (frame.kind === 'text') return false
   if (old.world.assets !== b.world.assets) return true
   if (frame.kind !== 'map') return false
-  const { r, v } = active(b), prior = active(old).r
-  const scene = b.world.scenes.find(s => s.views.some(x => x.id === frame.source))
+  const { r, v } = active(b),
+    prior = active(old).r
+  const scene = b.world.scenes.find((s) => s.views.some((x) => x.id === frame.source))
   if (!scene) return true
-  const was = old.world.scenes.find(s => s.id === scene.id)
-  if (old.world.actors !== b.world.actors || was?.actors !== scene.actors ||
-      prior.cast?.[scene.id] !== r.cast?.[scene.id]) return true
-  const view = scene.views.find(x => x.id === frame.source)!
-  if (view !== was?.views.find(x => x.id === frame.source) ||
-      prior.layers?.[view.id] !== r.layers?.[view.id]) return true
-  if (view === v && (b.output !== old.output ||
-      (frame.follow && old.desk.cameras[v.id] !== b.desk.cameras[v.id]))) return true
+  const was = old.world.scenes.find((s) => s.id === scene.id)
+  if (
+    old.world.actors !== b.world.actors ||
+    was?.actors !== scene.actors ||
+    prior.cast?.[scene.id] !== r.cast?.[scene.id]
+  )
+    return true
+  const view = scene.views.find((x) => x.id === frame.source)!
+  if (
+    view !== was?.views.find((x) => x.id === frame.source) ||
+    prior.layers?.[view.id] !== r.layers?.[view.id]
+  )
+    return true
+  if (
+    view === v &&
+    (b.output !== old.output || (frame.follow && old.desk.cameras[v.id] !== b.desk.cameras[v.id]))
+  )
+    return true
   if (prior.visible === r.visible && prior.positions === r.positions) return false
-  return [...view.points, ...layerList(view, r)].some(({ id }) =>
-    prior.visible[id] !== r.visible[id] || prior.positions[id] !== r.positions[id])
+  return [...view.points, ...layerList(view, r)].some(
+    ({ id }) => prior.visible[id] !== r.visible[id] || prior.positions[id] !== r.positions[id],
+  )
 }

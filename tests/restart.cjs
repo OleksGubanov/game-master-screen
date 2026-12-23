@@ -6,19 +6,20 @@ const path = require('node:path')
 
 async function check() {
   const profile = mkdtempSync(path.join(tmpdir(), 'studio-restart-'))
-  const launch = () => electron.launch({
-    executablePath: process.env.ELECTRON_BIN || require('electron'),
-    args: ['--disable-gpu', path.resolve('dist/studio')],
-    env: { ...process.env, SHIRMA_TEST_PROFILE: profile },
-    timeout: 20000,
-  })
+  const launch = () =>
+    electron.launch({
+      executablePath: process.env.ELECTRON_BIN || require('electron'),
+      args: ['--disable-gpu', path.resolve('dist/studio')],
+      env: { ...process.env, SHIRMA_TEST_PROFILE: profile },
+      timeout: 20000,
+    })
   let app = await launch()
   try {
     const page = await app.firstWindow()
     await page.getByTitle('−1 хит · Эйра').click()
     await page.locator('.composer textarea').fill('immediate close')
     const closed = app.waitForEvent('close', { timeout: 15000 })
-    await (await app.browserWindow(page)).evaluate(win => win.close())
+    await (await app.browserWindow(page)).evaluate((win) => win.close())
     await closed
     app = await launch()
     const reopened = await app.firstWindow()
@@ -38,7 +39,7 @@ async function check() {
     await reopened.locator('.liveSwitch').click()
     await player.waitForSelector('.publicToken')
     await reopened.locator('.liveSwitch.onAir').waitFor()
-    await (await app.browserWindow(player)).evaluate(w => w.destroy())
+    await (await app.browserWindow(player)).evaluate((w) => w.destroy())
     await reopened.getByText('Без второго экрана', { exact: true }).waitFor({ timeout: 5000 })
     const replacement = await open()
     await reopened.locator('.liveSwitch').click()
@@ -47,9 +48,50 @@ async function check() {
     await replacement.waitForSelector('.surface', { state: 'detached' })
     assert.equal(await reopened.locator('.composer textarea').inputValue(), 'immediate close')
     console.log('OK Electron · loss, manual reconnect, player blackout')
+    const original = await reopened.evaluate(() => localStorage['studio-id'])
+    await reopened.locator('.project').click()
+    await app.evaluate(({ app, session }) => {
+      session.defaultSession.once('will-download', (_, item) => {
+        item.setSavePath(app.getPath('userData') + '/import.gmsdesk')
+        item.once('done', (_, status) => {
+          global.saved = status
+        })
+      })
+    })
+    await reopened.getByText('Скачать проект').click()
+    for (let i = 0; i < 100 && !(await app.evaluate(() => global.saved)); i++)
+      await reopened.waitForTimeout(100)
+    assert.equal(await app.evaluate(() => global.saved), 'completed')
+    await reopened.evaluate(() => {
+      const read = File.prototype.arrayBuffer
+      File.prototype.arrayBuffer = async function () {
+        window.reading = true
+        await new Promise((ok) => setTimeout(ok, 600))
+        return read.call(this)
+      }
+    })
+    await reopened.locator('dialog input[type=file]').setInputFiles(path.join(profile, 'import.gmsdesk'))
+    await reopened.waitForFunction(() => window.reading)
+    const finished = app.waitForEvent('close', { timeout: 15000 })
+    await (await app.browserWindow(reopened)).evaluate((win) => win.close())
+    await finished
+    app = await launch()
+    const restored = await app.firstWindow()
+    assert.equal(await restored.locator('.composer textarea').inputValue(), 'immediate close')
+    assert.notEqual(await restored.evaluate(() => localStorage['studio-id']), original)
+    assert.equal(
+      await restored.evaluate(
+        () => Object.keys(localStorage).filter((k) => k.startsWith('studio-book:')).length,
+      ),
+      2,
+    )
+    console.log('OK Electron · close while reading archive, restart in committed copy')
   } finally {
     await app.close()
     rmSync(profile, { recursive: true, force: true, maxRetries: 3 })
   }
 }
-check().catch(error => { console.error(error); process.exitCode = 1 })
+check().catch((error) => {
+  console.error(error)
+  process.exitCode = 1
+})

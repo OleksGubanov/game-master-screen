@@ -1,3 +1,4 @@
+import { log, downloadReport } from './engine/diagnostics'
 import { createRoot } from 'react-dom/client'
 import { useEffect } from 'react'
 import {
@@ -17,7 +18,7 @@ import {
 import { execute, unavailable } from './engine/commands'
 import { installShortcuts } from './shortcuts'
 import { silence } from './engine/audio'
-import { reveal, init, open, say, update, useDesk, flush, finish } from './engine/session'
+import { init, open, say, update, useDesk, flush, finish } from './engine/session'
 import { Btn, Modal } from './ui/parts'
 import { Tabs, Workspace, Shelf, ToolEditor, LayoutEditor, AreaEditor } from './ui/layout'
 import { ActorCard, Roster } from './ui/party'
@@ -110,6 +111,7 @@ function Dialog() {
     case 'help':
       return (
         <Modal title={'Ширма · ' + __VERSION__}>
+          <Btn onClick={downloadReport}>Скачать диагностику</Btn>
           <h4>Ведение за столом</h4>
           <p>
             Нажмите флажок у абзаца, чтобы запомнить фразу. В проверке нажмите «К улике». Глаз показывает
@@ -228,7 +230,7 @@ function App() {
             aria-pressed={!!air && !curtain}
             className={'liveSwitch ' + (air && !curtain && verified ? 'onAir' : '')}
             title={air ? (curtain ? 'Вернуть кадр' : 'Скрыть экран игроков · Alt+H') : 'Настроить показ'}
-            onClick={() => !air ? open('stage') : curtain ? reveal() : execute({ id: 'screen.hide' })}
+            onClick={() => !air ? open('stage') : curtain ? execute({ id: 'screen.reveal' }) : execute({ id: 'screen.hide' })}
           >
             {air && !curtain ? (!connected ? 'Кадр' : verified ? 'Эфир' : pendingError ? 'Нет ответа' : 'Отправлен') : 'Скрыт'}
           </Btn>
@@ -275,6 +277,12 @@ function App() {
     </>
   )
 }
+window.addEventListener('error', e => {
+  if (e.target instanceof HTMLImageElement || e.target instanceof HTMLMediaElement)
+    log('media', 'load', 'error')
+  else log('runtime', 'exception', 'error', e.error)
+}, true)
+window.addEventListener('unhandledrejection', e => log('runtime', 'promise', 'error', e.reason))
 installShortcuts(window, 'master')
 window.addEventListener('pagehide', () => {
   void flush()

@@ -1,3 +1,4 @@
+import { fieldGesture } from './parts'
 import { active } from '../data/model'
 import { useEffect, useState } from 'react'
 import {
@@ -22,12 +23,11 @@ import {
 import { asset, channel, clamp, uid, type Roll, type Desk } from '../data/model'
 import { silence, useSong } from '../engine/audio'
 import { Meter, Mute, Transport, openMusic } from './music'
-import { still } from '../engine/frame'
+import { sendFrame } from '../engine/commands'
 import {
   change,
   journal,
   open,
-  publish,
   resultText,
   roll,
   say,
@@ -38,6 +38,7 @@ import {
 } from '../engine/session'
 import { Btn, Num } from './parts'
 export function Result({ x }: { x: Roll }) {
+  const { b } = useDesk()
   return (
     <div className="stack result">
       <div className="row">
@@ -53,7 +54,7 @@ export function Result({ x }: { x: Roll }) {
         </div>
       </div>
       <div className="row wrap">
-        <Btn icon={MonitorUp} onClick={() => publish(still('text', resultText(x)))}>
+        <Btn icon={MonitorUp} onClick={() => sendFrame(b, { roll: x.id })}>
           Игрокам
         </Btn>
         <Btn
@@ -313,7 +314,7 @@ export function Sound({ compact = false }: { compact?: boolean }) {
                   onChange={(e) =>
                     change((b) => {
                       b.mix.channels[i].name = e.target.value
-                    })
+                    }, fieldGesture(e.currentTarget))
                   }
                 />
                 <small>{Math.round(c.gain * 100)}%</small>

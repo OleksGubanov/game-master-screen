@@ -1,4 +1,5 @@
-import { execute } from '../engine/commands'
+import { log } from '../engine/diagnostics'
+import { execute, sendFrame, bindOutput } from '../engine/commands'
 import { installShortcuts } from '../shortcuts'
 import { createPortal } from 'react-dom'
 import { useLayoutEffect, useEffect, useState, type ReactNode } from 'react'
@@ -22,17 +23,7 @@ import {
 } from 'lucide-react'
 import { allowed, channel, clamp, type Camera, type Pos } from '../data/model'
 import { project, refresh, hasMap, type Frame } from '../engine/frame'
-import {
-  change,
-  hide, get,
-  open,
-  publish,
-  say,
-  update,
-  useDesk,
-  reveal, pauseScreen,
-  showFile,
-} from '../engine/session'
+import { change, hide, get, open, say, update, useDesk, prepareFile } from '../engine/session'
 import { Mosaic, Composer } from './composer'
 import { Drawings } from './shapes'
 import { Btn, useSize } from './parts'
@@ -42,30 +33,47 @@ export function fullscreen(w: Window = window) {
   if (w.document.fullscreenElement) void w.document.exitFullscreen()
   else void w.document.documentElement.requestFullscreen().catch(() => say('Нажмите F11 в нужном окне'))
 }
-export function connect() {
+bindOutput({
+  open: connect,
+  close: () => {
+    hide()
+    screenWindow?.close()
+  },
+})
+function connect() {
   if (screenWindow && !screenWindow.closed) {
     screenWindow.focus()
     return
   }
   const w = window.open('', '_blank', 'popup,width=1120,height=700')
-  if (!w) return say('Разрешите открытие окна игроков')
+  if (!w) throw Error('Window blocked')
   hide()
   screenWindow = w
   w.document.title = 'Экран игроков'
   for (const s of document.querySelectorAll('style')) w.document.head.appendChild(s.cloneNode(true))
   w.document.body.className = 'audience'
   w.document.body.style.visibility = 'hidden'
+  w.addEventListener('error', () => {
+    if (w === screenWindow) {
+      log('screen', 'player-error', 'error')
+      hide()
+    }
+  })
   w.document.body.ondblclick = () => fullscreen(w)
   installShortcuts(w, 'player', () => fullscreen(w))
   const disconnect = () => {
     clearInterval(watch)
     if (screenWindow !== w) return
+    log('screen', 'disconnect', 'warning')
     screenWindow = null
     hide()
     update({ connected: false })
   }
-  const watch = window.setInterval(() => { if (w.closed) disconnect() }, 300)
+  const watch = window.setInterval(() => {
+    if (w.closed) disconnect()
+  }, 300)
   w.addEventListener('pagehide', disconnect, { once: true })
+  log('screen', 'connect', 'ok')
   update({ connected: true })
 }
 export function Plane({
@@ -183,50 +191,60 @@ function useConfirmation(w: Window | null, revision: number, showing: boolean) {
     const current = () => w === screenWindow && !w.closed && revision === get().revision
     if (!showing) {
       body.style.visibility = 'hidden'
-      body.querySelectorAll('video').forEach(v => v.pause())
+      body.querySelectorAll('video').forEach((v) => v.pause())
       return
     }
     let cancelled = false
     const timeout = window.setTimeout(() => {
-      if (current()) update({ pendingError: true })
+      if (current()) {
+        log('screen', 'confirmation', 'warning')
+        update({ pendingError: true })
+      }
     }, 2000)
     const abort = new AbortController()
     const images = [...body.querySelectorAll('img')]
     const videos = [...body.querySelectorAll('video')]
     // Keep already loaded resources visible during live camera and geometry updates.
-    if (images.some(img => !img.complete || !img.naturalWidth) || videos.some(v => v.readyState < 2))
+    if (images.some((img) => !img.complete || !img.naturalWidth) || videos.some((v) => v.readyState < 2))
       body.style.visibility = 'hidden'
     const media = [...images, ...videos]
-    const ready = media.map(node => new Promise<void>((resolve, reject) => {
-      const options = { once: true, signal: abort.signal }
-      node.addEventListener('error', reject, options)
-      if (node.tagName === 'IMG') {
-        const image = node as HTMLImageElement
-        if (image.complete && !image.naturalWidth) return reject()
-        image.decode().then(resolve, reject)
-      } else {
-        const video = node as HTMLVideoElement
-        if (video.error) return reject()
-        if (video.readyState >= 2) resolve()
-        else video.addEventListener('loadeddata', () => resolve(), options)
-      }
-    }))
-    Promise.all(ready).then(() => {
-      if (cancelled || !current()) return
-      w.requestAnimationFrame(() => {
+    const ready = media.map(
+      (node) =>
+        new Promise<void>((resolve, reject) => {
+          const options = { once: true, signal: abort.signal }
+          node.addEventListener('error', reject, options)
+          if (node.tagName === 'IMG') {
+            const image = node as HTMLImageElement
+            if (image.complete && !image.naturalWidth) return reject()
+            image.decode().then(resolve, reject)
+          } else {
+            const video = node as HTMLVideoElement
+            if (video.error) return reject()
+            if (video.readyState >= 2) resolve()
+            else video.addEventListener('loadeddata', () => resolve(), options)
+          }
+        }),
+    )
+    Promise.all(ready)
+      .then(() => {
         if (cancelled || !current()) return
-        body.style.visibility = ''
         w.requestAnimationFrame(() => {
           if (cancelled || !current()) return
-          clearTimeout(timeout)
-          update({ confirmed: revision, pendingError: false })
+          body.style.visibility = ''
+          w.requestAnimationFrame(() => {
+            if (cancelled || !current()) return
+            clearTimeout(timeout)
+            if (get().pendingError) log('screen', 'confirmation', 'recovered')
+            update({ confirmed: revision, pendingError: false })
+          })
         })
       })
-    }).catch(() => {
-      if (cancelled || !current()) return
-      hide()
-      say('Не удалось загрузить кадр. Экран скрыт')
-    })
+      .catch(() => {
+        if (cancelled || !current()) return
+        hide()
+        log('media', 'projection', 'error')
+        say('Не удалось загрузить кадр. Экран скрыт')
+      })
     return () => {
       cancelled = true
       clearTimeout(timeout)
@@ -265,7 +283,10 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
     curtain,
     world,
     s,
-    videoAudio, revision, confirmed, pendingError,
+    videoAudio,
+    revision,
+    confirmed,
+    pendingError,
     detail,
     modal,
   } = useDesk()
@@ -293,11 +314,19 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
     let request = 0
     const refresh = () => {
       const id = ++request
-      void window.studioOutput?.list().then((o) => {
-        if (request !== id) return
-        outputs(o.displays)
-        pick(o.current)
-      }).catch(() => { if (request === id) say('Не получен список дисплеев') })
+      void window.studioOutput
+        ?.list()
+        .then((o) => {
+          if (request !== id) return
+          outputs(o.displays)
+          pick(o.current)
+        })
+        .catch(() => {
+          if (request === id) {
+            log('screen', 'list', 'error')
+            say('Не получен список дисплеев')
+          }
+        })
     }
     refresh()
     const unsubscribe = window.studioOutput.monitors(refresh)
@@ -312,7 +341,13 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
     standby = reserve && refresh(b, reserve)
   const isMap = hasMap(active, v.id)
   const verified = connected && revision === confirmed
-  const label = !connected ? 'Кадр' : verified ? 'Эфир' : pendingError ? 'Нет подтверждения' : 'Отправлен'
+  const label = !connected
+    ? 'Кадр'
+    : verified
+      ? 'Эфир'
+      : pendingError
+        ? 'Нет подтверждения'
+        : 'Отправлен'
   const title = active
     ? label + (active.plan ? ' · Макет' : ' · ' + active.title)
     : connected
@@ -323,7 +358,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
       icon={ArrowLeftRight}
       title={'Поменять с запасом · ' + (reserve?.title || 'пусто')}
       disabled={!standby}
-      onClick={() => standby && publish(standby)}
+      onClick={() => standby && sendFrame(b, 'reserve')}
     />
   )
   const playback = (
@@ -342,7 +377,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
           icon={paused ? Play : Pause}
           aria-pressed={paused}
           title={paused ? 'Продолжить' : 'Пауза'}
-          onClick={pauseScreen}
+          onClick={() => execute({ id: 'screen.pause', value: !paused })}
         />
       )}
     </>
@@ -352,7 +387,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
       icon={connected ? Monitor : MonitorOff}
       aria-pressed={connected}
       title={connected ? 'Перейти к окну игроков' : 'Открыть экран игроков'}
-      onClick={connect}
+      onClick={() => execute({ id: 'screen.connect' })}
     >
       {connected ? (compact ? '' : 'К окну игроков') : 'Открыть экран'}
     </Btn>
@@ -427,7 +462,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
         {connected && (
           <>
             {full}
-            <Btn icon={Square} onClick={() => screenWindow?.close()}>
+            <Btn icon={Square} onClick={() => execute({ id: 'screen.disconnect' })}>
               Отключить
             </Btn>
           </>
@@ -441,7 +476,10 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
               const id = Number(e.target.value)
               hide()
               if (await window.studioOutput?.move(id).catch(() => false)) pick(id)
-              else say('Дисплей недоступен')
+              else {
+                log('screen', 'move', 'error')
+                say('Дисплей недоступен')
+              }
             }}
           >
             <option value={0}>Автовыбор</option>
@@ -457,7 +495,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
           disabled={!air}
           title={active ? 'Скрыть у игроков' : 'Вернуть кадр'}
           aria-pressed={!!active}
-          onClick={() => active ? execute({ id: 'screen.hide' }) : reveal()}
+          onClick={() => (active ? execute({ id: 'screen.hide' }) : execute({ id: 'screen.reveal' }))}
         >
           {active ? (verified ? 'Виден' : label) : 'Скрыт'}
         </Btn>
@@ -490,7 +528,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
             {allowed(world, s.art) && (
               <Btn
                 onClick={() => {
-                  showFile(s.art, true)
+                  prepareFile(s.art)
                   set('live')
                 }}
               >
@@ -538,7 +576,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
                 key={a.id}
                 aria-pressed={standby?.source === a.id}
                 onClick={() => {
-                  showFile(a.id, true)
+                  prepareFile(a.id)
                   set('live')
                 }}
               >
@@ -601,16 +639,16 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
             <Btn icon={Map} className="primary" onClick={() => update({ reserve: project(b) })}>
               В запас · {v.name}
             </Btn>
-            {allowed(world, s.art) && <Btn onClick={() => showFile(s.art, true)}>В запас · обложка</Btn>}
+            {allowed(world, s.art) && <Btn onClick={() => prepareFile(s.art)}>В запас · обложка</Btn>}
             {!isMap && v.image && (
-              <Btn icon={Radio} onClick={() => publish(project(b))}>
+              <Btn icon={Radio} onClick={() => sendFrame(b, 'map')}>
                 В эфир · {v.name}
               </Btn>
             )}
           </div>
           <small>
             {isMap
-              ? 'Изменения карты видны в эфире, кроме режима паузы.'
+              ? 'Без паузы изменения карты передаются в окно игроков.'
               : 'Настройки для следующего показа карты.'}{' '}
             Смена меняет кадры местами. Новое видео без звука.
           </small>

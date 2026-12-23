@@ -9,6 +9,8 @@ const bundle = build({
     export * from './studio/engine/commands'
     export * from './studio/engine/session'
     export * from './studio/engine/game'
+    export * from './studio/engine/diagnostics'
+    export * from './studio/data/integrity'
     export {createBook} from './studio/data/demo'
     export { active } from './studio/data/model'
     export { project, compose } from './studio/engine/frame'
@@ -23,7 +25,7 @@ const bundle = build({
         export async function save(b) { writes.push(b) }` }))
     },
   }],
-  banner: { js: 'const window = { setTimeout: () => 0 }' },
+  banner: { js: 'const window = { setTimeout: () => 0 }; const __VERSION__ = "test"' },
   loader: { '.ogg': 'dataurl', '.webp': 'dataurl' },
   write: false, bundle: true, platform: 'node', format: 'esm',
 }).then(({ outputFiles }) => 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
@@ -279,4 +281,93 @@ test('C · состав, движение и отзыв доступа пере�
     publish(old)
     assert.equal(get().air, undefined)
   }
+})
+
+test('Реестр · быстрые хиты, перенос, повтор исключения, исчезнувшая цель и чужой вид', async () => {
+  const { get, active, locationOf, execute, change, scene } = await setup()
+  const { b } = get()
+  const { party, v } = active(b)
+  const actor = party[0].id
+  const point = v.points.find(p => p.actor === actor).id
+  const location = locationOf(b)
+  const hit = { id: 'actor.adjustHP', ...location, actor, delta: -1 }
+  const step = { id: 'map.moveToken', ...location, point, author: false, x: 0.11, y: 0.42 }
+  const member = { id: 'scene.setMember', ...location, actor, author: false, include: false }
+  await Promise.all(Array.from({ length: 6 }, () => execute(hit)))
+  assert.equal(active(get().b).r.hp[actor], party[0].hp - 6)
+  assert.equal((await execute({ ...step, x: Infinity })).status, 'unavailable')
+  assert.equal((await execute(step)).status, 'ok')
+  await execute(undo)
+  assert.equal(active(get().b).r.positions[point], undefined)
+  await execute(redo)
+  assert.equal(active(get().b).r.positions[point].y, step.y)
+  assert.equal((await execute(member)).status, 'ok')
+  assert.equal((await execute(member)).status, 'unavailable')
+  assert.equal((await execute(step)).status, 'unavailable')
+  assert.equal((await execute({ ...member, include: true })).status, 'ok')
+  change(book => { active(book).v.points = active(book).v.points.filter(p => p.id !== point) })
+  assert.equal((await execute(step)).status, 'unavailable')
+  scene(b.world.scenes[1].id)
+  assert.equal((await execute(hit)).status, 'unavailable')
+})
+
+test('Реестр · права окна, запрет приватного материала и возврат только по команде', async () => {
+  const { get, commands, locationOf, execute, sendFrame, change, bindOutput } = await setup()
+  for (const id of Object.keys(commands).filter(id => id !== hide.id))
+    assert.equal((await execute({ id }, 'player')).status, 'unavailable')
+  let opened = false
+  bindOutput({ open: () => { opened = true }, close: () => {} })
+  await execute({ id: 'screen.connect' })
+  assert.ok(opened)
+  const { b } = get()
+  change(book => { book.world.assets.find(a => a.id === 'inn').private = true })
+  assert.equal((await sendFrame(b, { asset: 'inn' })).status, 'unavailable')
+  assert.equal((await sendFrame(b, { roll: 'missing' })).status, 'unavailable')
+  const command = { id: 'screen.publish', ...locationOf(b), source: 'map' }
+  assert.equal((await execute({ ...command, project: 'old' })).status, 'unavailable')
+  await execute(command)
+  await execute(hide)
+  await execute(hide)
+  assert.equal(get().curtain, true)
+  assert.equal((await execute({ id: 'screen.reveal' })).status, 'ok')
+  assert.equal(get().curtain, false)
+})
+
+test('Целостность · дубликаты и повреждённое прохождение запрещены, необязательные связи сохранены', async () => {
+  const { createBook, checkLinks, active, InvalidBook } = await setup()
+  const book = createBook()
+  assert.deepEqual(checkLinks(book), [])
+  for (const corrupt of [
+    b => { b.current = 'missing' },
+    b => { b.runs[0].scene = 'missing' },
+    b => { b.world.actors[0].hp = -1 },
+    b => { b.world.scenes.push(b.world.scenes[0]) },
+    b => { active(b).v.points.push(active(b).v.points[0]) },
+    b => { active(b).s.actors.push(active(b).s.actors[0]) },
+    b => { active(b).r.layers = { [active(b).v.id]: active(b).v.layers } },
+  ]) {
+    const b = createBook()
+    corrupt(b)
+    assert.throws(() => checkLinks(b), InvalidBook)
+  }
+  const { s, r, v } = active(book)
+  s.sounds.push('absent')
+  s.actors.push('orphan')
+  v.points[0].to = 'deleted'
+  r.hp[s.actors[0]] = -1
+  const before = structuredClone(book)
+  assert.deepEqual(checkLinks(book).sort(), ['hp-range', 'missing-actor', 'missing-media', 'missing-view'])
+  assert.deepEqual(book, before)
+})
+
+test('Диагностика · кольцевой предел, код отказа и отсутствие заметок, имён и путей', async () => {
+  const { log, report, execute } = await setup()
+  for (let i = 0; i < 250; i++) log('storage', 'save', 'ok')
+  const error = new DOMException('SECRET/location', 'QuotaExceededError')
+  await execute({ id: 'project.import', file: { read() { throw error } } })
+  const json = report()
+  const { entries } = JSON.parse(json)
+  assert.equal(entries.length, 200)
+  assert.ok(entries.some(e => e.code === 'QuotaExceededError'))
+  assert.doesNotMatch(json, /SECRET|location|Эйра|Последний фонарь/)
 })

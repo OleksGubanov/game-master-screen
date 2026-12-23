@@ -1,3 +1,5 @@
+import { InvalidBook } from '../data/integrity'
+import { log } from './diagnostics'
 import { useSyncExternalStore } from 'react'
 import { clearHistory, editBook, replay } from './history'
 import {
@@ -106,7 +108,13 @@ export function useDesk() {
 }
 let revision = 0
 export function update(patch: Partial<Session>) {
-  if ('air' in patch || 'curtain' in patch || 'connected' in patch || 'paused' in patch || 'pulse' in patch)
+  if (
+    'air' in patch ||
+    'curtain' in patch ||
+    'connected' in patch ||
+    'paused' in patch ||
+    'pulse' in patch
+  )
     patch = { ...patch, revision: ++revision, confirmed: undefined, pendingError: false }
   state = { ...state, ...patch }
   listeners.forEach((fn) => fn())
@@ -127,6 +135,7 @@ let writing: Promise<Result> | undefined
 let switching: Promise<Result> | undefined
 let committing = false
 let closing = false
+let fallback: Book | undefined
 export const busy = () => !!switching || closing
 export const locked = () => committing || closing
 
@@ -134,7 +143,9 @@ function install(b: Book, replaying = false) {
   if (b.mix !== state.b.mix) mixAudio(b.mix)
   update({ b, saving: 'Сохранение…', ...projection(b, replaying) })
   clearTimeout(persistTimer)
-  persistTimer = window.setTimeout(flush, 220)
+  // Reading a file can outlast the debounce and then fail. Keep the original
+  // book's timer independent until the commit phase takes ownership of it.
+  persistTimer = window.setTimeout(persist, 220)
 }
 export function change(fn: (b: Book) => void, record: boolean | symbol = true) {
   if (locked()) return say('Дождитесь окончания записи проекта')
@@ -152,19 +163,31 @@ async function drain(): Promise<Result> {
       await save(b)
       if (b !== state.b) continue
       clearTimeout(persistTimer)
+      log('storage', 'save', state.saving === 'Ошибка записи' ? 'recovered' : 'ok')
       update({ saving: 'Сохранено' })
       return { status: 'ok' }
     }
   } catch (error) {
+    log('storage', 'save', 'error', error)
     update({ saving: 'Ошибка записи' })
-    return failure(error, 'Ошибка записи. Проверьте место на диске и повторите Ctrl+S. Скачайте копию проекта')
+    if (error instanceof InvalidBook)
+      return failure(error, 'Ошибка данных. Отмените последнее изменение или скачайте копию проекта')
+    return failure(
+      error,
+      'Ошибка записи. Проверьте место на диске и повторите Ctrl+S. Скачайте копию проекта',
+    )
   }
 }
 function persist() {
   clearTimeout(persistTimer)
-  return writing ??= drain().finally(() => { writing = undefined })
+  if (state.b === fallback) return Promise.resolve<Result>({ status: 'ok' })
+  return (writing ??= drain().finally(() => {
+    writing = undefined
+  }))
 }
 export function flush() {
+  if (state.b === fallback && !switching)
+    return Promise.resolve(failure(null, 'Исходный проект не открыт. Выберите исправную копию'))
   return switching ?? persist()
 }
 export async function finish() {
@@ -188,7 +211,9 @@ export async function init() {
     const b = await load()
     if (b) state = { ...fresh(b), saving: 'Сохранено' }
     else await flush()
-  } catch {
+  } catch (error) {
+    fallback = state.b
+    log('storage', 'load', 'error', error)
     update({ saving: 'Ошибка загрузки' })
     say('Проект не открыт. Проверьте каталог проектов. Загружена отдельная демосцена')
   }
@@ -202,6 +227,7 @@ async function replaceBook(source: Book | (() => Promise<Book | undefined>)): Pr
     next = typeof source === 'function' ? await source() : source
     if (!next) throw Error('Missing project')
   } catch (error) {
+    log('import', 'read', 'error', error)
     return failure(error, 'Архив повреждён или содержит неподдерживаемые данные. Проверьте источник')
   }
   committing = true
@@ -213,11 +239,16 @@ async function replaceBook(source: Book | (() => Promise<Book | undefined>)): Pr
   try {
     await save(next)
   } catch (error) {
+    log('storage', 'switch', 'error', error)
     release(next)
+    if (error instanceof InvalidBook)
+      return failure(error, 'Нарушена целостность проекта. Прежняя копия сохранена')
     return failure(error, 'Новый проект не записан. Освободите место и повторите. Прежний проект открыт')
   }
   silence()
   clearHistory()
+  log('storage', 'switch', 'ok')
+  fallback = undefined
   release(state.b)
   state = { ...fresh(next), connected: state.connected, curtain: true, saving: 'Сохранено' }
   update({ curtain: true })
@@ -234,7 +265,8 @@ export function switchBook(source: Book | (() => Promise<Book | undefined>)): Pr
   return switching
 }
 export function party(id?: string) {
-  if (busy() || (id && !state.b.runs.some(r => r.id === id))) return say('Партия недоступна')
+  if (busy() || (id && !state.b.runs.some((r) => r.id === id))) return say('Партия недоступна')
+  log('storage', 'party', 'ok')
   silence()
   hide()
   update({
@@ -259,6 +291,7 @@ export function party(id?: string) {
   }, false)
 }
 export function scene(id: string) {
+  if (locked() || !state.b.world.scenes.some((s) => s.id === id)) return say('Сцена недоступна')
   change((b) => {
     const { r } = active(b)
     r.scene = id
@@ -266,15 +299,18 @@ export function scene(id: string) {
     r.round = 0
   })
   update({ focus: '', modal: undefined })
+  log('screen', 'scene', 'ok')
   if (state.air) say('Сцена изменена. У игроков прежний кадр')
 }
 export function view(id: string) {
+  if (locked() || !active(state.b).s.views.some((v) => v.id === id)) return say('Вид недоступен')
   change((b) => {
     b.desk.view[active(b).s.id] = id
   }, false)
   update({ focus: '', modal: undefined })
 }
 export function layout(id: string) {
+  if (locked() || !state.b.desk.layouts.some((l) => l.id === id)) return say('Раскладка недоступна')
   change((b) => {
     b.desk.active = id
   }, false)
@@ -328,9 +364,10 @@ export const resultText = (x: Roll) =>
 export function sound(id: string) {
   const a = asset(state.b.world, id)
   if (a?.kind === 'audio')
-    void play(a, state.b.mix, (playing) => update({ playing })).catch(() =>
-      say('Не удалось воспроизвести файл'),
-    )
+    void play(a, state.b.mix, (playing) => update({ playing })).catch((error) => {
+      log('media', 'audio', 'error', error)
+      say('Не удалось воспроизвести файл')
+    })
 }
 export function hide() {
   update({ curtain: true, videoAudio: false, pulse: [] })
@@ -364,7 +401,10 @@ function projection(b: Book, replaying: boolean): Partial<Session> {
   if (!air || !affected(old, b, air)) return {}
   const next = refresh(b, air)
   const blackout = { curtain: true, videoAudio: false, pulse: [] }
-  if (!next) return { ...blackout, air: undefined, paused: false }
+  if (!next) {
+    log('screen', 'source-lost', 'warning')
+    return { ...blackout, air: undefined, paused: false }
+  }
   if (air.kind === 'map' && air.source === active(b).v.id) {
     next.fill = b.output.fill
     if (next.follow !== b.output.follow) {
@@ -380,17 +420,11 @@ export function pauseScreen() {
   if (!state.paused) return update({ paused: true, pulse: [] })
   reveal()
 }
-export function presentMap() {
-  const { air, b, curtain } = state
-  if (curtain && hasMap(air, active(b).v.id)) reveal()
-  else publish(project(b))
-}
-export function showFile(id: string, draft = false) {
+export function prepareFile(id: string) {
   const a = allowed(state.b.world, id)
   if (!a || a.kind === 'audio') return
   const f = still(a.kind, a.name, a.src, a.id)
-  if (draft) update({ reserve: f })
-  else publish(f)
+  update({ reserve: f })
 }
 let flashTimer = 0
 export function flash(ids: string[]) {
@@ -401,7 +435,7 @@ export function flash(ids: string[]) {
     return
   }
   const pulse = v.points
-    .filter((p) => ids.includes(p.id) && (!p.actor || air.tokens.some(t => t.point === p.id)))
+    .filter((p) => ids.includes(p.id) && (!p.actor || air.tokens.some((t) => t.point === p.id)))
     .map((p) => {
       const { x, y } = locate(p, r)
       return { x, y }

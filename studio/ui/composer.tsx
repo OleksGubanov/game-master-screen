@@ -1,8 +1,9 @@
+import { sendFrame } from '../engine/commands'
 import { useState, type PointerEvent } from 'react'
 import { Columns2, Rows2, Trash2, Expand, Radio, ArrowDownToLine } from 'lucide-react'
 import { active, uid, clamp, type Composition, type Pos } from '../data/model'
 import { compose, zones, still, type Frame } from '../engine/frame'
-import { useDesk, change, publish, update, say } from '../engine/session'
+import { useDesk, change, update, say } from '../engine/session'
 import { Picture } from './display'
 import { Btn } from './parts'
 
@@ -253,7 +254,7 @@ export function Composer({ aspect }: { aspect: string }) {
         >
           В запас
         </Btn>
-        <Btn icon={Radio} className="accent" onClick={() => publish(draft)}>
+        <Btn icon={Radio} className="accent" onClick={() => sendFrame(b, { plan: t })}>
           Показать макет
         </Btn>
         <small>Видео в зонах без звука</small>

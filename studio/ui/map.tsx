@@ -1,6 +1,6 @@
-import { execute, visibilityCommand } from '../engine/commands'
+import { fieldGesture } from './parts'
+import { execute, locationOf, sendFrame, visibilityCommand } from '../engine/commands'
 import { registerMap } from '../shortcuts'
-import { moveToken } from '../engine/game'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   MapPin,
@@ -45,7 +45,6 @@ import {
   open,
   say,
   setCamera,
-  presentMap,
   update,
   useDesk,
   view,
@@ -286,7 +285,7 @@ function Board() {
       if (!point) return say('Объект больше не существует')
       if (changed) {
         if (!edit && !point.actor) return say('Для переноса улики включите правку')
-        change((b) => moveToken(b, id, p, edit))
+        void execute({ id: 'map.moveToken', ...locationOf(b), point: id, x: p.x, y: p.y, author: edit })
         return
       }
       update({ focus: point.actor || id })
@@ -348,7 +347,7 @@ function Board() {
                 : 'Скрыть карту у игроков'
               : 'Показать этот вид на экране игроков'
           }
-          onClick={() => live ? execute({ id: 'screen.hide' }) : presentMap()}
+          onClick={() => live ? execute({ id: 'screen.hide' }) : sendFrame(b, 'current')}
         >
           {live ? (air?.plan ? 'В макете' : connected && confirmed === revision ? 'В эфире' : 'В кадре') : 'Показать'}
         </Btn>
@@ -663,21 +662,24 @@ function Board() {
   )
 }
 export function PointEditor() {
-  const { b, detail, r, v, s, edit, world, air, paused, curtain } = useDesk(),
+  const { b, detail, r, v, s, edit, world, air, paused, curtain, connected, confirmed, revision } = useDesk(),
     p = v.points.find((p) => p.id === detail),
     [x, y] = detail.includes(',') ? detail.split(',').map(Number) : [0.5, 0.5]
   const [a, set] = useState<Point>(
       p ? { ...p, ...locate(p, r) } : { id: uid(), x, y, name: '', tags: [], visible: false, note: '' },
     ),
     [tag, input] = useState('')
+  const showing = connected && confirmed === revision && hasMap(air, v.id) && !paused && !curtain
   const link = s.views.find((w) => w.id === a.to),
     owner = world.actors.find((t) => t.id === r.items[a.id])
   function save() {
     change((b) => {
       const { v, r } = active(b)
       const next = { ...a, name: a.name || world.actors.find((x) => x.id === a.actor)?.name || 'Точка' }
-      if (p) v.points[v.points.findIndex((x) => x.id === p.id)] = next
-      else v.points.push(next)
+      if (p) {
+        const i = v.points.findIndex(x => x.id === p.id)
+        if (i >= 0) v.points[i] = next
+      } else v.points.push(next)
       delete r.positions[a.id]
     })
     update({ modal: undefined, focus: a.id })
@@ -688,7 +690,7 @@ export function PointEditor() {
         <>
           <small>
             Точка · {v.name} —{' '}
-            {hasMap(air, v.id) && !paused && !curtain
+            {showing
               ? 'карта в эфире'
               : 'изменения для следующего показа'}
           </small>
@@ -705,7 +707,7 @@ export function PointEditor() {
                 ? 'Под туманом'
                 : paused
                   ? 'Видимо после паузы'
-                  : 'Видно на карте игроков'}
+                  : showing && air?.tokens.some(t => t.point === p.id) ? 'Видно на карте игроков' : 'Открыто для показа'}
             <Btn
               icon={ScanEye}
               disabled={!hasMap(air, v.id) || paused || curtain}
@@ -875,7 +877,7 @@ export function ViewEditor() {
           onChange={(e) =>
             change((b) => {
               active(b).v.name = e.target.value
-            })
+            }, fieldGesture(e.currentTarget))
           }
         />
       </Field>

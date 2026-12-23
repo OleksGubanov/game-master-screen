@@ -1,4 +1,5 @@
-import { damage, nextTurn, combat, membership } from '../engine/game'
+import { execute, locationOf, sendFrame } from '../engine/commands'
+import { nextTurn, combat, membership } from '../engine/game'
 import { useState } from 'react'
 import {
   Plus,
@@ -13,13 +14,13 @@ import {
   MapPin,
 } from 'lucide-react'
 import { active, uid, type Actor } from '../data/model'
-import { change, open, roll, showFile, say, update, useDesk } from '../engine/session'
+import { change, open, roll, say, update, useDesk } from '../engine/session'
 import { Btn, Avatar, Field, Modal, PicSelect, Num } from './parts'
 export function HP({ a }: { a: Actor }) {
-  const { r } = useDesk(),
+  const { r, b } = useDesk(),
     hp = r.hp[a.id] ?? a.hp
   function adjust(by: number) {
-    change((b) => damage(b, a, by))
+    void execute({ id: 'actor.adjustHP', ...locationOf(b), actor: a.id, delta: by })
   }
   return (
     <div className="row hp">
@@ -97,7 +98,7 @@ export function Party() {
   )
 }
 export function Roster() {
-  const { s, world, r, edit } = useDesk(),
+  const { b, s, world, r, edit } = useDesk(),
     ids = edit ? s.actors : (r.cast?.[s.id] ?? s.actors)
   return (
     <Modal title="Участники сцены">
@@ -107,7 +108,8 @@ export function Roster() {
           key={a.id}
           className="row start"
           aria-pressed={ids.includes(a.id)}
-          onClick={() => change((b) => membership(b, a.id, edit))}
+          onClick={() => execute({ id: 'scene.setMember', ...locationOf(b), actor: a.id,
+            author: edit, include: !ids.includes(a.id) })}
         >
           <Avatar a={a} />
           <b>{a.name}</b>
@@ -127,7 +129,7 @@ export function Roster() {
   )
 }
 export function ActorCard({ id }: { id: string }) {
-  const { world, r, edit, s, v } = useDesk(),
+  const { b, world, r, edit, s, v } = useDesk(),
     a = world.actors.find((a) => a.id === id)
   const [obj, set] = useState<Actor>(
     a || { id: uid(), name: '', role: 'Герой', photo: '', hp: 10, ac: 10, bonus: 0, bio: '' },
@@ -137,7 +139,12 @@ export function ActorCard({ id }: { id: string }) {
   )
   function save() {
     change((b) => {
-      if (a) b.world.actors[b.world.actors.findIndex((x) => x.id === id)] = obj
+      if (a) {
+        const index = b.world.actors.findIndex(x => x.id === id)
+        if (index < 0) return
+        b.world.actors[index] = obj
+        for (const run of b.runs) if (run.hp[id] > obj.hp) run.hp[id] = obj.hp
+      }
       else {
         b.world.actors.push(obj)
         membership(b, obj.id, true)
@@ -174,7 +181,7 @@ export function ActorCard({ id }: { id: string }) {
               {a.bonus}
             </Btn>
             {a.photo && (
-              <Btn icon={MonitorUp} onClick={() => showFile(a.photo)}>
+              <Btn icon={MonitorUp} onClick={() => sendFrame(b, { asset: a.photo })}>
                 Показать портрет
               </Btn>
             )}

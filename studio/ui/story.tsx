@@ -1,3 +1,5 @@
+import { fieldGesture } from './parts'
+import { sendFrame } from '../engine/commands'
 import { useEffect, useRef, useState } from 'react'
 import {
   Bookmark,
@@ -25,14 +27,13 @@ import {
   open,
   roll,
   scene,
-  showFile,
   update,
   useDesk,
 } from '../engine/session'
 import { Btn, Delete, Field, Modal, Num, PicSelect } from './parts'
 const labels = { read: 'Прочитать вслух', text: 'Событие', check: 'Проверка', secret: 'Только мастеру' }
 export function Story() {
-  const { s, world, r, desk, edit } = useDesk(),
+  const { b, s, world, r, desk, edit } = useDesk(),
     num = world.scenes.indexOf(s),
     img = allowed(world, s.art)
 
@@ -161,7 +162,7 @@ export function Story() {
         </Btn>
         <div className="grow" />
         {img && (
-          <Btn title="Показать обложку игрокам" onClick={() => showFile(img.id)}>
+          <Btn title="Показать обложку игрокам" onClick={() => sendFrame(b, { asset: img.id })}>
             Показать обложку
           </Btn>
         )}
@@ -206,7 +207,7 @@ export function Scenes() {
               onChange={(e) =>
                 change((b) => {
                   active(b).s.name = e.target.value
-                })
+                }, fieldGesture(e.currentTarget))
               }
             />
           </Field>
