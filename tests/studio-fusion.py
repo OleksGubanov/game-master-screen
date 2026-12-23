@@ -108,6 +108,10 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     x = divider.bounding_box()["x"]
     drag(divider, -58, 0)
     assert divider.bounding_box()["x"] < x - 38
+    p.set_viewport_size(dict(width=1280, height=720))
+    expect(p.get_by_text("Показать макет", exact=True)).to_be_in_viewport(ratio=1)
+    shot("laptop")
+    p.set_viewport_size(dict(width=1440, height=900))
     shot("composer")
     assert not public.locator(".castZone").count()
     click("Показать макет")
@@ -215,4 +219,10 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     expect(tree.get_by_title("Открыть участок · Зона 1")).to_be_visible()
     print("OK restored audio, layers and old fog migration")
     assert not errors, errors
+    p.set_viewport_size(dict(width=390, height=844))
+    tab("Карта")
+    assert p.locator(".appbar nav button").evaluate_all(
+        "items=>items.every(b=>b.scrollWidth <= b.clientWidth+1)"
+    )
+    shot("narrow")
     browser.close()
