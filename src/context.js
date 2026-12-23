@@ -1,7 +1,7 @@
 'use strict'
 // Ссылки принадлежат партии. Узлы раскладки хранят только тип окна и геометрию.
 const objectKinds={scene:'Сцена',map:'Карта',person:'Персонаж',token:'Жетон',pin:'Точка',block:'Абзац',card:'Карточка',event:'Событие'}
-const linkedTypes={outline:'map',map:'map',mini:'map',people:'map',pins:'map',sheet:'person',book:'scene',properties:'*',media:'scene'}
+const linkedTypes={layers:'map',outline:'map',map:'map',mini:'map',people:'map',pins:'map',sheet:'person',book:'scene',properties:'*',media:'scene'}
 function localIds(items,prefix,identity){
  const used=new Set()
  for(const item of items){

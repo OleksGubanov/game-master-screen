@@ -18,6 +18,7 @@ function routingChanged(){
   if(source.meterSource){source.meterSource.disconnect();monitorAudio(source)}
  }
  applyLevels();saveMedia();syncMixer()
+ for(const browser of document.querySelectorAll('#main .files16'))browser.draw?.()
 }
 function busPanel(focusId){
  if(!mixer.ready)return toast('Медиатека загружается')

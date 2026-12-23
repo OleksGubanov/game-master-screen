@@ -22,7 +22,7 @@ function composerUI(){
  <div class="preview16"></div><div class="stash16" aria-label="Отложенные окна игроков"></div><div class="bar">
  ${btn('Вернуть обычный показ','stopScreen16()','tiny')}
  ${btn('Настроить дисплей','screenMenu()','tiny')}</div>
- <details><summary>Как собрать макет</summary><small>Выберите источник слева в заголовке области. Меню справа делит область и меняет заполнение. Перетащите заголовок на соседнюю область для обмена или за пределы макета для открепления. Правки увидят игроки после нажатия «Показать макет игрокам».</small></details></div>`
+ <details><summary>Как собрать макет</summary><small>Выберите источник слева в заголовке области. Наведите на область и выберите разделение вправо или вниз. Меню справа меняет заполнение. Перетащите заголовок на соседнюю область для обмена или за пределы макета для открепления. Правки увидят игроки после нажатия «Показать макет игрокам».</small></details></div>`
 }
 function saveScreen16(value){
  sceneInfo().screen16=value;save()
@@ -122,11 +122,18 @@ function mountComposer(panel){
    },type===n.type?'check':symbol])
    dockPopup(e,menu,'Окна игроков')
   }
-  const settings=e=>{
-   const split=axis=>{
+  const split=axis=>{
     if(nodes.length+detached.length>=8)return toast('Максимум восемь областей')
     saveScreen16(zoneReplace(tree,n,zonePair(axis,n,{type:'blank'})))
    }
+  const tools=document.createElement('div')
+  tools.className='cellTools18'
+  tools.innerHTML='<button>Источник</button><button aria-label="Разделить справа">＋ →</button><button aria-label="Разделить снизу">＋ ↓</button>'
+  tools.children[0].onclick=choose
+  tools.children[1].onclick=()=>split('x')
+  tools.children[2].onclick=()=>split('y')
+  head.after(tools)
+  const settings=e=>{
    ctx7(e,[['Разделить по ширине',()=>split('x'),'split'],['Разделить по высоте',()=>split('y'),'split'],
     [n.locked?'Разрешить перемещение':'Закрепить положение',()=>{n.locked=!n.locked;saveScreen16(tree)},'lock'],
     ...(!['cast','blank'].includes(n.type)?[[n.fill?'Вписать целиком':'Заполнить область',()=>{n.fill=!n.fill;saveScreen16(tree)},'fit']]:[]),
@@ -135,6 +142,7 @@ function mountComposer(panel){
   head.firstElementChild.onclick=choose
   head.lastElementChild.onclick=settings
   if(n.type==='blank')cell.lastElementChild.onclick=choose
+  cell.ondblclick=e=>{if(!e.target.closest('button')&&n.type!=='blank')choose(e)}
   cell.oncontextmenu=settings
   dragSource(head.querySelector('span'),n,false)
   return cell
@@ -173,7 +181,7 @@ function publicAsset(n){
 }
 function surfaceAsset(el,n){
  if(n.type==='map'&&d.m[n.asset]){
-  const key=JSON.stringify([n.asset,s.boards[n.asset],mapInfo(n.asset).tokens,s.cargo,d.m[n.asset].points])
+  const key=JSON.stringify([n.asset,s.boards[n.asset],mapInfo(n.asset).tokens,mapInfo(n.asset).art18,s.cargo,d.m[n.asset].points])
   if(el.stamp===key&&el.firstElementChild)return
   el.stamp=key
  }

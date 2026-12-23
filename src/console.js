@@ -15,7 +15,7 @@ function mapFrame(id,camera){
  compose(cv,id,true)
  const b=s.boards[id]
  // Снимок общедоступного состава сохраняется вместе с кадром при паузе.
- const cast=b.rail?b.tokens.filter(t=>!t.hidden&&!secret(id,'a_'+t.id)).map(t=>({name:d.h[t.id].name,pic:d.h[t.id].pic.el})):[]
+ const cast=b.rail?b.tokens.filter(t=>!t.hidden&&!secret(id,'a_'+t.id)&&!covered(id,t.x,t.y)).map(t=>({name:d.h[t.id].name,pic:d.h[t.id].pic.el})):[]
  return {src:cv.toDataURL('image/jpeg',.92),camera,cast,aspect:cv.width/cv.height}
 }
 function drawPublicCast(canvas,cast,width,height){
@@ -116,7 +116,7 @@ function refreshPulse(item){
  const {doc,id,keys}=activePulse
  if(item.kind!=='map'||item.id!==id||doc!==stage.doc)return clearPulse()
  // При сдвиге или изменении видимости заново проверяем разрешения.
- const rows=tokenRows(id).filter(r=>keys.includes(r.key)&&!r.owner&&!r.data.private)
+ const rows=tokenRows(id).filter(r=>keys.includes(r.key)&&!r.owner&&!r.data.private&&!covered(id,r.x,r.y))
  if(!rows.length)return clearPulse()
  placePulse(rows)
 }
@@ -140,6 +140,8 @@ function placePulse(rows){
  return box.childElementCount
 }
 function pulseRows(id,items,duration){
+ items=items.filter(r=>!covered(id,r.x,r.y))
+ if(!items.length)return toast('Подсветка закрыта туманом')
  if(stage.live?.kind!=='map'||stage.live.id!==id||!panelState())return toast('Сначала покажите эту карту игрокам')
  if(stage.paused||stage.busy)return toast('Сначала продолжите показ карты')
  if(!stage.live.frame)return
@@ -176,7 +178,7 @@ function describeSlot(item){
  if(validAsset(d,item))return {src:previewURL(kind,id),name:publicTitle(kind,id)}
 }
 function copySlot(item){
- if(!describeSlot(item))return null
+ if(item?.once18||!describeSlot(item))return null
  const ref={kind:item.kind,id:item.id}
  if(item.camera)ref.camera={rect:{...item.camera.rect}}
  if(item.kind==='video')ref.time=mixer.film?.mediaId===item.id?mixer.film.currentTime:item.time||0
@@ -187,7 +189,7 @@ function slotSet(key,item){
  const history=key==='a'?s.airHistory:s.reserve
  const entry={...item,at:Date.now()}
  history.unshift(entry)
- if(key==='b')s.slotB=entry
+ if(key==='b'){s.slotB=entry;refreshQuick()}
  save()
 }
 function slotDone(item){
@@ -401,4 +403,58 @@ function snapGrid(z,x,y,b,p){
   col=Math.round(col-offset)+offset;row=j*v+1/Math.sqrt(3)
  }
  z.x=clamp(col,.3,n-.3)/n;z.y=clamp(row,.3,h-.3)/h
+}
+
+// Завеса не меняет подготовленный кадр, запас и историю. Раскрытие только явное.
+function curtained18(){return !!stage.doc&&stage.curtain===stage.doc}
+function setCurtain18(hide=!curtained18()){
+ if(!panelState())return screenMenu()
+ if(hide){
+  if(document.querySelector('.confirmLocal img'))cancelAsk?.()
+  if(stage.live?.once18||stage.pending?.once18)clearFrame()
+ }
+ stage.curtain=hide?stage.doc:null
+ stage.doc.body.style.opacity=hide?'0':''
+ stage.doc.body.style.pointerEvents=hide?'none':''
+ applyLevels();screenView()
+}
+function guardKey18(e){
+ if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.code!=='KeyH'||!panelState())return
+ e.preventDefault();e.stopImmediatePropagation()
+ if(!curtained18())setCurtain18(true)
+}
+window.addEventListener('keydown',guardKey18,true)
+function reflectGuard18(){
+ const hidden=curtained18()
+ document.body.classList.toggle('curtained18',hidden)
+ for(const el of document.querySelectorAll('#curtain18,.guard18')){
+  const label=hidden?'Открыть эфир игрокам':panelState()?'Затемнить экран игроков':'Настроить экран игроков'
+  el.dataset.tip=label+(hidden?' · сейчас чёрный экран':' · Alt + H')
+  el.setAttribute('aria-label',label);el.setAttribute('aria-pressed',hidden)
+  fillPart(el,svg(hidden?'closed15':'eye15')+(el.id==='curtain18'?'<span>'+(hidden?'Скрыт':panelState()?'Эфир':'Экран')+'</span>':hidden?'Открыть эфир':'Затемнить'))
+ }
+ if(hidden)$('slotTitle12').textContent='Затемнение'
+ for(const state of document.querySelectorAll('.state18')){
+  state.textContent=!panelState()?'Нет подключения':hidden?'Чёрный экран у игроков':stage.paused?'Пауза':stage.layout16?'Макет в эфире':stage.live?'В эфире':'Нет кадра'
+ }
+}
+function stagePair18(){
+ const v=s.slotB,info=describeSlot(v)
+ const picture=info?v.kind==='video'?`<video muted playsinline preload="metadata" src="${esc(info.src)}#t=${v.time||0}"></video>`:
+ v.kind==='map'?'<canvas class="reserveMap18"></canvas>':`<img src="${esc(info.src)}" alt="">`:svg('plus')
+ const name=info?.name||'Выбрать материал'
+ return `<div class="standby18">
+ <button class="pick18" onclick="chooseSlot('b','quick')" aria-label="Выбрать запас">${picture}</button>
+ <div><small>ЗАПАС</small><strong>${esc(name)}</strong>
+ <div class="bar">${btn('Выбрать',"chooseSlot('b','quick')",'tiny')}${info?btn('Обменять','swapSlots()','tiny primary'):''}</div></div></div>`
+}
+function drawReserve18(canvas){
+ const slot=s.slotB
+ if(!canvas||slot?.kind!=='map'||!d.m[slot.id])return
+ const source=document.createElement('canvas')
+ compose(source,slot.id,true)
+ const W=canvas.width=480,H=canvas.height=270
+ const ctx=canvas.getContext('2d')
+ const rect=projectRect(W,H,source.width/source.height,slot.camera?.rect,dock.fillMap15)
+ ctx.drawImage(source,rect.left,rect.top,rect.width,rect.height)
 }

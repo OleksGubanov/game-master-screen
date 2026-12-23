@@ -440,7 +440,8 @@ def check_workspace(page):
     # A pane must fit horizontally in any position, including the smallest
     # supported window. Vertical scrolling belongs to the pane, never the page.
     workspace("Ширма")
-    assert page.evaluate("views.length") == 19
+    expected = "layers composer library dice map scene book toc notes people creatures sheet pins cards log show properties outline media mini music".split()
+    assert set(expected) == set(page.evaluate("views.map(([kind]) => kind)"))
     for width, height in ((1366, 768), (1093, 614), (860, 540)):
         page.set_viewport_size({"width": width, "height": height})
         overflows = page.evaluate("""() => {
@@ -483,7 +484,7 @@ def check_workspace(page):
     page.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
     assert page.evaluate(positions) == previous
     assert page.evaluate("scrollY") == 0
-    print("OK  342 pane combinations, independent pins and scroll containment")
+    print("OK  378 pane combinations, independent pins and scroll containment")
     page.context.close()
     print("OK  Independent editors, navigation, note sync, workspace presets, join, undo and migration")
 
@@ -1757,7 +1758,10 @@ def check(browser, tmp):
         page.locator("#drawer .card img").first.click()
         assert page.evaluate("stage.live.id") == before
         page.locator("#detail").get_by_text("На экран", exact=True).click()
+        assert page.evaluate("stage.live.id") == before
+        page.locator('.confirmLocal .primary').click()
         page.wait_for_function("stage.live.kind==='note' && !stage.busy")
+        assert page.evaluate("!s.airHistory.some(x=>x.id===stage.live.id)")
         page.evaluate("$('detail').close()")
         page.locator("#drawer .card").first.click(button="right")
         page.locator("#pop7").get_by_text("Выдать…", exact=True).click()
@@ -1771,8 +1775,8 @@ def check(browser, tmp):
             page.locator("#spaceBar").get_by_text(name, exact=True).click()
             assert page.evaluate("[stage.seq,stage.live.id]") == live
         page.evaluate("reloadPack()")
-        page.wait_for_function("!loading && !stage.busy && stage.live?.kind==='note'")
-        assert page.evaluate("stage.live.id===d.groups['личное'].cards[0].id")
+        page.wait_for_function("!loading && !stage.busy && stage.live?.kind!=='note'")
+        assert page.evaluate("!stage.live || stage.live.id!==d.groups['личное'].cards[0].id")
         print("OK  Pinned map, explicit private display, correct recipient, reload")
     else:
         assert page.evaluate("showNote(d.groups['личное'].cards[0].id)") is False

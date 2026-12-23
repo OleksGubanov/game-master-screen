@@ -34,6 +34,7 @@ function recoverScenes(D,x,y){
  for(const m of D.maps){
   const q=raw.maps?.[m.id]||original.maps?.[m.id]||{}
   const meta=dir.maps[m.id]={parent:safe(q.parent)&&D.m[q.parent]&&q.parent!==m.id?q.parent:'',style:lineOf(q.style),tokens:dict()}
+  recoverLayers(meta,y.boards[m.id],q)
   const owner=D.pages.find(p=>p.map===m.id)
   meta.scene=owner?.id||((safe(q.scene)&&D.book[q.scene])?q.scene:m.page)
   const b=y.boards[m.id]
@@ -400,12 +401,12 @@ function freeShortcut(kind,p,i){
 function triggerSound(i){
  const v=sceneInfo().sounds[i]
  if(!mediaEntry(v?.target))return toast('Эффект отсутствует в медиатеке')
- playAudio(v.target)
+ playAudio(v.target,true)
 }
 function pinSound(id){
  if(!canPrepare())return
  const item=mediaEntry(id)
- if(item?.kind!=='effect')return
+ if(!['music','effect'].includes(item?.kind))return
  const list=sceneInfo().sounds
  if(list.some(v=>v.target===id))return toast('Звук уже закреплён')
  list.push({...readLooks({tone:'gold'}),title:lineOf(item.name.replace(/\.[^.]+$/,'')),target:id})
@@ -414,7 +415,7 @@ function pinSound(id){
 function editSound(i=-1){
  if(!canPrepare())return
  const sound=sceneInfo().sounds[i]||{tone:'gold'}
- const items=mixer.items.filter(v=>v.kind==='effect')
+ const items=mixer.items.filter(v=>['music','effect'].includes(v.kind))
  modal('arrange','Быстрый звук · '+d.book[s.page].title,`<form onsubmit="event.preventDefault();saveSound(this,${i})">
  <div class="form12"><label>Подпись<input name="title" maxlength="32" placeholder="Имя звука" value="${esc(sound.title||'')}"></label>
  <label>Эффект${option(items.map(v=>[v.id,v.name]),sound.target,'','Выбрать эффект').replace('<select','<select name="target"')}</label></div>
@@ -426,7 +427,7 @@ function editSound(i=-1){
 function saveSound(form,i){
  if(!canPrepare())return
  const p=Object.fromEntries(new FormData(form)),item=mediaEntry(p.target)
- if(item?.kind!=='effect'||!freeShortcut('sounds',p,i))return
+ if(!['music','effect'].includes(item?.kind)||!freeShortcut('sounds',p,i))return
  const sounds=sceneInfo().sounds
  sounds[i<0?sounds.length:i]={title:lineOf(p.title)||lineOf(item.name),target:item.id,...readLooks(p)}
  $('arrange').close();paint()
@@ -490,7 +491,7 @@ function drawPads(){
  const buttons=padButtons('pads')
  const switchable=new Set(p.pads.map(v=>v.panel)).size>1
  fillPart($('pad12'),`${switchable?`<button onclick="panelMenu(event)" class="panel12" data-tip="Сменить панель сцены">${svg('layers')}${esc(activePanel())}${svg('down')}</button>`:''}
- <div class="padList">${buttons}
+ <div class="padList">${buttons}${fogButtons(id)}
  ${editing?iconBtn('plus','Настроить быструю кнопку','editPad()'):''}</div>
  ${activePulse?iconBtn('x','Снять подсветку','clearPulse()','picked'):''}
  ${lastBatch?iconBtn('back','Отменить видимость','undoBatch()'):''}

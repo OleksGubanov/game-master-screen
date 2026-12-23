@@ -55,6 +55,16 @@ async function run(profile) {
       assert.equal(windows.find(w => w.title === 'Экран игроков')?.full, false)
       console.log('OK Мастер · свой экран', full)
     }
+    await player.keyboard.press('Alt+h')
+    await page.waitForFunction(() => curtained18())
+    await page.keyboard.press('Alt+h')
+    assert.equal(await player.evaluate(() => getComputedStyle(document.body).opacity), '0')
+    await page.locator('#curtain18').click()
+    assert.equal(await player.evaluate(() => getComputedStyle(document.body).opacity), '1')
+    await page.evaluate(() => { closeScreen(); return tavernDemo(true) })
+    await page.waitForFunction(() => d?.a.lantern18 && mixer?.ready && mixer.items.length === 7)
+    assert.equal(await page.evaluate(() => playlist().length), 3)
+    console.log('OK Затемнение из двух окон, автономный Фонарь, музыка сцены')
   } finally {
     await app.close()
   }

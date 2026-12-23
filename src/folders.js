@@ -3,7 +3,7 @@
 function loadLibrary(raw){
  const folders=[...new Set(listOf(raw?.folders).filter(v=>typeof v==='string'&&v&&v.length<=240&&!v.includes('//')))]
  const clean=(v,ok)=>Object.fromEntries(Object.entries(v||{}).filter(([k,entry])=>ok(entry,k)))
- return {folders,paths:clean(raw?.paths,v=>folders.includes(v)),
+ return {...readLists(raw),folders,paths:clean(raw?.paths,v=>folders.includes(v)),
   routes:clean(raw?.routes,(v,k)=>safe(v)&&folders.includes(k)),types:clean(raw?.types,v=>safe(v)),
   sets:clean(raw?.sets,v=>Array.isArray(v)&&v.every(key=>folders.includes(key))),
   fade:clamp(raw?.fade??.65,0,5),duck:!!raw?.duck}
@@ -38,10 +38,10 @@ function mountLibrary(panel){
  root.draw()
 }
 function fileBrowser(root,state={},soundOnly=false,focusId){
- const m=mixer,lib=m.library
+ const m=mixer,lib=m.library,tunes=root.classList.contains('tunes18')
  const sel=selector=>root.querySelector(selector)
  let checked=new Set(),page=0,shown=[],anchor
- const typeList=Object.entries(soundOnly?channels:resourceKinds).map(([k,v])=>[k,soundOnly?v:v[0]])
+ const typeList=Object.entries(soundOnly?channels:resourceKinds).filter(([k])=>!tunes||['music','effect'].includes(k)).map(([k,v])=>[k,soundOnly?v:v[0]])
  const focus=mediaEntry(focusId)
  if(focus)checked.add(focus.kind+'/'+focusId)
  root.innerHTML=`<div class="filesTop16">
@@ -63,6 +63,13 @@ function fileBrowser(root,state={},soundOnly=false,focusId){
   for(const [v,label] of values)el.add(new Option(label,v,false,v===val))
   host.append(el);return el
  }
+ const music=tunes?musicTools18({root,action,select,state,reset,refresh,query,type,sort}):null
+ if(!tunes&&!soundOnly){
+  const bar=sel('.filesTop16')
+  const gallery=action(bar,'Эскизы',()=>{state.gallery18=!state.gallery18;persistLayout();draw()})
+  gallery.classList.add('galleryToggle18')
+  action(bar,'Фонотека',()=>openView('music'))
+ }
  function reset(){
   checked.clear();anchor=null;page=0
   state.type16=type.value;state.sort16=sort.value
@@ -70,17 +77,17 @@ function fileBrowser(root,state={},soundOnly=false,focusId){
   draw()
  }
  function go(path){
-  state.folder16=path;query.value='';reset()
+  state.list18='';state.folder16=path;query.value='';reset()
  }
  function refresh(){
   routingChanged()
-  for(const other of document.querySelectorAll('.files16'))other.draw?.()
+  for(const other of document.querySelectorAll('dialog .files16'))other.draw?.()
  }
  function tree(){
   const nav=sel('nav')
-  nav.replaceChildren()
+  nav.replaceChildren();music?.tree(nav)
   for(const [path,label] of [['*','Все файлы'],['','Без папки'],...lib.folders.slice().sort((a,b)=>a.localeCompare(b,'ru')).map(path=>[path,path.split('/').at(-1)])]){
-   const b=action(nav,label,()=>go(path),path===state.folder16?'tiny on':'tiny')
+   const b=action(nav,label,()=>go(path),!music?.current()&&path===state.folder16?'tiny on':'tiny')
    b.title=path||label
    b.style.paddingLeft=Math.min(70,6+Math.max(0,path.split('/').length-1)*13)+'px'
    b.insertAdjacentHTML('afterbegin',svg(path==='*'?'layers':'folder'))
@@ -168,12 +175,12 @@ function fileBrowser(root,state={},soundOnly=false,focusId){
   if(state.folder16!==''&&!lib.folders.includes(state.folder16))state.folder16='*'
   const path=state.folder16,term=query.value.trim().toLowerCase()
   const items=libraryItems().filter(v=>!soundOnly||Object.hasOwn(channels,v.kind))
-  shown=items.filter(v=>{
+  shown=(music?music.filter(items):items).filter(v=>{
    const p=pathOf(v.key)
    return (path==='*'||(path?inFolder(path,p):!p))&&(!type.value||v.kind===type.value)&&[v.name,p].join(' ').toLowerCase().includes(term)
   })
   const key=v=>sort.value==='kind'?v.kind:sort.value==='folder'?pathOf(v.key):v.name
-  shown.sort((a,b)=>key(a).localeCompare(key(b),'ru',{numeric:true})*(sort.value==='reverse'?-1:1))
+  if(!music?.current())shown.sort((a,b)=>key(a).localeCompare(key(b),'ru',{numeric:true})*(sort.value==='reverse'?-1:1))
   checked=new Set(shown.map(v=>v.key).filter(k=>checked.has(k)))
   page=clamp(page,0,Math.max(0,Math.ceil(shown.length/60)-1))
   tree()
@@ -182,7 +189,7 @@ function fileBrowser(root,state={},soundOnly=false,focusId){
   const all=document.createElement('input')
   all.type='checkbox';all.setAttribute('aria-label','Выделить все найденные');all.checked=shown.length&&checked.size===shown.length;all.indeterminate=checked.size>0&&!all.checked
   all.onchange=()=>{checked=new Set(all.checked?shown.map(v=>v.key):[]);draw()}
-  top.append(all,document.createTextNode((path==='*'?'Все файлы':path||'Без папки')+' · '+shown.length))
+  top.append(all,document.createTextNode((music?.current()?.name||(path==='*'?'Все файлы':path||'Без папки'))+' · '+shown.length))
   if(path&&path!=='*'){
    action(top,'Изменить',()=>folderEditor(true))
    action(top,'Вверх',()=>go(parentPath(path)||'*'))
@@ -196,6 +203,9 @@ function fileBrowser(root,state={},soundOnly=false,focusId){
     })
    }
   }
+  music?.actions(shown,checked)
+  rows.classList.toggle('gallery18',!!state.gallery18)
+  sel('.galleryToggle18')?.setAttribute('aria-pressed',!!state.gallery18)
   for(const r of shown.slice(page*60,page*60+60)){
    const row=document.createElement('div'),[kind,icon]=resourceKinds[r.kind],item=Object.hasOwn(channels,r.kind)&&mediaEntry(r.id)
    row.className='file16';row.dataset.file=r.key;row.draggable=true
@@ -216,7 +226,11 @@ function fileBrowser(root,state={},soundOnly=false,focusId){
     if(soundOnly){e.preventDefault();checked=new Set([r.key]);draw()}
     else resourceMenu(e,r.kind,r.id)
    }
-   row.ondragstart=e=>e.dataTransfer.setData('text/x-project-file',r.key)
+   music?.rowActions(row,r,shown)
+   row.ondragstart=e=>{
+    e.dataTransfer.setData('text/x-project-file',r.key)
+    if(['music','effect'].includes(r.kind))e.dataTransfer.setData('application/x-gms-effect',r.id)
+   }
    rows.append(row)
   }
   if(!shown.length)rows.textContent='Здесь пока нет файлов'
@@ -224,6 +238,7 @@ function fileBrowser(root,state={},soundOnly=false,focusId){
   if(shown.length>60)foot.append(document.createTextNode((page+1)+' / '+Math.ceil(shown.length/60)))
   if((page+1)*60<shown.length)action(foot,'→',()=>{page++;draw();rows.scrollTop=0})
   ops()
+  if(music)syncTracks18()
  }
  root.draw=draw
  query.oninput=type.onchange=sort.onchange=reset
@@ -236,7 +251,7 @@ function fileBrowser(root,state={},soundOnly=false,focusId){
    const type=sel('select').value,base=state.folder16==='*'?'':state.folder16
    for(const blob of file.files){
     const kind=blob.type.startsWith('audio/')?type==='effect'?'effect':'music':blob.type.startsWith('video/')?'video':/^image\/(gif|png|jpeg|webp)$/.test(blob.type)?'image':''
-    if(!kind||!blob.size)continue
+    if(!kind||!blob.size||tunes&&!['music','effect'].includes(kind))continue
     let path=base
     for(const name of blob.webkitRelativePath.split('/').slice(0,-1)){
      const next=[path,name].filter(Boolean).join('/')

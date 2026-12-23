@@ -409,7 +409,7 @@ function dataMenu(){
  else a.querySelector('button').focus()
  if(d)screenView()
 }
-function pickers(){return btn('Сыграть · Таверна','tavernDemo()','tavernStart')+(window.desktop ? btn('Открыть .gmadv', 'openDocument()', 'primary') : '') + btn('＋ Новый проект','newProject(false)','primary')+btn('Из шаблона','newProject(true)')+btn('Импорт ZIP','pickZip(false)')+btn('Открыть папку','folder(false)')+(window.desktop?btn('Файлы и профиль','storagePanel()'):'')}
+function pickers(){return btn('Сыграть · Последний фонарь','tavernDemo(true)','tavernStart')+btn('Сыграть · Таверна','tavernDemo()','tavernStart')+(window.desktop ? btn('Открыть .gmadv', 'openDocument()', 'primary') : '') + btn('＋ Новый проект','newProject(false)','primary')+btn('Из шаблона','newProject(true)')+btn('Импорт ZIP','pickZip(false)')+btn('Открыть папку','folder(false)')+(window.desktop?btn('Файлы и профиль','storagePanel()'):'')}
 async function forget(id){
  if(!await ask('Убрать локальную копию из списка? Файлы на диске и партия останутся.'))return
  let all=library.filter(p=>p.id!==id)
@@ -530,7 +530,7 @@ function activate(next,game,files,h,kind,keep=false){
  if(d){stage.seq++;stage.busy=false;dispose(d)}
  zoomCache=game.views
  currentFiles=files;d=next;s=game;srcHandle=h;mode=kind;drag=null;tabGroup=keep&&d.groups[tabGroup]?tabGroup:d.sections[0].id
- document.title=d.a.title+' · Ширма 26.17.1';$('brand').textContent=d.a.title
+ document.title=d.a.title+' · Ширма 26.18.0';$('brand').textContent=d.a.title
  $('projectMenu').setAttribute('aria-label','Проекты · '+d.a.title)
  stage.history=[...s.recent].reverse()
  stage.position=stage.history.length-1
@@ -587,7 +587,7 @@ async function loadPack(source,handle=null,same=false,boot=false,kind='zip',edit
  activate(next,game,files,handle,kind,keep)
  if(film){
   stage.live=film;stage.paused=mixer.film.paused;screenView()
- }else if(validAsset(d,live)){
+ }else if(validAsset(d,live)&&(live.kind!=='note'||isPublic(d,live.id))){
   if(!stage.paused)present(live.kind,live.id)
  }else if(panelState()&&!stage.button)hidePlayer()
  $('projects').innerHTML=projectList();message('')
@@ -912,6 +912,7 @@ function followScene(on){
  paint()
 }
 function remember(item,position){
+ if(item.once18)return
  slotDone(item);if(['cover','image'].includes(item.kind))return
  const {kind,id}=item
  const current=stage.history[stage.position]
@@ -932,7 +933,7 @@ function clearHistory(){
  s.airHistory=[];s.recent=[];stage.history=[];stage.position=-1;save();screenView()
 }
 function previousPosition(){
- return stage.position-(stage.live&&stage.live.kind!=='cover'?1:0)
+ return stage.position-(stage.live&&!stage.live.once18&&stage.live.kind!=='cover'?1:0)
 }
 function lastPicture(){
  const i=previousPosition(),item=stage.history[i]
@@ -962,7 +963,7 @@ function tvControls(){
  return link(previous,'← Назад','lastPicture()')+
   (['map','video'].includes(stage.live?.kind)?btn(frameAction(),'toggleFrame()','tiny'):'')+
   link(next,'Вперёд →','nextPicture()')+
-  (panelState()?btn(d.splash?'Заставка':'Чёрный экран','hidePlayer()','tiny'):'')
+  (panelState()&&d.splash?btn('Заставка','hidePlayer()','tiny'):'')
 }
 function displayBoard(){return stage.live?.kind==='map'?stage.live.id:s.pinned}
 function playerLayer(key,on){
@@ -974,9 +975,11 @@ function playerLayer(key,on){
 function quickHTML(){
  const id=displayBoard(),b=s.boards[id],a=stage.live
  const layer=(key,t)=>`<label class="toggle"><input type="checkbox" ${(key==='rail'?b.rail:b[key]!==false)?'checked':''} onchange="playerLayer('${key}',this.checked)">${t}</label>`
- return `<div class="tv">${stage.layout16?'<canvas class="wallView16"></canvas>':a?.kind==='video'?'<canvas class="videoMonitor"></canvas>':a?.preview?'<canvas class="mapMonitor"></canvas>':a?'<img src="'+a.src+'" alt="">':panelState()?'Чёрный экран':'Окно не подключено'}</div>
+ return `<div class="flow headAir18"><b class="state18"></b><button class="guard18 tiny" onclick="setCurtain18()"></button></div>
+ <div class="tv">${stage.layout16?'<canvas class="wallView16"></canvas>':a?.kind==='video'?'<canvas class="videoMonitor"></canvas>':a?.preview?'<canvas class="mapMonitor"></canvas>':a?'<img src="'+a.src+'" alt="">':panelState()?'Чёрный экран':'Окно не подключено'}</div>
  <div class="flow"><b class="tvName">${esc(stage.layout16?'Макет · '+zoneLeaves(stage.layout16).length:a?.title||'')}</b>${btn(panelState()?'Дисплей':'Подключить экран','screenMenu()','tiny primary')}</div>
  <div class="bar">${tvControls()}</div>
+ ${stagePair18()}
  <div class="k gap">Быстрый возврат в эфир</div><div class="bar slots">${strip([{kind:'map',id:s.pinned},...(s.extra?[s.extra]:[])])}</div>
  <label class="toggle"><input type="checkbox" ${s.follow?'checked':''} onchange="followScene(this.checked)">Закреплять по «Мы здесь»</label>
  <div class="k gap">${esc(d.m[id].name)}</div><div class="bar">${layer('figures','Жетоны')}${layer('rail','Портреты')}${layer('rings','Обводки')}</div>
@@ -1198,7 +1201,7 @@ function drawGM(){
 }
 function compose(cv,id,show){
  let b=s.boards[id]
- if(show)b={...b,tokens:b.tokens.filter(t=>!t.hidden&&!secret(id,'a_'+t.id))}
+ if(show)b={...b,tokens:b.tokens.filter(t=>!t.hidden&&!secret(id,'a_'+t.id)&&!covered(id,t.x,t.y))}
  let p=d.m[id].pic,w=1800,h=Math.round(w*p.h/p.w)
  cv.width=w;cv.height=h
  let ctx=cv.getContext('2d'),dx=w/b.cols,dy=h/rows(b,p)
@@ -1210,7 +1213,7 @@ function compose(cv,id,show){
  }
  function circle(x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill()}}
  d.m[id].points.forEach((f,j)=>{
- if(s.cargo[id+'/'+f.id]||show&&(b.rings===false||secret(id,'p_'+f.id))||!revealed(f,j,b))return
+ if(s.cargo[id+'/'+f.id]||show&&(b.rings===false||covered(id,f.x/100,f.y/100)||secret(id,'p_'+f.id))||!revealed(f,j,b))return
  let x=f.x*w/100,y=f.y*h/100,rr=Math.max(29,Math.min(dx*.56,63))
  ctx.save();circle(x,y,rr);ctx.strokeStyle='#15251feb';ctx.lineWidth=12;ctx.stroke();ctx.strokeStyle='#ffdf81';ctx.lineWidth=6;ctx.stroke();ctx.restore()
  })
@@ -1234,11 +1237,21 @@ function compose(cv,id,show){
  }
  })
  drawInk(ctx,id,w,h,b)
+ drawLayers(ctx,id,w,h,show)
 }
 function previewURL(type,id){return type==='map'?d.m[id].pic.url:type==='face'?d.h[id].pic.url:d.C[id].pic.url}
 function publicTitle(type,id){return type==='map'?d.m[id].name:type==='face'?d.h[id].name:d.C[id].title}
 function present(kind,id,position,camera,swapFrom){
  if(!validAsset(d,{kind,id}))return false
+ if(kind==='note'&&!isPublic(d,id)){
+  if(curtained18()){toast('Личную карточку можно раскрыть только в открытом эфире');return false}
+  const adventure=d,run=s,seq=stage.seq,doc=stage.doc
+  ask('Показать личную карточку «'+d.C[id].title+'» всем игрокам один раз?','',d.C[id].pic.url).then(ok=>{
+   if(!ok||d!==adventure||s!==run||seq!==stage.seq||doc!==stage.doc||curtained18())return
+   sendAsset({kind,id,title:publicTitle(kind,id),src:previewURL(kind,id),once18:true})
+  })
+  return false
+ }
  const sameMap=kind==='map'&&stage.live?.kind==='map'&&stage.live.id===id
  const refresh=sameMap&&position===undefined&&(camera===undefined||!!camera?.uid&&camera.uid===stage.live.camera?.uid)
  if(refresh&&camera===undefined)camera=stage.live.camera
@@ -1264,6 +1277,7 @@ function appSettings(tab='general'){
  const tabs={general:'Программа',desk:'Пульт',output:'Экран игроков',audio:'Звук',map:'Карта',tags:'Теги',windows:'Окна',keys:'Клавиши'}
  const panels={
  general:`${window.desktop?'<div>'+btn('Файлы и профиль','storagePanel()')+'</div>':''}
+ <label class="toggle"><input type="checkbox" ${(dock.night18??d.a.lantern18)?'checked':''} onchange="dock.night18=this.checked;storeDock();paint()">Тёмная рабочая область Студии</label>
  ${settingCheck('seconds','Секунды на часах и в журнале')}
  ${settingCheck('hideOutline','Скрыть ярлык дерева сцены')}
  <label>Плотность интерфейса${option([['normal','Обычная'],['dense','Компактная']],dock.dense?'dense':'normal',"dock.dense=this.value==='dense';storeDock();paint()",'Плотность')}</label>
@@ -1314,9 +1328,11 @@ function mapPreferences(){
  </div>`)
 }
 function toolShelf(tool){
- const tools=[['cursor','Жетоны и выбор'],['hand','Рука'],['ping','Указка для игроков'],['ruler','Линейка в клетках'],['draw','Рисовать для игроков · Shift по оси'],['line14','Линия · Shift по оси'],['box14','Прямоугольник · Shift квадрат'],['oval14','Эллипс · Shift круг']]
+ const tools=[['cursor','Жетоны и выбор'],['hand','Рука'],['ping','Указка для игроков'],['ruler','Линейка в клетках'],['draw','Рисовать для игроков · Shift по оси'],['line14','Линия · Shift по оси'],['arrow','Стрелка'],['polygon','Многоугольник'],['box14','Прямоугольник · Shift квадрат'],['oval14','Эллипс · Shift круг']]
  if(editing)tools.push(['pin','Поставить точку'])
  return `<div class="toolShelf"><span class="grip" title="Перетащи к краю карты" onpointerdown="moveShelf(event)">${svg('grip')}</span>
+ ${iconBtn('tree','Дерево карты','openLayers18()')}
+ ${iconBtn('fog18','Туман войны · создать зону','layerMenu18(event)',tool.startsWith('fog:')?'picked':'')}
  ${iconBtn(shapes16[tool]?.[1]||'box14','Режим выделения · рамка, лассо, круг','selectionMode(event)',shapes16[tool]?'picked':'')}
  ${tools.map(([k,t])=>iconBtn(k,t,"mapTools[pane.dataset.uid]='"+k+"';paint()",tool===k?'picked':'')).join('')}
  ${iconBtn('erase','Очистить рисунок и линейку','clearInk()')}</div>`
@@ -1354,8 +1370,10 @@ function maps(){
  <div id="viewport" onwheel="wheelMap(event)" oncontextmenu="contextMap(event)">
  <div id="frame" style="--zoom:${Math.max(1,view().zoom)}" class="${tool==='cursor'?'':tool==='hand'?'panning':'marking'}">
  <canvas id="board" ondblclick="if(!event.shiftKey){const [x,y]=cursor(event);aimCamera(pane,mapId(),x,y)}" onpointerdown="press(event)" onpointermove="move(event)" onpointerup="release(event)" onpointercancel="cancelDrag()"></canvas>
+ ${layerOverlay(t.id,tool)}
  ${b.noPins?'':t.points.map((f,j)=>`<button title="${esc(f.title)}" aria-label="Точка ${j+1} · ${esc(f.title)}"  style="top:${f.y}%;left:${f.x}%" onpointerdown="pinHit(event,${j})" data-pin="${j}" class="${markedMap===t.id&&markedTokens.has('@'+f.id)?'mark16':''} ${pinIndex===j?'focused':''} ${s.score[f.open]!=null?'done':''} ${revealed(f,j)?'lit':''}" ${s.cargo[t.id+'/'+f.id]?'hidden':''} onclick="if(!this.dataset.hit)runPoint('${t.id}',${j})" oncontextmenu="event.preventDefault()" >${j+1}</button>`).join('')}
  </div></div></div></div>
+ ${layerBar(t.id,tool)}
 `
 }
 function mapPicker(){
@@ -1442,10 +1460,11 @@ function mapGesture(e){
   if(pin)pin.dataset.hit=1
   return selectShape(e,pane,tool==='cursor'?'box16':tool)
  }
- if(!e.shiftKey&&e.button===0&&gesture==='left'&&tool==='cursor'&&!selected&&!e.target.closest('[data-pin]')){
+ if(!e.shiftKey&&e.button===0&&gesture==='left'&&tool==='cursor'&&!focusLayer(mapId())&&!e.target.closest('.fogEye18')&&!selected&&!e.target.closest('[data-pin]')){
   const [x,y]=cursor(e),b=board()
   pan=!b.tokens.some(z=>Math.hypot((z.x-x)*b.cols,(z.y-y)*rows(b,d.m[mapId()].pic))<.62)
  }
+ if(!pan&&e.button===0&&layerGesture(e,pane,tool))return
  if(!pan&&(e.button!==0||tool==='cursor'))return
  e.preventDefault();e.stopPropagation()
  const start=cursor(e),x=e.clientX+a.scrollLeft,y=e.clientY+a.scrollTop
@@ -1473,17 +1492,36 @@ function mapGesture(e){
   }
   line.points.push(end);drawGM()
  }
- a.onlostpointercapture=()=>{a.onpointermove=null;if(!pan)refreshInk()}
+ a.onlostpointercapture=()=>{
+  a.onpointermove=null
+  if(pan)return
+  if(!line.ruler){
+   line.saved18=true
+   if(createLayer(line.map,tool,line.points,false)){
+    strokes=strokes.filter(q=>!q.saved18||q===line)
+    layerChanged(line.map);return
+   }
+  }
+  refreshInk()
+ }
 }
 function refreshInk(){
  drawGM()
  if(panelState()&&stage.live?.kind==='map'&&!stage.busy&&!stage.paused)present('map',stage.live.id)
 }
-function clearInk(){strokes=strokes.filter(q=>q.map!==mapId());ping=null;refreshInk()}
+async function clearInk(){
+ const id=mapId(),run=s
+ const keep=l=>l.fog
+ if(mapLayers(id).some(l=>!l.fog&&changeable(id,l))&&!await ask(editing?'Удалить все рисунки сцены и партии на этой карте?':'Удалить рисунки партии на этой карте?'))return
+ if(s!==run)return
+ if(editing)mapInfo(id).art18=mapInfo(id).art18.filter(keep)
+ s.boards[id].art18=s.boards[id].art18.filter(keep)
+ strokes=strokes.filter(q=>q.map!==id);ping=null;layerChanged(id)
+}
 function drawInk(ctx,id,w,h,b){
  ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip()
  ctx.lineJoin=ctx.lineCap='round';ctx.shadowColor='#072d24';ctx.shadowBlur=6
- for(const line of strokes.filter(q=>q.map===id)){
+ for(const line of strokes.filter(q=>q.map===id&&!q.saved18)){
   ctx.beginPath();ctx.strokeStyle=line.ruler?'#fff3af':'#75ffe2';ctx.lineWidth=6
   const [x0,y0]=line.points[0],[x1,y1]=line.points.at(-1)
   if(line.tool==='box14')ctx.rect(x0*w,y0*h,(x1-x0)*w,(y1-y0)*h)
@@ -1497,7 +1535,7 @@ function drawInk(ctx,id,w,h,b){
    ctx.strokeText(label,clamp(x*w,5,w-150),Math.max(40,y*h-15));ctx.fillText(label,clamp(x*w,5,w-150),Math.max(40,y*h-15))
   }
  }
- if(ping?.map===id){
+ if(ping?.map===id&&!covered(id,...ping.point)){
   const [x,y]=ping.point
   for(const r of [15,39]){ctx.beginPath();ctx.lineWidth=8;ctx.strokeStyle='#ffda65';ctx.arc(x*w,y*h,r,0,2*Math.PI);ctx.stroke()}
  }
@@ -1574,12 +1612,12 @@ function pinHit(e,j){
 
 function refreshQuick(){
  if(!d)return
- let key=JSON.stringify([d.a.id,stage.seq,stage.paused,stage.layout16,stage.live&&stage.live.id,s.recent,s.map,panelState(),stage.button,stage.busy,s.boards[displayBoard()],s.pinned,s.follow,s.extra,s.seen])
+ let key=JSON.stringify([d.a.id,s.slotB,s.slotB?.kind==='map'&&[s.boards[s.slotB.id],s.director.maps[s.slotB.id]?.art18],stage.seq,stage.paused,stage.layout16,stage.live&&stage.live.id,s.recent,s.map,panelState(),stage.button,stage.busy,s.boards[displayBoard()],s.pinned,s.follow,s.extra,s.seen])
  for(let el of document.querySelectorAll('.liveSide')){
  if(el.dataset.key!==key){
   el.dataset.key=key
   const y=el.querySelector('.recent')?.scrollTop||0
-  el.innerHTML=quickHTML();el.querySelector('.recent').scrollTop=y
+  el.innerHTML=quickHTML();drawReserve18(el.querySelector('.reserveMap18'));el.querySelector('.recent').scrollTop=y
  }
  const canvas=el.querySelector('.mapMonitor'),source=stage.live?.preview
  if(canvas&&source){
@@ -2133,7 +2171,7 @@ function screenView(){
  $('nextFrame').disabled=stage.position+1>=stage.history.length
  pause.hidden=!['map','video'].includes(a?.kind)
  pause.disabled=stage.busy&&stage.pending?.kind!=='map'
- syncOutputActions()
+ syncOutputActions();reflectGuard18()
  fillPart(pause,svg(stage.paused?'play':'pause'))
  if($('screenBox').open&&$('whichTV')){
  $('playerFull15').textContent=full?'Вернуть в окно · F11':'Во весь экран · F11'
@@ -2153,14 +2191,14 @@ function screenView(){
 }
 function liveCheck(){
  if(d)updateClock()
- if(win&&!panelState()){stage.layout16=null;dropFilm();win=null;stage.live=null;stage.doc=null;stage.busy=false;stage.button=false;stage.seq++}
+ if(win&&!panelState()){stage.layout16=null;dropFilm();win=null;stage.live=null;stage.curtain=null;stage.doc=null;stage.busy=false;stage.button=false;stage.seq++}
  screenView()
 }
 function closeScreen(){
  stage.layout16=null
  clearPulse()
  dropFilm()
- let old=win,owned=panelState();stage.seq++;win=null;stage.doc=null;stage.live=null;stage.busy=false;stage.button=false
+ let old=win,owned=panelState();stage.seq++;win=null;stage.doc=null;stage.curtain=null;stage.live=null;stage.busy=false;stage.button=false
  if(owned)try{old.close()}catch(e){}
  screenView()
 }
@@ -2220,6 +2258,7 @@ function newScreen(at,launch=false){
  p.head.appendChild(st)
  st.textContent+='#plane15{position:absolute;inset:0;overflow:hidden}#rail15{position:absolute;right:0;top:0;height:100%;display:none}'
  p.body.innerHTML='<div id="plane15"><img id="slot" style="visibility:hidden" alt="" draggable="false"></div><canvas id="rail15"></canvas>'
+ popup.addEventListener('keydown',guardKey18,true)
  popup.addEventListener('keydown',e=>{
   if(win!==popup)return
   if(e.key==='Escape'&&window.desktop?.playerFull){
@@ -2389,12 +2428,18 @@ document.addEventListener('click',e=>{
  const a=e.target.closest('button,select,label')
  if(a)anchorBox=a.getBoundingClientRect()
 },true)
-function ask(text,saveLabel=''){
+function ask(text,saveLabel='',preview=''){
  cancelAsk?.()
  return new Promise(resolve=>{
   const el=document.createElement('div')
   el.className='confirmLocal';el.setAttribute('role','alertdialog')
   el.innerHTML=`<p>${esc(text)}</p><div class="bar"><button class="primary">${saveLabel||'Да'}</button>${saveLabel?'<button class="danger">Не сохранять</button>':''}<button>${saveLabel?'Продолжить правку':'Нет'}</button></div>`
+  if(preview){
+   const img=new Image()
+   img.alt='Предпросмотр для игроков';img.src=preview
+   img.style.cssText='width:100%;height:22vh;object-fit:contain'
+   el.prepend(img)
+  }
   const host=document.querySelectorAll('dialog[open]')
   const parent=stack7.filter(z=>z.open).at(-1)||host[host.length-1]||document.body
   parent.append(el)
@@ -2418,6 +2463,8 @@ function ask(text,saveLabel=''){
 $('main').addEventListener('click',selectFromArea)
 $('main').addEventListener('contextmenu',objectActions,true)
 const editors={
+ music:{title:'Фонотека',icon:'music',render:musicWindow,mount:mountLibrary},
+ layers:{title:'Дерево карты',icon:'tree',render:tree18,mount:mountTree18},
  composer:{title:'Компоновщик экрана',icon:'split',render:composerUI,mount:mountComposer},
  library:{title:'Файлы проекта',icon:'folder',render:libraryUI,mount:mountLibrary},
  dice:{title:'Кости',icon:'die',render:diceUI,mount:mountDice},
@@ -2449,6 +2496,9 @@ function threePanels(left,center,right,wing=.23){
 }
 // Шаблоны создают обычные области. После создания связи с шаблоном нет.
 const presets={
+ studio18:['Студия',()=>({axis:'x',ratio:.29,a:leaf('book'),b:{axis:'x',ratio:.66,a:leaf('map'),b:{axis:'y',ratio:.56,a:leaf('people'),b:leaf('log')}}})],
+ booth18:['Режиссёрская',()=>({axis:'x',ratio:.60,a:leaf('composer'),b:leaf('show')})],
+ atlas18:['Карта и объекты',()=>({axis:'x',ratio:.73,a:leaf('map'),b:leaf('layers')})],
  session:['За столом',()=>threePanels('book','map','outline',.235)],
  production:['Режиссёрская',()=>threePanels('library','composer','show',.235)],
  assets:['Материалы',()=>threePanels('outline','library','media',.225)],
@@ -2464,7 +2514,7 @@ function newSpace(key){
  const [name,make]=presets[key]||[editors[key].title,()=>leaf(key)]
  const space={name,tree:make()}
  if(key==='rolls'||key==='combat')space.deck16=deskPreset(0)
- if(key==='production')space.deck16=deskPreset(1)
+ if(key==='production'||key==='booth18')space.deck16=deskPreset(1)
  return space
 }
 let layout, spaces, editing=false, mapTools=dict(), filters={}, strokes=[], ping=null
@@ -2871,6 +2921,10 @@ function rememberScroll(){
  for(const el of document.querySelectorAll('[data-scroll]'))s.scrolls[el.dataset.scroll]=el.scrollTop
 }
 function paint(){
+ if(layerDraft?.tool==='polygon'&&!layerDraft.replace){
+  const a=[...document.querySelectorAll('.area')].find(a=>a.dataset.uid===layerDraft.area)
+  if(!a||mapId(a)!==layerDraft.map||!mapTools[layerDraft.area]?.endsWith('polygon'))layerDraft=null
+ }
  for(const event of s.events)event.id??=uid('событие')
  for(const b of Object.values(s.boards))for(const t of b.tokens)t.key??=uid('жетон')
  const folded=new Set([...document.querySelectorAll('#main .group7:not([open])')].map(t=>t.closest('.area').dataset.uid+':'+t.dataset.grp))
@@ -2883,6 +2937,7 @@ function paint(){
  document.body.classList.toggle('editing',editing)
  renderSessionMode()
  document.body.classList.toggle('dense',!!dock.dense)
+ document.body.classList.toggle('night18',dock.night18??!!d.a.lantern18)
  const mark=s.bookmark
  $('workScene').dataset.tip='В работе · '+d.book[s.page].title
  spaceBar();headerScenes()
@@ -2907,7 +2962,7 @@ function paint(){
  main.querySelectorAll('.group7').forEach(t=>{if(same&&folded.has(t.closest('.area').dataset.uid+':'+t.dataset.grp)&&!t.querySelector('.chosen7'))t.open=false})
  for(const cv of document.querySelectorAll('.area canvas[data-local=board],.area canvas.miniMap')){
   const id=mapId(cv.closest('.area'))
-  const stamp=JSON.stringify([id,s.boards[id],s.cargo,markedMap,[...markedTokens],mapInfo(id).tokens,selected,s.current,dock.labels,strokes,ping])
+  const stamp=JSON.stringify([id,s.boards[id],s.cargo,markedMap,[...markedTokens],mapInfo(id).tokens,mapInfo(id).art18,focusLayer(id)?.id,selected,s.current,dock.labels,strokes,ping])
   if(cv.mapStamp!==stamp){compose(cv,id,false);cv.mapStamp=stamp}
  }
  screenView()
@@ -3278,6 +3333,8 @@ function skillBuilder(p){
 
 
 const shapes7={
+ fog18:'M3 11a4 4 0 0 1 4-5 6 6 0 0 1 11 1 4 4 0 0 1 3 4M2 14h15m-11 4h16M3 21h10',
+ arrow:'M4 20L20 4H9M20 4v11',polygon:'M4 5L15 2L22 10L13 22L2 17Z',
  lasso16:'M5 18C-4 5 14 0 20 7C28 18 10 19 7 15C3 10 1 20 12 22',
  eye15:'M2 12Q12 -3 22 12Q12 27 2 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
  closed15:'M2 9Q12 22 22 9M6 13L3 16M10 15L9 19M14 15L15 19M18 13L21 16',
@@ -3363,7 +3420,7 @@ function buttonText(t,call){
  if(typeof k==='string')return svg(k)+'<span class="sr7">'+esc(t==='×'?'Удалить':t==='↑'?'Выше':t==='↓'?'Ниже':'Закрыть')+'</span>'
  return (typeof i==='string'?svg(i)+' ':String(t).startsWith('＋')?svg('plus'):String(t).startsWith('←')?svg('back'):'')+esc(String(t).replace(/^[ⓘ＋←] | →$/g,''))+(String(t).endsWith('→')?svg('next'):'')
 }
-const helpEl=$('help7'),tipEl=$('hint7'),guide7="<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><title>Ширма мастера · 26.17.1</title>\n<style>body{font:16px/1.6 system-ui;color:#143832;background:#fffcf2;max-width:760px;padding:3vw;margin:auto}h1,h2{font:normal 28px Georgia;color:#194f45}h1{font-size:36px}p{margin:10px 0 20px}b,a{color:#842f48}nav{display:flex;gap:18px;flex-wrap:wrap}kbd{background:#e1ebe3;padding:4px}</style>\n<h1>Ширма мастера</h1><h2>Рабочее место</h2><p>Смените тип области слева в заголовке. Справа находится основное действие окна. В режиме редактирования меню «…» открывает редактор раздела. Если на карте или пульте тесно, дополнительные команды собраны в «Ещё».</p><p>В редакторе карт выберите номер, чтобы перейти к названию точки. Координаты и метка меняются вместе. В компоновщике соберите черновик и нажмите «Показать макет игрокам». Стрелки показа листают эфир. Щелчок по запасу открывает его историю без смены эфира.</p><p>Верхний левый угол меняет тип в пределах своей области. Тащите заголовок для обмена, за пределы — для открепления. ПКМ на разделителе меняет состав пульта. Часы, таймер и секундомер находятся вместе справа вверху.</p><p>Вкладки «Материалы» и «Режиссёрская» доступны через плюс. В «Файлах проекта» выделите файлы и перенесите в папку. Назначьте звуку канал для файла, папки или категории. «Наследовать» снимает явное назначение. В «Компоновщике экрана» сначала настройте черновик, затем нажмите «Показать макет игрокам». Для камеры нужна область «Эфир».</p><p>Над картой B — рамка, L — лассо, C — круг. Shift добавляет, Ctrl вычитает, A очищает выбор, W возвращает курсор. F2 открывает массовую правку тегов. Для проверки с преимуществом выберите режим у костей. Значок монитора показывает игрокам формулу и итог.</p><h2>Теги, броски и показ</h2><p>F2 → База тегов в меню ширмы. Подготовьте категории, назначайте теги точкам и существам. Глаз переключает показ игрокам. Перетаскивание точки сразу сохраняет координаты. В заметках выделите фразу и нажмите «В журнал».</p><p>Плюс у раскладок → Броски. Проверки и атаки из листа героя используют общий стол костей. Если стола нет, появится результат. ПКМ на разделителе пульта открывает состав текущей раскладки. ПКМ на микшере открывает каналы и назначение файлов.</p><p>Shift + F11 разворачивает окно мастера. F11 управляет окном игроков. «Моя камера» заполняет доступное место на экране игроков, «Вся карта» сохраняет края при отключённой обрезке.</p><h2>Пульт и проект</h2><p>Потяните вертикальную черту на пульте. Шестерёнка над микшером открывает выбор сетки, подписей и часов. Слева сверху находятся таймер и секундомер. У каждого слота своя история. Alt+Q открывает весь проект для показа.</p><p>Кнопка папки справа вверху открывает ресурсы. В дереве переключайтесь между сценой, видом и проектом. F2 открывает меню «Добавить». Перетащите точку, проверьте выход и сохраните. Пробел и перетаскивание перемещают карту. Shift выравнивает линию. Камера повторяет вид мастера, повторное нажатие возвращает общий план.</p><p>26.17.1 · F1 открывает и скрывает справку. Ctrl + клик по вопросу открывает её в отдельном окне.</p>\n<nav><a href=\"#desk\">Области</a><a href=\"#map\">Карта</a><a href=\"#tv\">Показ</a><a href=\"#cards\">Карточки</a><a href=\"#party\">Партия</a><a href=\"#project\">Правка и перенос</a><a href=\"#storage\">Файлы и профиль</a></nav>\n<h2>Ведение за столом</h2>\n<p><kbd>F2</kbd> переключает ведение и редактирование. Игровые действия доступны всегда. Подготовка проекта, свойства токенов и настройка кнопок открываются при редактировании. Вверху выбери сцену, раскладка останется прежней. Нажми часы для таймера или будильника.</p>\n<p>Нажми миниатюру эфира для показа или запас для подготовки. <kbd>Alt + X</kbd> меняет слоты. <kbd>F11</kbd> и <kbd>Alt + Enter</kbd> переключают полный экран игроков из обоих окон. Вся карта показывает общий план. Камера передаёт масштаб и сдвиг.</p>\n<p>Выдели героев рамкой с Shift. Открой «Подсветка и видимость» для проверки навыка. В режиме редактирования ПКМ на кнопке меняет значок, длительность и клавишу. Перетащи эффект из «Медиа» на панель над микшером. <kbd>Alt + 1…9</kbd> запускает действия панели, <kbd>Alt + Shift + 1…9</kbd> запускает эффекты.</p>\n<p>Потяни заголовок вниз внутри окна, чтобы открепить редактор. Подведи его к краю соседней области и отпусти на подсвеченной половине.</p>\n<h2 id=\"desk\">Рабочие пространства и области</h2>\n<p>Начни с «Из шаблона» и сохрани проект или открой ZIP приключения. Меню вверху каждой области выбирает её содержимое. Выбирай один тип в нескольких окнах. ПКМ по пункту открывает закрепление значка только в этом окне. ПКМ по значку позволяет его убрать. Удерживай границу, чтобы изменить размер. Потяни любой угол внутрь для разделения или на соседнюю область с полной общей стороной для объединения. Для обмена потяни заголовок одной области на другую. Esc отменяет жест. Ctrl + пробел разворачивает и возвращает окно. Меню «⋯» позволяет закрыть окно. В главном меню слева доступны проекты, партия, обновление и настройки приложения. У каждого окна свои инструменты. Смена типа оставляет данные партии на месте.</p>\n<p>«Существа» показывает весь проект. В «Участниках» добавляй героев и NPC в состав текущей карты. Снятие всех фигурок сохраняет состав, крестик убирает отдельного участника. Карта, сценарий и лист героя доступны по <kbd>Alt + 1 / 2 / 3</kbd>. Переключай раскладки мышью или Alt + [ / ]. «Ширма», «Чтение» и «Показ» дают три створки. В «Карте» одно окно на всё пространство. В «Записях» рядом со сценарием открыты заметки и журнал. Слева вверху находятся настройки и меню. Нажми имя проекта и выбери файл по пути или черновик по дате. Для остальных действий открой «Управление проектами». При смене проекта во время показа подтверди его завершение или нажми «Нет», чтобы продолжить игру. Справа показано местное время. Нажми значок разделённого окна после вкладок, чтобы создать раскладку из шаблона или одного окна, скопировать, переименовать, переместить или удалить её. Стрелки у ряда вкладок прокручивают список. При переходе с 26.9 сначала открывается «Моя раскладка». В меню области можно отменить последнее разделение, объединение, закрытие, изменение размера, обмен, смену типа или закрепление. Можно отменить одно изменение компоновки до перезапуска. Игровые данные сохраняются. В настройках выбери, куда открывать каждый тип окна. По умолчанию для листа, карточек, свойств и медиа доступно временное окно. Esc закрывает его.</p>\n<p>ПКМ по объекту открывает его команды. Плюс рядом с вкладками открывает быстрый выбор раскладки. Стрелками выбери вариант, Enter применяет его, Esc отменяет.</p><p>Выбери героя или жетон. Свободные «Свойства» и «Лист» обновятся. Закрепи объект в одном окне для сравнения. Сцену в работе выбирай снизу по центру. Можно читать другие страницы.</p><p>Справа внизу открой «Медиа». В нужной вкладке добавь музыку, звуки или видео. Предпросмотр ролика беззвучен. Выбери дорожку, отдельную музыку или тишину и явно включи показ. Аудио идёт через системный выход. Для переноса файлов включи медиа при экспорте профиля.</p><p>В учебной «Таверне» Alt+T открывает дерево сцены. Shift и щелчок по герою отмечают его для перехода. В свойствах токена укажи теги, место выхода или кнопку. Для выбранного жетона G перемещает, R поворачивает, S масштабирует, H меняет видимость. Esc отменяет преобразование.</p><p>Alt+J возвращает к флагу у абзаца, Alt+Shift+J — к месту чтения. Alt+X меняет эфир и запас. Кнопка камеры передаёт вид конкретного окна карты. «Показать карту» возвращает общий план. Внизу регулируй три уровня и запускай кнопки панели через Alt+1…9. ПКМ кнопки открывает её шаги.</p><p>Для записей под картой раздели её по высоте и выбери «Заметки» в новом окне. Каждое окно можно поменять или закрыть отдельно. «Заметки» следуют за текущей сценой. Чтобы держать перед глазами записи к другой сцене, выбери её в списке. Стрелка в заголовке возвращает слежение. Заметки хранятся только в партии мастера. Для записи посещения отряда используй меню «Участников». Колесо прокручивает область под курсором. Листай сценарий свободно. В нём команда «Мы здесь» в меню сцены и флажок у абзаца меняют единственную закладку партии. Нажми флажок внизу, чтобы вернуться к отмеченной сцене.</p>\n<h2 id=\"map\">Карта</h2>\n<p>Слои открывают список карт с поиском. Булавка выбирает карту возврата. Значок книги ведёт к связанному тексту. В режиме «Авто» карта вписывается в доступное место. Выбери получателя в окне «Карточки». Выбор героя в соседнем окне оставляет адресата прежним. В настройках задай, где открывать карточки. Масштаб меняют плюс, минус и Alt + колесо. Процент возвращает 100%. Рамка вписывает всю карту. Удерживай среднюю кнопку, выбери руку или назначь жест через шестерёнку. Боковая кнопка может быть занята браузером.</p>\n<p>Потяни за шесть точек на полосе инструментов. Ближайший край примет полосу только в этой области. В других окнах можно выбрать свои инструменты и масштаб. Стрелка выбирает и двигает жетоны. Перетяни портрет участника на карту. Клик по жетону откроет лист. Клик по точке выделит её, двойной откроет материал. ПКМ открывает дополнительные команды. Галочка рядом с точкой показывает игрокам обводку без номера.</p>\n<p>Указка ненадолго подсвечивает место. Для линейки или рисунка зажми левую кнопку. Длина измеряется по прямой в клетках. Игроки увидят результат на этой карте после отпускания кнопки. Ластик убирает все временные линии с открытой карты. Рисунки не входят в сохранение.</p>\n<h2 id=\"tv\">Два экрана</h2>\n<p>В Windows выбери Win + P → Расширить. Нажми значок монитора внизу по центру. Найди дисплей или открой окно здесь и перенеси его на нужный монитор. Если появилась кнопка «Начать показ», нажми её. Двойной клик переключает полный экран. Для переноса окна можно использовать Win + Shift + стрелку, затем F11.</p>\n<p>Слева внизу миниатюра открывает историю, портреты и слои. Стрелки листают историю показа. Пауза удерживает карту и жетоны у игроков. Треугольник продолжает показ этой карты. Значок карты возвращает закреплённую карту. Каждая карта помнит, видны ли игрокам жетоны, список портретов и кольца. «Закреплять по “Мы здесь”» меняет карту возврата только при установке закладки. Ручная булавка отключает эту связь. При просмотре других локаций у мастера эфир остаётся прежним.</p>\n<p><kbd>Alt + P</kbd> показать открытую карту · <kbd>Alt + M</kbd> вернуть закреплённую · <kbd>Alt + B</kbd> предыдущее изображение · <kbd>Alt + H</kbd> заставка · <kbd>Alt + Q</kbd> быстрый показ. Второй слот хранит последний дополнительный материал. При новом подключении начинай с заставки. Без изображения фон будет чёрным.</p>\n<h2 id=\"cards\">Раздача</h2>\n<p>Открой «Карточки» или нажми Alt + C. Выбери получателя для просмотра личных вариантов. Клик увеличивает картинку, ПКМ и многоточие открывают действия. <b>Команда «На экран» сразу показывает карточку всей группе, даже если она личная.</b> Для личного сообщения нажми «Скопировать», вставь картинку в чат и отправь сам. Через «Выдать» отметь получателя в журнале. Другому герою сначала проверь его вариант. Повторная выдача позволяет снять отметку.</p>\n<p>Общие карточки доступны каждому. Личные зависят от получателя. Карточка умения заполняет свободное поле героя. Для результата за точку учитывается одно значение, замена требует подтверждения. Проверка броска подсвечивает диапазон суммы. При включённой инверсии нечётный тайный бросок меняет порядок результатов.</p>\n<h2 id=\"party\">Партия и записи</h2>\n<p>В «Партии» назови игроков, собери отряд. В листе героя меняй хиты и состояние, на вкладке «Навыки» назначай умения. Нажатие характеристики или навыка выполняет проверку. Выбери в меню «Записать событие» или нажми Alt + E. Кнопкой «Добавить игрока» выбери по очереди героев, которым нужна копия в их журнале. Для общей записи достаточно текста. Используй фильтры и поиск в «Журнале».</p>\n<h2 id=\"project\">Правка, обновление и перенос</h2>\n<p>Выбери «Ведение» рядом с проектом или нажми F2. Повторное нажатие завершает правку. Карандаш открывает поля блока. В меню «…» окна выберите «Редактор» для настройки иллюстраций, порядка и связей или «Добавить в раздел» для создания материала. В главном меню открой «Свойства проекта» для названия, числа глав, размера группы и заставки. В режиме правки меню «…» у карточек открывает механики, у журнала — счётчики, у листа героя — умения. Если в сценарии не заданы главы, выбери номер над текстом. Он действует с этой сцены до следующей границы главы в партии. В свойствах страницы можно сохранить номер для всего проекта. «Играть» скрывает инструменты правки. Заметки и состояние героев остаются доступны.</p>\n<p>«Обновить данные» перечитывает источник текущего проекта. Ctrl+O открывает .gmadv. У открытого файла правки сохраняются на диске. Ctrl+Shift+S записывает копию. Импорт ZIP создаёт локальный черновик. После выхода из редактора нажми Ctrl+S, чтобы записать его как .gmadv. Для переноса одной игры сохрани два файла. В «Проектах» скачай ZIP материалов, в «Партии» выгрузи JSON прогресса. На новом месте открой ZIP, затем загрузи партию с тем же идентификатором. Личные данные и секреты оставляй у мастера.</p><h2 id=\"storage\">Файлы и профиль</h2><p>На стартовом экране или в меню открой «Файлы и профиль». Перед перезаписью изменённого .gmadv сохраняются три последние версии. В разделе «Резервные копии» нажми «Восстановить как…» и выбери свободное имя. Оригинал и партия сохранятся.</p><p>На старом компьютере нажми «Экспорт профиля». На новом сначала перенеси файлы .gmadv отдельно, затем импортируй личный ZIP. Черновики и партии с совпадающими ID будут пропущены. Настройки и расположение окон заменятся только с твоего согласия. Список путей и резервные копии остаются на старом компьютере. Архив должен быть меньше 512 МиБ.</p><p>У переносимой сборки свой профиль в папке «Профиль» рядом с программой. Чтобы работать с профилем установленной версии, отключи хранение рядом с программой и перезапусти ширму.</p></html>\n"
+const helpEl=$('help7'),tipEl=$('hint7'),guide7="<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><title>Ширма мастера · 26.18.0</title>\n<style>body{font:16px/1.6 system-ui;color:#143832;background:#fffcf2;max-width:760px;padding:3vw;margin:auto}h1,h2{font:normal 28px Georgia;color:#194f45}h1{font-size:36px}p{margin:10px 0 20px}b,a{color:#842f48}nav{display:flex;gap:18px;flex-wrap:wrap}kbd{background:#e1ebe3;padding:4px}</style>\n<h1>Ширма мастера</h1><h2>Студия</h2><p>В примере «Последний фонарь» готовы шесть раскладок. В своём проекте нажмите плюс у вкладок и выберите «Студия», «Карта и объекты», «Фонотека» или «Режиссёрская». Тёмные рабочие области включаются в настройках программы.</p><p>W меняет способ выделения на карте. Для тумана нажмите значок облака и выберите форму. Замкните многоугольник по первой вершине или Enter. В дереве карты выберите контур, переместите его или вершину, нажмите плюс на ребре. ПКМ по вершине убирает её. Глаз и Shift + цифра открывают и закрывают зону для игроков. В режиме правки (F2) готовьте зоны для проекта, при ведении добавляйте их в партию.</p><p>В фонотеке нажмите F2, выделите треки и создайте плейлист. Звезда связывает его со сценой. В плеере запустите фон, волна у файла включит эффект поверх музыки. Значок кнопки закрепления переносит звук на пульт. Перед переносом на другой компьютер экспортируйте профиль вместе с медиа.</p><h2>Рабочее место</h2><p>Смените тип области слева в заголовке. Справа находится основное действие окна. В режиме редактирования меню «…» открывает редактор раздела. Если на карте или пульте тесно, дополнительные команды собраны в «Ещё».</p><p>В редакторе карт выберите номер, чтобы перейти к названию точки. Координаты и метка меняются вместе. В компоновщике соберите черновик и нажмите «Показать макет игрокам». Стрелки показа листают эфир. Щелчок по запасу открывает его историю без смены эфира.</p><p>Верхний левый угол меняет тип в пределах своей области. Тащите заголовок для обмена, за пределы — для открепления. ПКМ на разделителе меняет состав пульта. Часы, таймер и секундомер находятся вместе справа вверху.</p><p>Вкладки «Материалы» и «Режиссёрская» доступны через плюс. В «Файлах проекта» выделите файлы и перенесите в папку. Назначьте звуку канал для файла, папки или категории. «Наследовать» снимает явное назначение. В «Компоновщике экрана» сначала настройте черновик, затем нажмите «Показать макет игрокам». Для камеры нужна область «Эфир».</p><p>Над картой B — рамка, L — лассо, C — круг. Shift добавляет, Ctrl вычитает, A очищает выбор, W возвращает курсор. F2 открывает массовую правку тегов. Для проверки с преимуществом выберите режим у костей. Значок монитора показывает игрокам формулу и итог.</p><h2>Теги, броски и показ</h2><p>F2 → База тегов в меню ширмы. Подготовьте категории, назначайте теги точкам и существам. Глаз переключает показ игрокам. Перетаскивание точки сразу сохраняет координаты. В заметках выделите фразу и нажмите «В журнал».</p><p>Плюс у раскладок → Броски. Проверки и атаки из листа героя используют общий стол костей. Если стола нет, появится результат. ПКМ на разделителе пульта открывает состав текущей раскладки. ПКМ на микшере открывает каналы и назначение файлов.</p><p>Shift + F11 разворачивает окно мастера. F11 управляет окном игроков. «Моя камера» заполняет доступное место на экране игроков, «Вся карта» сохраняет края при отключённой обрезке.</p><h2>Пульт и проект</h2><p>Потяните вертикальную черту на пульте. Шестерёнка над микшером открывает выбор сетки, подписей и часов. Слева сверху находятся таймер и секундомер. У каждого слота своя история. Alt+Q открывает весь проект для показа.</p><p>Кнопка папки справа вверху открывает ресурсы. В дереве переключайтесь между сценой, видом и проектом. F2 открывает меню «Добавить». Перетащите точку, проверьте выход и сохраните. Пробел и перетаскивание перемещают карту. Shift выравнивает линию. Камера повторяет вид мастера, повторное нажатие возвращает общий план.</p><p>26.18.0 · F1 открывает и скрывает справку. Ctrl + клик по вопросу открывает её в отдельном окне.</p>\n<nav><a href=\"#desk\">Области</a><a href=\"#map\">Карта</a><a href=\"#tv\">Показ</a><a href=\"#cards\">Карточки</a><a href=\"#party\">Партия</a><a href=\"#project\">Правка и перенос</a><a href=\"#storage\">Файлы и профиль</a></nav>\n<h2>Ведение за столом</h2>\n<p><kbd>F2</kbd> переключает ведение и редактирование. Игровые действия доступны всегда. Подготовка проекта, свойства токенов и настройка кнопок открываются при редактировании. Вверху выбери сцену, раскладка останется прежней. Нажми часы для таймера или будильника.</p>\n<p>Нажми миниатюру эфира для показа или запас для подготовки. <kbd>Alt + X</kbd> меняет слоты. <kbd>F11</kbd> и <kbd>Alt + Enter</kbd> переключают полный экран игроков из обоих окон. Вся карта показывает общий план. Камера передаёт масштаб и сдвиг.</p>\n<p>Выдели героев рамкой с Shift. Открой «Подсветка и видимость» для проверки навыка. В режиме редактирования ПКМ на кнопке меняет значок, длительность и клавишу. Перетащи эффект из «Медиа» на панель над микшером. <kbd>Alt + 1…9</kbd> запускает действия панели, <kbd>Alt + Shift + 1…9</kbd> запускает эффекты.</p>\n<p>Потяни заголовок вниз внутри окна, чтобы открепить редактор. Подведи его к краю соседней области и отпусти на подсвеченной половине.</p>\n<h2 id=\"desk\">Рабочие пространства и области</h2>\n<p>Начни с «Из шаблона» и сохрани проект или открой ZIP приключения. Меню вверху каждой области выбирает её содержимое. Выбирай один тип в нескольких окнах. ПКМ по пункту открывает закрепление значка только в этом окне. ПКМ по значку позволяет его убрать. Удерживай границу, чтобы изменить размер. Потяни любой угол внутрь для разделения или на соседнюю область с полной общей стороной для объединения. Для обмена потяни заголовок одной области на другую. Esc отменяет жест. Ctrl + пробел разворачивает и возвращает окно. Меню «⋯» позволяет закрыть окно. В главном меню слева доступны проекты, партия, обновление и настройки приложения. У каждого окна свои инструменты. Смена типа оставляет данные партии на месте.</p>\n<p>«Существа» показывает весь проект. В «Участниках» добавляй героев и NPC в состав текущей карты. Снятие всех фигурок сохраняет состав, крестик убирает отдельного участника. Карта, сценарий и лист героя доступны по <kbd>Alt + 1 / 2 / 3</kbd>. Переключай раскладки мышью или Alt + [ / ]. «Ширма», «Чтение» и «Показ» дают три створки. В «Карте» одно окно на всё пространство. В «Записях» рядом со сценарием открыты заметки и журнал. Слева вверху находятся настройки и меню. Нажми имя проекта и выбери файл по пути или черновик по дате. Для остальных действий открой «Управление проектами». При смене проекта во время показа подтверди его завершение или нажми «Нет», чтобы продолжить игру. Справа показано местное время. Нажми значок разделённого окна после вкладок, чтобы создать раскладку из шаблона или одного окна, скопировать, переименовать, переместить или удалить её. Стрелки у ряда вкладок прокручивают список. При переходе с 26.9 сначала открывается «Моя раскладка». В меню области можно отменить последнее разделение, объединение, закрытие, изменение размера, обмен, смену типа или закрепление. Можно отменить одно изменение компоновки до перезапуска. Игровые данные сохраняются. В настройках выбери, куда открывать каждый тип окна. По умолчанию для листа, карточек, свойств и медиа доступно временное окно. Esc закрывает его.</p>\n<p>ПКМ по объекту открывает его команды. Плюс рядом с вкладками открывает быстрый выбор раскладки. Стрелками выбери вариант, Enter применяет его, Esc отменяет.</p><p>Выбери героя или жетон. Свободные «Свойства» и «Лист» обновятся. Закрепи объект в одном окне для сравнения. Сцену в работе выбирай снизу по центру. Можно читать другие страницы.</p><p>Справа внизу открой «Медиа». В нужной вкладке добавь музыку, звуки или видео. Предпросмотр ролика беззвучен. Выбери дорожку, отдельную музыку или тишину и явно включи показ. Аудио идёт через системный выход. Для переноса файлов включи медиа при экспорте профиля.</p><p>В учебной «Таверне» Alt+T открывает дерево сцены. Shift и щелчок по герою отмечают его для перехода. В свойствах токена укажи теги, место выхода или кнопку. Для выбранного жетона G перемещает, R поворачивает, S масштабирует, H меняет видимость. Esc отменяет преобразование.</p><p>Alt+J возвращает к флагу у абзаца, Alt+Shift+J — к месту чтения. Alt+X меняет эфир и запас. Кнопка камеры передаёт вид конкретного окна карты. «Показать карту» возвращает общий план. Внизу регулируй три уровня и запускай кнопки панели через Alt+1…9. ПКМ кнопки открывает её шаги.</p><p>Для записей под картой раздели её по высоте и выбери «Заметки» в новом окне. Каждое окно можно поменять или закрыть отдельно. «Заметки» следуют за текущей сценой. Чтобы держать перед глазами записи к другой сцене, выбери её в списке. Стрелка в заголовке возвращает слежение. Заметки хранятся только в партии мастера. Для записи посещения отряда используй меню «Участников». Колесо прокручивает область под курсором. Листай сценарий свободно. В нём команда «Мы здесь» в меню сцены и флажок у абзаца меняют единственную закладку партии. Нажми флажок внизу, чтобы вернуться к отмеченной сцене.</p>\n<h2 id=\"map\">Карта</h2>\n<p>Слои открывают список карт с поиском. Булавка выбирает карту возврата. Значок книги ведёт к связанному тексту. В режиме «Авто» карта вписывается в доступное место. Выбери получателя в окне «Карточки». Выбор героя в соседнем окне оставляет адресата прежним. В настройках задай, где открывать карточки. Масштаб меняют плюс, минус и Alt + колесо. Процент возвращает 100%. Рамка вписывает всю карту. Удерживай среднюю кнопку, выбери руку или назначь жест через шестерёнку. Боковая кнопка может быть занята браузером.</p>\n<p>Потяни за шесть точек на полосе инструментов. Ближайший край примет полосу только в этой области. В других окнах можно выбрать свои инструменты и масштаб. Стрелка выбирает и двигает жетоны. Перетяни портрет участника на карту. Клик по жетону откроет лист. Клик по точке выделит её, двойной откроет материал. ПКМ открывает дополнительные команды. Галочка рядом с точкой показывает игрокам обводку без номера.</p>\n<p>Указка ненадолго подсвечивает место. Для линейки или рисунка зажми левую кнопку. Длина измеряется по прямой в клетках. Игроки увидят результат на этой карте после отпускания кнопки. Ластик убирает все временные линии с открытой карты. Рисунки не входят в сохранение.</p>\n<h2 id=\"tv\">Два экрана</h2>\n<p>В Windows выбери Win + P → Расширить. Нажми значок монитора внизу по центру. Найди дисплей или открой окно здесь и перенеси его на нужный монитор. Если появилась кнопка «Начать показ», нажми её. Двойной клик переключает полный экран. Для переноса окна можно использовать Win + Shift + стрелку, затем F11.</p>\n<p>Слева внизу миниатюра открывает историю, портреты и слои. Стрелки листают историю показа. Пауза удерживает карту и жетоны у игроков. Треугольник продолжает показ этой карты. Значок карты возвращает закреплённую карту. Каждая карта помнит, видны ли игрокам жетоны, список портретов и кольца. «Закреплять по “Мы здесь”» меняет карту возврата только при установке закладки. Ручная булавка отключает эту связь. При просмотре других локаций у мастера эфир остаётся прежним.</p>\n<p><kbd>Alt + P</kbd> показать открытую карту · <kbd>Alt + M</kbd> вернуть закреплённую · <kbd>Alt + B</kbd> предыдущее изображение · <kbd>Alt + H</kbd> затемнение из обоих окон, в том числе при вводе текста. Повтор сохраняет чёрный экран. Для возврата нажмите «Скрыт» вверху. Музыка и эффекты продолжаются · <kbd>Alt + Q</kbd> быстрый показ. Второй слот хранит последний дополнительный материал. При новом подключении начинай с заставки. Без изображения фон будет чёрным.</p>\n<h2 id=\"cards\">Раздача</h2>\n<p>Открой «Карточки» или нажми Alt + C. Выбери получателя для просмотра личных вариантов. Клик увеличивает картинку, ПКМ и многоточие открывают действия. <b>Личная карточка требует подтверждения общего показа. Она не попадает в историю эфира.</b> Для личного сообщения нажми «Скопировать», вставь картинку в чат и отправь сам. Через «Выдать» отметь получателя в журнале. Другому герою сначала проверь его вариант. Повторная выдача позволяет снять отметку.</p>\n<p>Общие карточки доступны каждому. Личные зависят от получателя. Карточка умения заполняет свободное поле героя. Для результата за точку учитывается одно значение, замена требует подтверждения. Проверка броска подсвечивает диапазон суммы. При включённой инверсии нечётный тайный бросок меняет порядок результатов.</p>\n<h2 id=\"party\">Партия и записи</h2>\n<p>В «Партии» назови игроков, собери отряд. В листе героя меняй хиты и состояние, на вкладке «Навыки» назначай умения. Нажатие характеристики или навыка выполняет проверку. Выбери в меню «Записать событие» или нажми Alt + E. Кнопкой «Добавить игрока» выбери по очереди героев, которым нужна копия в их журнале. Для общей записи достаточно текста. Используй фильтры и поиск в «Журнале».</p>\n<h2 id=\"project\">Правка, обновление и перенос</h2>\n<p>Выбери «Ведение» рядом с проектом или нажми F2. Повторное нажатие завершает правку. Карандаш открывает поля блока. В меню «…» окна выберите «Редактор» для настройки иллюстраций, порядка и связей или «Добавить в раздел» для создания материала. В главном меню открой «Свойства проекта» для названия, числа глав, размера группы и заставки. В режиме правки меню «…» у карточек открывает механики, у журнала — счётчики, у листа героя — умения. Если в сценарии не заданы главы, выбери номер над текстом. Он действует с этой сцены до следующей границы главы в партии. В свойствах страницы можно сохранить номер для всего проекта. «Играть» скрывает инструменты правки. Заметки и состояние героев остаются доступны.</p>\n<p>«Обновить данные» перечитывает источник текущего проекта. Ctrl+O открывает .gmadv. У открытого файла правки сохраняются на диске. Ctrl+Shift+S записывает копию. Импорт ZIP создаёт локальный черновик. После выхода из редактора нажми Ctrl+S, чтобы записать его как .gmadv. Для переноса одной игры сохрани два файла. В «Проектах» скачай ZIP материалов, в «Партии» выгрузи JSON прогресса. На новом месте открой ZIP, затем загрузи партию с тем же идентификатором. Личные данные и секреты оставляй у мастера.</p><h2 id=\"storage\">Файлы и профиль</h2><p>На стартовом экране или в меню открой «Файлы и профиль». Перед перезаписью изменённого .gmadv сохраняются три последние версии. В разделе «Резервные копии» нажми «Восстановить как…» и выбери свободное имя. Оригинал и партия сохранятся.</p><p>На старом компьютере нажми «Экспорт профиля». На новом сначала перенеси файлы .gmadv отдельно, затем импортируй личный ZIP. Черновики и партии с совпадающими ID будут пропущены. Настройки и расположение окон заменятся только с твоего согласия. Список путей и резервные копии остаются на старом компьютере. Архив должен быть меньше 512 МиБ.</p><p>У переносимой сборки свой профиль в папке «Профиль» рядом с программой. Чтобы работать с профилем установленной версии, отключи хранение рядом с программой и перезапусти ширму.</p></html>\n"
 const manualURL=URL.createObjectURL(new Blob([guide7],{type:'text/html;charset=utf-8'}))
 helpEl.innerHTML=svg('help')
 for(const [id,key] of Object.entries({
@@ -3488,7 +3545,7 @@ const altCommands=new Map([
  ['KeyC',{cmd:'floatCards()',run:()=>floatCards()}],
  ['KeyM',{cmd:'restoreMap()',run:restoreMap,inDialog:true}],
  ['KeyB',{cmd:'lastPicture()',run:lastPicture,inDialog:true}],
- ['KeyH',{cmd:'hidePlayer()',run:hidePlayer,inDialog:true}],
+ ['KeyH',{cmd:'setCurtain18()',run:()=>setCurtain18(true),inDialog:true}],
  ['KeyP',{cmd:'showPlayer()',run:showPlayer,inDialog:true}]
 ])
 function tipData(el){

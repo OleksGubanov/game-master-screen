@@ -145,7 +145,7 @@ window.addEventListener('keydown',e=>{
  if(!d||ed||e.ctrlKey||e.metaKey||e.altKey||e.repeat||drag||cancelResize||pendingMove||document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,[contenteditable]'))return
  const area=[hovering,pane].find(a=>a?.isConnected&&a.dataset.view==='map')
  if(!area)return
- const key={KeyB:'box16',KeyC:'brush16',KeyL:'lasso16',KeyW:'cursor'}[e.code]
+ const key={KeyB:'box16',KeyC:'brush16',KeyL:'lasso16',KeyW:({box16:'lasso16',lasso16:'brush16',brush16:'cursor'})[mapTools[area.dataset.uid]]||'box16'}[e.code]
  if(!key&&e.code!=='KeyA')return
  e.preventDefault();e.stopImmediatePropagation()
  if(key){mapTools[area.dataset.uid]=key;paint()}

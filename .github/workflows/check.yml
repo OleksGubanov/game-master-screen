@@ -55,7 +55,10 @@ jobs:
         if: steps.changes.outputs.ui == 'true'
       - name: Проверить интерфейс и совместимость данных
         if: steps.changes.outputs.ui == 'true'
-        run: CHROMIUM_PATH="$(command -v google-chrome)" python tests/smoke.py
+        run: |
+          export CHROMIUM_PATH="$(command -v google-chrome)"
+          python tests/smoke.py
+          python tests/united.py
 
   build:
     needs: check
