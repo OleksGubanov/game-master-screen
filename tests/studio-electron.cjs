@@ -69,7 +69,17 @@ const { tmpdir } = require('node:os')
     }
     await player.keyboard.press('Alt+h')
     await player.waitForSelector('.surface', { state: 'detached' })
+    await player.keyboard.press('Alt+h')
     await page.bringToFront()
+    await page.locator('.liveSwitch').click()
+    await player.waitForSelector('.publicToken')
+    await page.keyboard.press('F1')
+    await page.locator('dialog').waitFor()
+    await page.keyboard.press('Alt+h')
+    await player.waitForSelector('.surface', { state: 'detached' })
+    assert.ok(await page.locator('dialog').isVisible())
+    await page.keyboard.press('Escape')
+    await page.locator('dialog').waitFor({ state: 'detached' })
     await page.locator('.project').click()
     await app.evaluate(({ app, session }) =>
       session.defaultSession.once('will-download', (_e, item) => {

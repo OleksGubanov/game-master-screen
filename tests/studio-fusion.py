@@ -75,6 +75,23 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     p.locator(".nodeHandle").nth(1).click(button="right")
     expect(p.locator(".nodeHandle")).to_have_count(5)
     p.get_by_label("Клавиша зоны").select_option("4")
+    name_field = tree.get_by_label("Имя объекта")
+    name_field.focus()
+    p.keyboard.press("Alt+4")
+    expect(tokens).to_have_count(3)
+    name_field.evaluate("el => el.blur()")
+    for flags in ({"repeat": True}, {"isComposing": True}, {"shiftKey": True}, {"ctrlKey": True}):
+        p.evaluate("""flags => window.dispatchEvent(new KeyboardEvent('keydown', {
+            code: 'Digit4', altKey: true, ...flags
+        }))""", flags)
+        expect(tokens).to_have_count(3)
+    p.keyboard.press("F1")
+    p.keyboard.press("Alt+4")
+    expect(tokens).to_have_count(3)
+    p.keyboard.press("Escape")
+    p.locator("dialog").wait_for(state="detached")
+    public.keyboard.press("Alt+4")
+    expect(tokens).to_have_count(3)
     p.keyboard.press("Alt+4")
     expect(tokens).to_have_count(4)
     p.keyboard.press("Alt+4")
@@ -86,10 +103,23 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     expect(tokens).to_have_count(4)
     button("Закрыть туманом · Секретная арка", tree)
     expect(tokens).to_have_count(3)
+    # Either source makes one persistent, undoable change to the same mask.
+    for show, undo in (
+        (lambda: p.keyboard.press("Alt+4"), lambda: button("Отменить · Ctrl+Z")),
+        (lambda: button("Открыть участок · Секретная арка", tree), lambda: p.keyboard.press("Control+z")),
+    ):
+        show()
+        expect(tokens).to_have_count(4)
+        expect(p.get_by_title("Сохранить на устройстве", exact=True)).to_have_text("Сохранено")
+        undo()
+        expect(tokens).to_have_count(3)
+        expect(tree.get_by_title("Открыть участок · Секретная арка")).to_have_count(1)
     click("Рисовать")
     p.get_by_label("Форма", exact=True).select_option("arrow")
     p.mouse.move(*pos(0.45, 0.31))
     p.mouse.down()
+    p.keyboard.press("Alt+4")
+    expect(tokens).to_have_count(3)
     p.mouse.move(*pos(0.69, 0.26), steps=6)
     p.mouse.up()
     lines = public.locator(".traces").first.locator("path")

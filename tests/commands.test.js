@@ -1,0 +1,162 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { build } = require('esbuild')
+
+// Real session, registry and projection. Substitute only storage and the browser timer.
+const bundle = build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export * from './studio/engine/commands'
+    export * from './studio/engine/session'
+    export { active } from './studio/data/model'
+    export { project, compose } from './studio/engine/frame'
+    export { writes } from './studio/data/io'` },
+  plugins: [{
+    name: 'memory-storage',
+    setup(build) {
+      build.onLoad({ filter: /[\\/]data[\\/]io\.ts$/ }, () => ({ contents: `
+        export const writes = []
+        export const load = async () => undefined
+        export async function save(b) { writes.push(b) }` }))
+    },
+  }],
+  banner: { js: 'const window = { setTimeout: () => 0 }' },
+  loader: { '.ogg': 'dataurl', '.webp': 'dataurl' },
+  write: false, bundle: true, platform: 'node', format: 'esm',
+}).then(({ outputFiles }) => 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+let instance = 0
+async function setup() {
+  const engine = await import(await bundle + '#' + instance++)
+  const { b } = engine.get()
+  const { v } = engine.active(b)
+  v.layers = [{
+    id: 'fog', name: 'Арка', kind: 'fog', shortcut: 4, visible: false,
+    shape: 'rect', path: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
+  }]
+  engine.publish(engine.project(b))
+  return engine
+}
+
+const hide = { id: 'screen.hide' }
+const save = { id: 'project.save' }
+const undo = { id: 'history.undo' }
+const key = { id: 'map.toggleVisibility', shortcut: 4 }
+
+test('Клавиша и глаз меняют один снимок, запись и публичный кадр одинаково', async () => {
+  for (const useKey of [true, false]) {
+    const { get, execute, visibilityCommand, unavailable, active, writes } = await setup()
+    const before = get()
+    const command = useKey ? key : visibilityCommand(before.b, ['fog'])
+    assert.equal(before.air.tokens.length, 0)
+    assert.equal(unavailable(command), undefined)
+    assert.equal(get(), before)
+    assert.equal((await execute(command)).status, 'ok')
+    assert.equal(active(get().b).r.visible.fog, true)
+    assert.equal(get().air.tokens.length, 4)
+    assert.equal(get().history, before.history)
+    assert.equal(get().saving, 'Сохранение…')
+    assert.equal((await execute(save)).status, 'ok')
+    assert.deepEqual(writes, [get().b])
+    assert.equal((await execute(undo)).status, 'ok')
+    assert.equal(get().b, before.b)
+    assert.equal(get().air.tokens.length, 0)
+    assert.equal(get().saving, 'Сохранение…')
+    assert.equal((await execute(undo)).status, 'unavailable')
+    assert.equal(writes.length, 1)
+  }
+})
+
+test('Скрытие из обоих окон не меняет книгу, запас, историю или музыку', async () => {
+  const { update, get, execute, writes, canUndo } = await setup()
+  update({ videoAudio: true, playing: ['track'], pulse: [{ x: 0, y: 0 }], reserve: get().air, modal: 'help' })
+  const before = get()
+  for (const source of ['player', 'master', 'player']) {
+    assert.equal((await execute(hide, source)).status, 'ok')
+    assert.equal(get().curtain, true)
+    assert.equal(get().videoAudio, false)
+    assert.deepEqual(get().pulse, [])
+    for (const name of ['b', 'playing', 'history', 'air', 'reserve', 'modal', 'saving'])
+      assert.equal(get()[name], before[name])
+    assert.equal(canUndo(), false)
+    assert.equal(writes.length, 0)
+  }
+})
+
+test('Окно игроков, конфликт, удалённая цель и чужой контекст дают причину без правки', async () => {
+  const { get, execute, unavailable, active, visibilityCommand, canUndo, writes } = await setup()
+  const { b, air } = get()
+  const target = visibilityCommand(b, ['fog'])
+  assert.equal(unavailable(key), undefined)
+  const { v } = active(b)
+  v.layers.push({ ...v.layers[0], id: 'fog2' })
+  for (const cmd of [save, undo, target]) {
+    assert.equal((await execute(cmd, 'player')).status, 'unavailable')
+  }
+  for (const cmd of [key, { ...key, shortcut: 2 }, { ...target, run: 'old' },
+    { ...target, project: 'old' }, { ...target, view: 'old' },
+    { ...target, ids: ['fog', 'missing'] }, { ...target, ids: [] }]) {
+    const reason = unavailable(cmd)
+    assert.ok(reason)
+    assert.deepEqual(await execute(cmd), { status: 'unavailable', reason })
+  }
+  assert.equal(get().b, b)
+  assert.equal(get().air, air)
+  assert.equal(canUndo(), false)
+  assert.equal(writes.length, 0)
+})
+
+test('Макет обновляется без публикации, пауза и чужой вид удерживают кадр', async () => {
+  const { get, execute, update, compose, scene, active, visibilityCommand } = await setup()
+  const { b } = get()
+  b.world.scenes[1].views[0].layers = [{ ...active(b).v.layers[0], id: 'other' }]
+  update({ air: compose(b, { id: 'zone', kind: 'map' }) })
+  await execute(key)
+  assert.equal(get().air.cast.length, 4)
+  const frame = get().air
+  update({ paused: true })
+  await execute(key)
+  assert.equal(get().air, frame)
+  update({ paused: false })
+  scene(b.world.scenes[1].id)
+  const other = visibilityCommand(get().b, ['other'])
+  assert.equal((await execute(other)).status, 'ok')
+  assert.equal(get().air, frame)
+})
+
+test('Группа с разной видимостью меняется и отменяется целиком', async () => {
+  const { get, execute, active, visibilityCommand, canUndo } = await setup()
+  const { b } = get()
+  const points = active(b).v.points.slice(0, 2)
+  points[0].visible = false
+  points[1].visible = true
+  const group = visibilityCommand(b, points.map(p => p.id))
+  await execute(group)
+  for (const p of points) assert.equal(active(get().b).r.visible[p.id], true)
+  await execute(undo)
+  assert.equal(get().b, b)
+  assert.equal(canUndo(), false)
+})
+
+test('Ошибка записи доступна вызывающему коду и видна мастеру', async () => {
+  const { execute, get, writes } = await setup()
+  const error = new Error('test write failure')
+  writes.push = () => { throw error }
+  const result = await execute(save)
+  assert.equal(result.status, 'error')
+  assert.equal(result.error, error)
+  assert.equal(result.reason, get().toast)
+  assert.equal(get().saving, 'Ошибка записи')
+})
+
+test('Исключение исполнителя не превращается в успешный результат', async t => {
+  const { execute, get, commands } = await setup()
+  const error = new Error('test command failure')
+  t.mock.method(commands[hide.id], 'prepare', () => () => { throw error })
+  const log = t.mock.method(console, 'error', () => {})
+  const result = await execute(hide)
+  assert.equal(result.status, 'error')
+  assert.equal(result.error, error)
+  assert.equal(get().toast, result.reason)
+  assert.deepEqual(log.mock.calls[0].arguments, [hide.id, error])
+})

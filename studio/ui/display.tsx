@@ -1,3 +1,5 @@
+import { execute } from '../engine/commands'
+import { installShortcuts } from '../shortcuts'
 import { createPortal } from 'react-dom'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
@@ -29,7 +31,7 @@ import {
   sync,
   update,
   useDesk,
-  toggleScreen,
+  reveal,
   showFile,
 } from '../engine/session'
 import { Mosaic, Composer } from './composer'
@@ -53,10 +55,7 @@ export function connect() {
   for (const s of document.querySelectorAll('style')) w.document.head.appendChild(s.cloneNode(true))
   w.document.body.className = 'audience'
   w.document.body.ondblclick = () => fullscreen(w)
-  w.addEventListener('keydown', (e) => {
-    if (e.altKey && e.code === 'KeyH') hide()
-    if (e.altKey && e.key === 'Enter') fullscreen(w)
-  })
+  installShortcuts(w, 'player', () => fullscreen(w))
   w.addEventListener(
     'pagehide',
     () => {
@@ -392,7 +391,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
           disabled={!air}
           title={active ? 'Скрыть у игроков' : 'Вернуть кадр'}
           aria-pressed={!!active}
-          onClick={toggleScreen}
+          onClick={() => active ? execute({ id: 'screen.hide' }) : reveal()}
         >
           {active ? (connected ? 'Виден' : 'Кадр') : 'Скрыт'}
         </Btn>

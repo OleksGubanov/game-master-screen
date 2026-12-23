@@ -133,13 +133,15 @@ export async function flush() {
   try {
     await save(b)
     if (b === state.b) update({ saving: 'Сохранено' })
-  } catch {
+    return { status: 'ok' as const }
+  } catch (error) {
+    const reason = 'Нет доступа к хранилищу. Скачайте копию проекта'
     update({ saving: 'Ошибка записи' })
-    say('Нет доступа к хранилищу. Скачайте копию проекта')
-    return false
+    say(reason)
+    return { status: 'error' as const, reason, error }
   }
-  return true
 }
+export const canUndo = () => past.length > 0
 export function undo() {
   const prev = past.pop()
   if (prev) {
@@ -159,7 +161,7 @@ export async function init() {
   }
 }
 export async function switchBook(b: Book) {
-  if (!(await flush())) return
+  if ((await flush()).status === 'error') return
   silence()
   past.length = 0
   for (const a of state.b.world.assets) if (a.binary) URL.revokeObjectURL(a.src)
@@ -273,10 +275,6 @@ export function reveal() {
   if (!f) return say('Источник недоступен')
   update({ curtain: false, air: f, paused: false, toast: '' })
 }
-export function toggleScreen() {
-  if (state.curtain) reveal()
-  else hide()
-}
 export function publish(frame: Frame) {
   const f = refresh(state.b, frame)
   if (!f) return say('Кадр недоступен. Подготовьте новый источник')
@@ -303,12 +301,10 @@ export function reconcile() {
     pulse: [],
   })
 }
-export function toggleMap() {
+export function presentMap() {
   const { air, b, curtain } = state
-  if (hasMap(air, active(b).v.id)) {
-    if (curtain) reveal()
-    else hide()
-  } else publish(project(b))
+  if (curtain && hasMap(air, active(b).v.id)) reveal()
+  else publish(project(b))
 }
 export function showFile(id: string, draft = false) {
   const a = allowed(state.b.world, id)
@@ -352,7 +348,7 @@ export function flash(ids: string[]) {
   update({ pulse: seen })
   flashTimer = window.setTimeout(() => update({ pulse: [] }), 2600)
 }
-export function showPoints(ids: string[], value: boolean) {
+export function showPoints(ids: readonly string[], value: boolean) {
   change((b) => {
     const { r } = active(b)
     for (const id of ids) r.visible[id] = value

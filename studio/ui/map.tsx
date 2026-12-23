@@ -1,3 +1,5 @@
+import { execute, visibilityCommand } from '../engine/commands'
+import { registerMap } from '../shortcuts'
 import { moveToken } from '../engine/game'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
@@ -40,13 +42,11 @@ import {
   change,
   journal,
   flash,
-  get,
   open,
   say,
   setCamera,
-  showPoints,
   sync,
-  toggleMap,
+  presentMap,
   update,
   useDesk,
   view,
@@ -148,36 +148,26 @@ function Board() {
     set('hand')
   }
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (
-        !map.current?.closest('.pane')?.matches(':hover,:focus-within') ||
-        e.altKey ||
-        e.ctrlKey ||
-        e.metaKey ||
-        get().modal ||
-        document.activeElement?.matches('input,textarea,select')
-      )
-        return
-      if (e.code === 'KeyA') {
-        select([])
-        update({ focus: '' })
-      }
-      if (e.code === 'KeyW') set(tool === 'box' ? 'lasso' : tool === 'lasso' ? 'circle' : 'box')
-      if (e.code === 'KeyB') set('box')
-      if (e.code === 'KeyL') set('lasso')
-      if (e.code === 'KeyC') set('circle')
-      if (e.key === 'Escape') {
-        set('hand')
-        update({ focus: '' })
-      }
-      if (e.key === 'Enter' && poly.length) {
-        e.preventDefault()
-        create(poly)
-      }
-      if (e.key === 'Backspace' && poly.length) add(poly.slice(0, -1))
+    const clearSelection = () => {
+      select([])
+      update({ focus: '' })
     }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
+    return registerMap(map.current!, (code) => {
+      if (code === 'Escape' && (tool !== 'hand' || drag || group.length || focus))
+        return () => {
+          set('hand')
+          clearSelection()
+        }
+      if (code === 'Enter' && poly.length) return () => create(poly)
+      if (code === 'Backspace' && poly.length) return () => add(poly.slice(0, -1))
+      if (drag || poly.length) return
+      if (code === 'KeyA') return clearSelection
+      if (code === 'KeyW')
+        return () => set(tool === 'box' ? 'lasso' : tool === 'lasso' ? 'circle' : 'box')
+      if (code === 'KeyB') return () => set('box')
+      if (code === 'KeyL') return () => set('lasso')
+      if (code === 'KeyC') return () => set('circle')
+    })
   })
   useEffect(() => {
     set('hand')
@@ -361,7 +351,7 @@ function Board() {
                 : 'Скрыть карту у игроков'
               : 'Показать этот вид на экране игроков'
           }
-          onClick={toggleMap}
+          onClick={() => live ? execute({ id: 'screen.hide' }) : presentMap()}
         >
           {live ? (air?.plan ? 'В макете' : connected ? 'В эфире' : 'В кадре') : 'Показать'}
         </Btn>
@@ -434,6 +424,7 @@ function Board() {
       )}
       <div
         className={'canvas ' + (tool === 'hand' ? '' : 'plot')}
+        data-gesture={drag || poly.length ? true : undefined}
         ref={map}
         onPointerDown={down}
         onPointerMove={slide}
@@ -676,7 +667,7 @@ function Board() {
   )
 }
 export function PointEditor() {
-  const { detail, r, v, s, edit, world, air, paused, curtain } = useDesk(),
+  const { b, detail, r, v, s, edit, world, air, paused, curtain } = useDesk(),
     p = v.points.find((p) => p.id === detail),
     [x, y] = detail.includes(',') ? detail.split(',').map(Number) : [0.5, 0.5]
   const [a, set] = useState<Point>(
@@ -712,7 +703,7 @@ export function PointEditor() {
             </Btn>
           )}
           <div className="row wrap">
-            <EyeBtn on={visible(p, r)} click={() => showPoints([p.id], !visible(p, r))} />
+            <EyeBtn on={visible(p, r)} click={() => execute(visibilityCommand(b, [p.id]))} />
             {!visible(p, r)
               ? 'Скрыто'
               : masks(v, r).some((g) => inside(locate(p, r), g))

@@ -14,11 +14,10 @@ import {
   PenLine,
   Save,
 } from 'lucide-react'
-import { active } from './data/model'
-import { layerList, revealed } from './engine/layers'
-import { toggleLayer } from './ui/outline'
+import { execute, unavailable } from './engine/commands'
+import { installShortcuts } from './shortcuts'
 import { silence } from './engine/audio'
-import { get, toggleScreen, hide, init, open, say, undo, update, useDesk, flush } from './engine/session'
+import { reveal, init, open, say, update, useDesk, flush } from './engine/session'
 import { Btn, Modal } from './ui/parts'
 import { Tabs, Workspace, Shelf, ToolEditor, LayoutEditor, AreaEditor } from './ui/layout'
 import { ActorCard, Roster } from './ui/party'
@@ -227,7 +226,7 @@ function App() {
             aria-pressed={!!air && !curtain}
             className={'liveSwitch ' + (air && !curtain ? 'onAir' : '')}
             title={air ? (curtain ? 'Вернуть кадр' : 'Скрыть экран игроков · Alt+H') : 'Настроить показ'}
-            onClick={() => (air ? toggleScreen() : open('stage'))}
+            onClick={() => !air ? open('stage') : curtain ? reveal() : execute({ id: 'screen.hide' })}
           >
             {air && !curtain ? (connected ? 'Эфир' : 'Кадр') : 'Скрыт'}
           </Btn>
@@ -239,11 +238,16 @@ function App() {
         <Btn
           icon={saving === 'Ошибка записи' ? Save : CloudCheck}
           title="Сохранить на устройстве"
-          onClick={() => flush()}
+          onClick={() => execute({ id: 'project.save' })}
         >
           {saving || 'На устройстве'}
         </Btn>
-        <Btn title="Отменить · Ctrl+Z" icon={Undo2} onClick={undo} />
+        <Btn
+          title="Отменить · Ctrl+Z"
+          icon={Undo2}
+          disabled={!!unavailable({ id: 'history.undo' })}
+          onClick={() => execute({ id: 'history.undo' })}
+        />
         <Btn icon={Monitor} title="Настроить экран игроков" onClick={() => open('stage')}>
           {connected ? 'Экран подключён' : 'Без второго экрана'}
         </Btn>
@@ -266,60 +270,7 @@ function App() {
     </>
   )
 }
-window.addEventListener(
-  'keydown',
-  (e) => {
-    const input = (e.target as Element)?.closest?.('input,textarea,select,[contenteditable]')
-    if (e.altKey && e.code === 'KeyH') {
-      hide()
-      say('Экран игроков скрыт')
-    } else if (e.altKey && e.code === 'KeyM') {
-      silence()
-      update({ videoAudio: false })
-      say('Звуки сцены остановлены')
-    } else if (e.ctrlKey && e.code === 'KeyS') void flush()
-    else if (e.altKey && e.code === 'KeyT' && !get().modal) open('outline')
-    else if (
-      !input &&
-      !get().modal &&
-      e.altKey &&
-      !e.shiftKey &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      /^Digit[1-9]$/.test(e.code)
-    ) {
-      if (!e.repeat) {
-        const { v, r } = active(get().b)
-        const layers = layerList(v, r).filter(
-          (l) => l.shortcut === Number(e.code.slice(-1)) && l.kind === 'fog',
-        )
-        if (layers.length !== 1)
-          return say(
-            layers.length ? 'Проверьте совпадающие клавиши зон' : 'Назначьте клавишу в дереве карты',
-          )
-        const l = layers[0],
-          on = revealed(l, r)
-        toggleLayer(l, on)
-        say(l.name + (on ? ' · закрыто' : ' · открыто'))
-      }
-    } else if (e.key === 'F1') open('help')
-    else if (e.key === 'F2' && !get().modal) update({ edit: !get().edit })
-    else if (!input && !get().modal && e.ctrlKey && e.code === 'KeyZ') undo()
-    else if (!input && !get().modal && e.altKey && e.code === 'KeyJ') {
-      const t = document.querySelector<HTMLTextAreaElement>('.composer textarea')
-      if (t) t.focus()
-      else {
-        open('journal')
-        requestAnimationFrame(() =>
-          document.querySelector<HTMLTextAreaElement>('dialog textarea')?.focus(),
-        )
-      }
-    } else if (e.key === 'Escape' && !get().modal) update({ max: '' })
-    else return
-    e.preventDefault()
-  },
-  true,
-)
+installShortcuts(window, 'master')
 window.addEventListener('pagehide', () => {
   void flush()
   silence()

@@ -1,3 +1,4 @@
+import { execute, visibilityCommand } from '../engine/commands'
 import { hasMap } from '../engine/frame'
 import { useState } from 'react'
 import {
@@ -28,7 +29,6 @@ import {
   open,
   update,
   flash,
-  showPoints,
   sync,
   view,
   setCamera,
@@ -36,9 +36,8 @@ import {
 import { Btn, EyeBtn } from './parts'
 
 export const tones = ['#ffd187', '#f38879', '#7fd3ab', '#76bbff', '#cb97ee', '#ffffff']
-export const toggleLayer = (l: Layer, on: boolean) => showPoints([l.id], !on)
 export function Group({ ids }: { ids: string[] }) {
-  const { r, v, air, paused, curtain } = useDesk()
+  const { b, r, v, air, paused, curtain } = useDesk()
   const n = v.points.filter((p) => ids.includes(p.id) && visible(p, r)).length
   const all = n === ids.length
   return (
@@ -47,7 +46,7 @@ export function Group({ ids }: { ids: string[] }) {
         aria-pressed={all ? true : n ? 'mixed' : false}
         icon={n ? Eye : EyeOff}
         title={all ? 'Скрыть группу' : 'Показать группу'}
-        onClick={() => showPoints(ids, !all)}
+        onClick={() => execute(visibilityCommand(b, ids))}
       >
         {n}/{ids.length}
       </Btn>
@@ -88,7 +87,7 @@ export function Actions({ tagsOnly = false }: { tagsOnly?: boolean }) {
   )
 }
 export function LayerEye({ l, label = false }: { l: Layer; label?: boolean }) {
-  const { r } = useDesk(),
+  const { b, r } = useDesk(),
     on = revealed(l, r)
   const fog = l.kind === 'fog'
   return (
@@ -107,7 +106,7 @@ export function LayerEye({ l, label = false }: { l: Layer; label?: boolean }) {
       }
       aria-pressed={on}
       icon={on ? Eye : EyeOff}
-      onClick={() => toggleLayer(l, on)}
+      onClick={() => execute(visibilityCommand(b, [l.id]))}
     >
       {label ? l.name : null}
       {label && l.shortcut && <kbd>Alt+{l.shortcut}</kbd>}
@@ -252,7 +251,7 @@ export function LayerFields({ l }: { l: Layer }) {
   )
 }
 export function Index() {
-  const { s, v, world, edit, r, focus, air, curtain, modal, connected, paused } = useDesk(),
+  const { b, s, v, world, edit, r, focus, air, curtain, modal, connected, paused } = useDesk(),
     [q, set] = useState('')
   const layers = layerList(v, r),
     zones = masks(v, r)
@@ -367,7 +366,7 @@ export function Index() {
                     ) : (
                       <>
                         <Btn icon={PenLine} title={'Свойства · ' + name(x)} onClick={inspect} />
-                        <EyeBtn on={visible(x, r)} click={() => showPoints([x.id], !visible(x, r))} />
+                        <EyeBtn on={visible(x, r)} click={() => execute(visibilityCommand(b, [x.id]))} />
                       </>
                     )}
                   </div>

@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 app = Path(__file__).resolve().parents[1] / "dist/studio/index.html"
 
@@ -50,6 +50,65 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     public.wait_for_selector(".publicToken")
     assert public.locator(".publicToken").count() == 4
     assert not public.locator("body").inner_text().strip()
+    # Every hide entry must preserve the same frame for explicit return.
+    for hide in (
+        lambda: p.locator(".liveSwitch").click(),
+        lambda: button("Скрыть карту у игроков"),
+        lambda: p.keyboard.press("Alt+h"),
+        lambda: public.keyboard.press("Alt+h"),
+    ):
+        hide()
+        expect(public.locator(".surface")).to_have_count(0)
+        public.keyboard.press("Alt+h")
+        expect(public.locator(".surface")).to_have_count(0)
+        p.locator(".liveSwitch").click()
+        expect(public.locator(".publicToken")).to_have_count(4)
+
+    # Count actual write transactions, including failure and recovery.
+    save_status = p.get_by_title("Сохранить на устройстве", exact=True)
+    expect(save_status).to_have_text("Сохранено")
+    p.evaluate("""() => {
+        const transaction = IDBDatabase.prototype.transaction
+        window.writes = 0
+        IDBDatabase.prototype.transaction = function(...args) {
+            if (args[1] === "readwrite") {
+                window.writes++
+                if (window.failWrite) throw new DOMException("test", "QuotaExceededError")
+            }
+            return transaction.apply(this, args)
+        }
+    }""")
+    for save in (save_status.click, lambda: p.keyboard.press("Control+s")):
+        p.evaluate("window.failWrite = true")
+        before = p.evaluate("window.writes")
+        save()
+        expect(save_status).to_have_text("Ошибка записи")
+        expect(p.locator(".toast")).to_contain_text("Скачайте копию")
+        p.evaluate("window.failWrite = false")
+        save()
+        expect(save_status).to_have_text("Сохранено")
+        assert p.evaluate("window.writes") == before + 2
+    hero = p.locator(".personRow").filter(has_text="Эйра")
+    for undo in (lambda: button("Отменить · Ctrl+Z"), lambda: p.keyboard.press("Control+z")):
+        button("−1 хит · Эйра")
+        expect(hero).to_contain_text("23")
+        undo()
+        expect(hero).to_contain_text("24")
+        expect(save_status).to_have_text("Сохранено")
+        expect(public.locator(".publicToken")).to_have_count(4)
+    print("OK hide and return, manual write failure and retry, undo from button and keyboard")
+    p.locator("[data-area=party] header button").first.click()
+    click("Карта", p.locator("dialog"))
+    maps = p.locator('[data-area="map"]')
+    expect(maps).to_have_count(2)
+    maps.first.get_by_title("Перемещать карту", exact=True).focus()
+    maps.last.locator(".canvas").hover()
+    p.keyboard.press("w")
+    expect(maps.first.get_by_title("Выделение · W")).to_have_attribute("aria-pressed", "true")
+    expect(maps.last.get_by_title("Выделение · W")).to_have_attribute("aria-pressed", "false")
+    p.keyboard.press("Escape")
+    p.keyboard.press("Control+z")
+    expect(maps).to_have_count(1)
     click("К улике")
     click("Мигнуть игрокам")
     public.wait_for_selector(".flash")
@@ -59,6 +118,12 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     p.locator("dialog select").first.select_option(index=1)
     close()
     button("Эфир, запас и история")
+    p.keyboard.press("Control+z")
+    p.keyboard.press("Alt+h")
+    expect(public.locator(".surface")).to_have_count(0)
+    expect(p.locator("dialog")).to_be_visible()
+    p.locator("dialog").get_by_title("Вернуть кадр", exact=True).click()
+    expect(public.locator(".publicToken")).to_have_count(5)
     click("Участники", p.locator("dialog"))
     click("Заполнить", p.locator("dialog"))
     assert "Эйра" in public.locator("body").inner_text()
@@ -75,6 +140,24 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     button("Предыдущая сцена")
     field = p.locator(".composer textarea")
     field.fill("Обещание королеве")
+    field.press("End")
+    field.press("x")
+    field.press("Control+z")
+    expect(field).to_have_value("Обещание королеве")
+    field.evaluate("e => e.setSelectionRange(1, 5)")
+    p.keyboard.press("Control+s")
+    expect(save_status).to_have_text("Сохранено")
+    p.keyboard.press("F2")
+    expect(p.locator(".appbar .mode")).to_have_text("Игра")
+    field.evaluate("""e => e.dispatchEvent(new KeyboardEvent('keydown', {
+        code: 'KeyH', key: 'р', bubbles: true, altKey: true, isComposing: true
+    }))""")
+    expect(public.locator(".surface")).to_have_count(0)
+    expect(field).to_be_focused()
+    assert field.evaluate("e => [e.selectionStart, e.selectionEnd]") == [1, 5]
+    p.locator(".liveSwitch").click()
+    expect(public.locator(".surface")).to_have_count(1)
+    field.focus()
     p.keyboard.press("Alt+h")
     assert not public.locator(".surface").count()
     field.press("Enter")

@@ -1,3 +1,4 @@
+import { execute } from '../engine/commands'
 import { useRef, useState } from 'react'
 import {
   LockKeyhole,
@@ -26,7 +27,6 @@ import {
   party,
   say,
   showFile,
-  toggleScreen,
   sound,
   switchBook,
   update,
@@ -372,7 +372,7 @@ export function Card() {
             className={shown ? 'live' : 'accent'}
             title={shown ? 'Скрыть экран игроков' : 'Показать материал игрокам'}
             aria-pressed={shown}
-            onClick={() => (shown ? toggleScreen() : showFile(a.id))}
+            onClick={() => (shown ? execute({ id: 'screen.hide' }) : showFile(a.id))}
           >
             {shown ? (connected ? 'В эфире' : 'В кадре') : 'В эфир'}
           </Btn>

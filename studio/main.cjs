@@ -27,12 +27,13 @@ function setup(win) {
   win.setMenu(null)
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   win.webContents.on('before-input-event', (e, key) => {
-    if (key.type !== 'keyDown' || key.isAutoRepeat) return
-    if (key.key === 'F11' || (key.alt && key.key === 'Enter')) {
-      e.preventDefault()
-      win.setFullScreen(!win.isFullScreen())
-    }
-    if (key.key === 'Escape' && win.isFullScreen()) win.setFullScreen(false)
+    if (key.type !== 'keyDown' || key.control || key.shift || key.meta || key.isComposing) return
+    const toggle = key.alt ? key.key === 'Enter' : key.key === 'F11'
+    const exit = !key.alt && key.key === 'Escape' && win.isFullScreen()
+    if (!toggle && !exit) return
+    // The same key must not also reach the DOM dialog or toggle fullscreen twice.
+    e.preventDefault()
+    if (!key.isAutoRepeat) win.setFullScreen(toggle && !win.isFullScreen())
   })
 }
 app.whenReady().then(() => {
