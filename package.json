@@ -64,5 +64,10 @@
       "perMachine": false,
       "artifactName": "Ширма_мастера_${version}_Setup.${ext}"
     }
-  }
+  },
+  "engines": {
+    "node": "24.18.0",
+    "npm": "11.16.0"
+  },
+  "packageManager": "npm@11.16.0"
 }
