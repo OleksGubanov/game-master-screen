@@ -1,7 +1,8 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { readFileSync } = require('node:fs')
+const { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
+const { tmpdir } = require('node:os')
 const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 const pkg = require('../package.json')
@@ -23,8 +24,8 @@ function checkStep(before, after) {
     `Изменение поставки требует новой версии. После ${before} повысьте третье число на 1 или второе на 1 со сбросом третьего. Получено ${after}.`)
 }
 
-function checkPackage(paths, before, after) {
-  if (classify(paths) === 'product') checkStep(before, after)
+function checkPackage(paths, before, after, base) {
+  if (classify(paths, base) === 'product') checkStep(before, after)
   else assert.equal(after, before, 'Документация и внутренние проверки сохраняют версию')
 }
 
@@ -46,11 +47,74 @@ test('Только изменение поставки в main требует с
   }
 })
 
+test('Настройки редактора и версий инструментов сохраняют номер', () => {
+  const paths = ['.vscode/tasks.json', '.vscode/settings.json', '.node-version', '.python-version']
+  for (const file of paths) assert.equal(classify([file]), 'internal', file)
+  checkPackage(paths, '26.19.1', '26.19.1')
+  assert.throws(() => checkPackage(paths, '26.19.1', '26.19.2'))
+  for (const file of ['.vscode-extra/tasks.json', '.node-version.bak', 'studio/main.tsx']) {
+    assert.equal(classify([...paths, file]), 'product', file)
+  }
+})
+
+test('Сравнение с Git исключает только настройки инструментов корневого пакета', t => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'gms-version-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim()
+  const write = (file, data) => writeFileSync(path.join(dir, file), JSON.stringify(data))
+  mkdirSync(path.join(dir, 'tests'))
+  const script = path.join(dir, 'tests/changes.cjs')
+  copyFileSync(require.resolve('./changes.cjs'), script)
+  const changes = require(script)
+  const manifest = { version: '26.19.1', dependencies: { lib: '1' } }
+  const dep = { version: '1', engines: { node: '>=20' } }
+  const locked = (root, lib = dep) => ({ lockfileVersion: 3, packages: { '': root, 'node_modules/lib': lib } })
+  git('init', '-q')
+  write('package.json', manifest)
+  write('package-lock.json', locked(manifest))
+  git('add', 'package.json', 'package-lock.json')
+  const base = git('write-tree')
+  const kind = () => changes.classify(changes.changesSince(base), base)
+  const engines = { node: '24.18.0', npm: '11.16.0' }
+  const pinned = { ...manifest, engines, packageManager: 'npm@11.16.0' }
+  write('package.json', { packageManager: pinned.packageManager, ...manifest })
+  assert.equal(kind(), 'internal')
+  write('package.json', pinned)
+  write('package-lock.json', locked({ ...manifest, engines }))
+  assert.equal(kind(), 'internal')
+  assert.equal(changes.classify([...changes.changesSince(base), 'src/app.js'], base), 'product')
+  for (const extra of [
+    { dependencies: { lib: '2' } }, { devDependencies: { tool: '1' } },
+    { scripts: { build: 'new-build' } }, { build: { files: ['studio/**'] } },
+    { main: 'studio/main.cjs' }, { version: '26.19.2' },
+  ]) {
+    write('package.json', { ...pinned, ...extra })
+    assert.equal(kind(), 'product', Object.keys(extra)[0])
+  }
+  write('package.json', manifest)
+  write('package-lock.json', locked(pinned))
+  assert.equal(kind(), 'internal')
+  for (const data of [
+    locked({ ...pinned, dependencies: { lib: '2' } }),
+    locked(pinned, { ...dep, version: '2' }),
+    locked(pinned, { ...dep, engines }),
+    locked(pinned, { ...dep, packageManager: 'npm@11.16.0' }),
+  ]) {
+    write('package-lock.json', data)
+    assert.equal(kind(), 'product')
+  }
+  writeFileSync(path.join(dir, 'package-lock.json'), '{')
+  assert.equal(kind(), 'product')
+  rmSync(path.join(dir, 'package-lock.json'))
+  assert.equal(kind(), 'product')
+})
+
 test('У выпуска программы допустим только один шаг номера', () => {
   checkStep('26.9.1', '26.10.0')
   checkStep('26.10.0', '26.10.1')
   checkStep('26.10.1', '27.10.2')
   checkStep('26.10.1', '27.11.0')
+  assert.throws(() => checkStep('26.18.0', '26.19.1'))
   for (const to of ['26.10.1', '26.10.0', '26.10.3', '26.11.1', '27.10.1', '25.11.0', '27.1.0']) {
     assert.throws(() => checkStep('26.10.1', to))
   }
@@ -60,7 +124,7 @@ if (process.env.GMS_VERSION_BASE) {
   test('Версия соответствует составу изменений относительно main', () => {
     const base = process.env.GMS_VERSION_BASE
     const previous = execFileSync('git', ['show', `${base}:package.json`], { cwd: root, encoding: 'utf8' })
-    checkPackage(changesSince(base), JSON.parse(previous).version, pkg.version)
+    checkPackage(changesSince(base), JSON.parse(previous).version, pkg.version, base)
   })
 }
 
