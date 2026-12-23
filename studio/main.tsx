@@ -14,22 +14,32 @@ import {
   PenLine,
   Save,
 } from 'lucide-react'
+import { active } from './data/model'
+import { layerList, revealed } from './engine/layers'
+import { toggleLayer } from './ui/outline'
 import { silence } from './engine/audio'
-import { get, hide, init, open, say, undo, update, useDesk, flush } from './engine/session'
+import { get, toggleScreen, hide, init, open, say, undo, update, useDesk, flush } from './engine/session'
 import { Btn, Modal } from './ui/parts'
 import { Tabs, Workspace, Shelf, ToolEditor, LayoutEditor, AreaEditor } from './ui/layout'
 import { ActorCard, Roster } from './ui/party'
 import { Clock, Dice, Result, Sound } from './ui/tools'
-import { PointEditor, ViewEditor } from './ui/map'
+import { Index, PointEditor, ViewEditor } from './ui/map'
 import { BlockEditor, Scenes, Journal } from './ui/story'
 import { Collection, Projects, Card } from './ui/library'
 import { fullscreen, Projection, ScreenControl } from './ui/display'
 import '@fontsource-variable/golos-text/index.css'
 import '@fontsource-variable/lora/index.css'
 import './style.css'
+import './fusion.css'
 function Dialog() {
   const { modal, detail, r } = useDesk()
   switch (modal) {
+    case 'outline':
+      return (
+        <Modal title="Дерево карты">
+          <Index />
+        </Modal>
+      )
     case 'journal':
       return (
         <Modal title="Журнал">
@@ -110,20 +120,37 @@ function Dialog() {
           <h4>Сначала проверить, потом показать</h4>
           <p>
             Выбор сцены, файла или раскладки сохраняет прежний кадр игроков. Откройте «Показ», проверьте
-            запас и нажмите «В эфир». На показанной карте движение фигур, туман и видимость меняются
-            сразу. Для совместного масштаба включите «Моя камера».
+            запас и поменяйте кадры стрелками. В «Компоновщике» делите зоны, тяните границы, выбирайте
+            файлы. Только «Показать макет» отправляет весь макет в эфир. На показанной карте движение
+            фигур, туман и видимость меняются сразу. Для совместного масштаба включите «Моя камера».
+          </p>
+          <h4>Карта и дерево объектов</h4>
+          <p>
+            В «Игре» контуры остаются в партии, в «Правке» попадают в сцену. Выберите «Туман» и форму.
+            Для многоугольника отметьте вершины и нажмите Enter. В дереве выберите зону, на карте тяните
+            её контур или узлы. Открытый глаз означает, что участок виден игрокам. Закрытая зона прячет и
+            фигуру, и её имя в составе.
+          </p>
+          <h4>Звук за столом</h4>
+          <p>
+            В «Музыке» добавьте папку. Задайте канал всей папке, отметьте треки и сохраните плейлист для
+            сцены. Булавка или перетаскивание на пульт закрепляет быстрый эффект. Он играет поверх
+            музыки.
           </p>
           <h4>Настроить под себя</h4>
           <p>
-            «Правка» открывает редактирование сцен, абзацев, персонажей и точек. Нажмите название области
-            для замены или разделения. Перетащите заголовок на другую область для обмена. Название
-            проекта открывает сохранение и импорт.
+            Кнопка у проекта показывает текущий режим. «Правка» открывает редактирование сцен, абзацев,
+            персонажей и точек. Нажмите название области для замены или разделения. Перетащите заголовок
+            на другую область для обмена. Название проекта открывает сохранение и импорт.
           </p>
           {[
             ['Alt + H', 'Скрыть экран игроков'],
-            ['Alt + M', 'Остановить звуки сцены'],
+            ['Alt + M', 'Остановить музыку и эффекты, заглушить видео'],
             ['Alt + J', 'Открыть журнал'],
-            ['F2', 'Ведение / правка'],
+            ['F2', 'Игра / правка'],
+            ['Alt + T', 'Дерево карты'],
+            ['Alt + 1…9', 'Открыть или закрыть зону по назначенной клавише'],
+            ['W / A', 'Сменить выделение / снять выбор'],
             ['F11', 'Полный экран'],
             ['Ctrl + S', 'Сохранить на устройстве'],
             ['Ctrl + Z', 'Отменить изменение'],
@@ -141,7 +168,7 @@ function Dialog() {
   }
 }
 function App() {
-  const { world, edit, modal, s, air, saving, toast, connected, alarm } = useDesk()
+  const { world, edit, modal, s, air, curtain, saving, toast, connected, alarm } = useDesk()
   useEffect(() => {
     if (!alarm) return
     const t = setTimeout(
@@ -174,12 +201,13 @@ function App() {
             <ChevronDown size={14} />
           </Btn>
           <Btn
-            icon={edit ? Play : PenLine}
-            className={edit ? 'accent' : 'subtle'}
+            icon={edit ? PenLine : Play}
+            aria-pressed={edit}
+            className="mode"
             title="Сменить режим · F2"
             onClick={() => update({ edit: !edit })}
           >
-            {edit ? 'К игре' : 'Правка'}
+            {edit ? 'Правка' : 'Игра'}
           </Btn>
         </div>
         <Tabs />
@@ -195,15 +223,13 @@ function App() {
           </Btn>
           <Clock small />
           <Btn
-            icon={MonitorOff}
-            className={air ? 'alert' : 'panic'}
-            title="Скрыть экран игроков · Alt+H"
-            onClick={() => {
-              hide()
-              say('Экран игроков скрыт')
-            }}
+            icon={air && !curtain ? Monitor : MonitorOff}
+            aria-pressed={!!air && !curtain}
+            className={'liveSwitch ' + (air && !curtain ? 'onAir' : '')}
+            title={air ? (curtain ? 'Вернуть кадр' : 'Скрыть экран игроков · Alt+H') : 'Настроить показ'}
+            onClick={() => (air ? toggleScreen() : open('stage'))}
           >
-            Скрыть
+            {air && !curtain ? (connected ? 'Эфир' : 'Кадр') : 'Скрыт'}
           </Btn>
         </div>
       </div>
@@ -252,7 +278,31 @@ window.addEventListener(
       update({ videoAudio: false })
       say('Звуки сцены остановлены')
     } else if (e.ctrlKey && e.code === 'KeyS') void flush()
-    else if (e.key === 'F1') open('help')
+    else if (e.altKey && e.code === 'KeyT' && !get().modal) open('outline')
+    else if (
+      !input &&
+      !get().modal &&
+      e.altKey &&
+      !e.shiftKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      /^Digit[1-9]$/.test(e.code)
+    ) {
+      if (!e.repeat) {
+        const { v, r } = active(get().b)
+        const layers = layerList(v, r).filter(
+          (l) => l.shortcut === Number(e.code.slice(-1)) && l.kind === 'fog',
+        )
+        if (layers.length !== 1)
+          return say(
+            layers.length ? 'Проверьте совпадающие клавиши зон' : 'Назначьте клавишу в дереве карты',
+          )
+        const l = layers[0],
+          on = revealed(l, r)
+        toggleLayer(l, on)
+        say(l.name + (on ? ' · закрыто' : ' · открыто'))
+      }
+    } else if (e.key === 'F1') open('help')
     else if (e.key === 'F2' && !get().modal) update({ edit: !get().edit })
     else if (!input && !get().modal && e.ctrlKey && e.code === 'KeyZ') undo()
     else if (!input && !get().modal && e.altKey && e.code === 'KeyJ') {

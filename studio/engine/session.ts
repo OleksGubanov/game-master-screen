@@ -18,8 +18,10 @@ import {
 import { createBook } from '../data/demo'
 import { load, save } from '../data/io'
 import { mixAudio, play, silence } from './audio'
-import { project, still, type Frame } from './frame'
+import { inside } from './layers'
+import { hasMap, project, refresh, still, type Frame } from './frame'
 export type Modal =
+  | 'outline'
   | 'collection'
   | 'journal'
   | 'projects'
@@ -49,6 +51,7 @@ type Session = {
   toast: string
   saving: string
   videoAudio: boolean
+  curtain: boolean
   air?: Frame
   reserve?: Frame
   history: Frame[]
@@ -68,6 +71,7 @@ function fresh(b: Book): Session {
     edit: false,
     detail: '',
     videoAudio: false,
+    curtain: false,
     area: '',
     max: '',
     toast: '',
@@ -141,7 +145,8 @@ export function undo() {
   if (prev) {
     change(() => prev, false)
     update({ focus: '', max: '', modal: undefined })
-    say('Изменение отменено. Кадр игроков сохранён')
+    reconcile()
+    say('Изменение отменено')
   }
 }
 export async function init() {
@@ -157,6 +162,7 @@ export async function switchBook(b: Book) {
   if (!(await flush())) return
   silence()
   past.length = 0
+  for (const a of state.b.world.assets) if (a.binary) URL.revokeObjectURL(a.src)
   state = { ...fresh(b), connected: state.connected }
   update({})
   await flush()
@@ -165,6 +171,8 @@ export function party(id?: string) {
   silence()
   hide()
   update({
+    air: undefined,
+    curtain: false,
     reserve: undefined,
     history: [],
     focus: '',
@@ -257,24 +265,50 @@ export function sound(id: string) {
     )
 }
 export function hide() {
-  update({
-    air: undefined,
-    videoAudio: false,
-    reserve: state.air || state.reserve,
-    paused: false,
-    pulse: [],
-  })
+  update({ curtain: true, videoAudio: false, pulse: [] })
 }
-export function publish(f: Frame) {
+export function reveal() {
+  if (!state.air) return
+  const f = refresh(state.b, state.air)
+  if (!f) return say('Источник недоступен')
+  update({ curtain: false, air: f, paused: false, toast: '' })
+}
+export function toggleScreen() {
+  if (state.curtain) reveal()
+  else hide()
+}
+export function publish(frame: Frame) {
+  const f = refresh(state.b, frame)
+  if (!f) return say('Кадр недоступен. Подготовьте новый источник')
   update({
     air: f,
+    toast: '',
+    curtain: false,
     videoAudio: false,
-    reserve: state.air || (state.reserve === f ? undefined : state.reserve),
+    reserve:
+      state.air && state.air !== frame ? state.air : state.reserve === frame ? undefined : state.reserve,
     history: [f, ...state.history].slice(0, 24),
     paused: false,
     pulse: [],
   })
   if (!state.connected) say('Кадр готов. Откройте экран игроков')
+}
+export function reconcile() {
+  const { b, air, reserve, history } = state
+  const fresh = (f?: Frame) => f && refresh(b, f)
+  update({
+    air: fresh(air),
+    reserve: fresh(reserve),
+    history: history.map(fresh).filter((f): f is Frame => !!f),
+    pulse: [],
+  })
+}
+export function toggleMap() {
+  const { air, b, curtain } = state
+  if (hasMap(air, active(b).v.id)) {
+    if (curtain) reveal()
+    else hide()
+  } else publish(project(b))
 }
 export function showFile(id: string, draft = false) {
   const a = allowed(state.b.world, id)
@@ -286,18 +320,23 @@ export function showFile(id: string, draft = false) {
 export function sync(cameraOnly = false) {
   const { air, b, paused } = state
   if (!air || paused || air.kind !== 'map' || air.source !== active(b).v.id) return
-  const next = project(b)
-  update({
-    air: cameraOnly
-      ? { ...air, camera: next.camera, follow: next.follow }
-      : { ...next, camera: air.follow ? next.camera : air.camera },
-  })
+  const next = refresh(b, air)
+  if (!next) {
+    hide()
+    return
+  }
+  if (cameraOnly) {
+    next.follow = b.output.follow
+    next.camera = project(b).camera
+  }
+  next.fill = b.output.fill
+  update({ air: next, pulse: state.pulse.filter((p) => !next.fog.some((z) => inside(p, z))) })
 }
 let flashTimer = 0
 export function flash(ids: string[]) {
   const { air, b } = state,
     { r, v } = active(b)
-  if (!air || air.source !== v.id || air.kind !== 'map' || state.paused) {
+  if (!air || !hasMap(air, v.id) || state.curtain || state.paused) {
     say('Сначала покажите эту карту и снимите паузу')
     return
   }
@@ -307,8 +346,10 @@ export function flash(ids: string[]) {
       const { x, y } = locate(p, r)
       return { x, y }
     })
+  const seen = pulse.filter((p) => !air.fog.some((g) => inside(p, g)))
+  if (!seen.length) return say('Подсветку закрывает туман')
   clearTimeout(flashTimer)
-  update({ pulse })
+  update({ pulse: seen })
   flashTimer = window.setTimeout(() => update({ pulse: [] }), 2600)
 }
 export function showPoints(ids: string[], value: boolean) {

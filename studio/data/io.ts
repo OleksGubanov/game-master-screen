@@ -1,6 +1,17 @@
-import { zipSync, unzipSync, strFromU8, strToU8 } from 'fflate'
+import { Zip, ZipPassThrough, unzipSync, strFromU8, strToU8 } from 'fflate'
 import { z } from 'zod'
-import { active, makeScene, makeView, uid, clamp, type Book, type Tree, type Asset } from './model'
+import { upgrade } from './upgrade'
+import {
+  active,
+  type Composition,
+  makeScene,
+  makeView,
+  uid,
+  clamp,
+  type Book,
+  type Tree,
+  type Asset,
+} from './model'
 import { createBook } from './demo'
 
 const id = z
@@ -28,6 +39,7 @@ const tree: z.ZodType<Tree> = z.lazy(() =>
         'audio',
         'index',
         'card',
+        'music',
       ]),
     }),
     z.object({ id, axis: z.enum(['x', 'y']), ratio: unit, a: tree, b: tree }),
@@ -41,6 +53,38 @@ const asset = base.extend({
     /^(?:data:(?:image\/(?:png|jpeg|gif|webp)|audio\/[\w.+-]+|video\/[\w.+-]+);base64,[A-Za-z0-9+/=]+)?$/,
   ),
 })
+const layer = base
+  .extend({
+    shortcut: n.int().min(1).max(9).optional(),
+    kind: z.enum(['fog', 'ink']),
+    shape: z.enum(['rect', 'ellipse', 'polygon', 'free', 'line', 'arrow']),
+    path: xy.array().min(2).max(4096),
+    visible: bool,
+    color: s.regex(/^#[a-f0-9]{6}$/i),
+  })
+  .refine(
+    (l) =>
+      l.kind !== 'fog' ||
+      (!['line', 'arrow'].includes(l.shape) &&
+        (l.shape === 'rect' || l.shape === 'ellipse' || l.path.length >= 3)),
+  )
+const composition: z.ZodType<Composition> = z.lazy(() =>
+  z.union([
+    z.object({
+      id,
+      axis: z.enum(['x', 'y']),
+      ratio: unit.min(0.05).max(0.95),
+      a: composition,
+      b: composition,
+    }),
+    z.object({
+      id,
+      kind: z.enum(['map', 'cast', 'blank', 'asset']),
+      asset: id.optional(),
+      fill: bool.optional(),
+    }),
+  ]),
+)
 const file = z.object({
   world: base.extend({
     actors: base.extend({ role: s, photo: s, hp: n, ac: n, bonus: n, bio: s }).array(),
@@ -49,6 +93,8 @@ const file = z.object({
     scenes: base
       .extend({
         art: s,
+        stage: composition.optional(),
+        playlist: id.optional(),
         actors: id.array(),
         sounds: id.array(),
         blocks: z
@@ -66,6 +112,7 @@ const file = z.object({
           .extend({
             image: s,
             grid: bool,
+            layers: layer.array().optional(),
             points: xy
               .extend({
                 id,
@@ -100,6 +147,7 @@ const file = z.object({
       rolls: base.extend({ time: s, values: n.array(), modifier: n, total: n }).array(),
       initiative: z.record(id, n),
       items: z.record(id, s),
+      layers: z.record(id, layer.array()).optional(),
       fog: z.record(id, xy.extend({ w: unit, h: unit }).array()),
     })
     .array()
@@ -130,6 +178,9 @@ const file = z.object({
       .array(),
   }),
   mix: z.object({
+    muted: id.array().optional(),
+    lists: base.extend({ tracks: id.array() }).array().optional(),
+    repeat: z.enum(['none', 'all', 'one']).optional(),
     channels: base.extend({ gain: unit }).array(),
     routing: z.record(id, id),
     folders: z.record(s, id),
@@ -137,15 +188,54 @@ const file = z.object({
   }),
   output: z.object({ roster: bool, follow: bool, fill: bool }),
 })
-export function pack(b: Book) {
-  const parts: Record<string, Uint8Array> = { format: strToU8('shirma-studio/1') }
-  for (const [key, v] of Object.entries(b)) parts[key + '.json'] = strToU8(JSON.stringify(v))
-  const url = URL.createObjectURL(new Blob([new Uint8Array(zipSync(parts, { level: 1 }))]))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = b.world.name + '.gmsdesk'
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10000)
+export async function pack(b: Book) {
+  const chunks: Blob[] = []
+  const zip = new Zip((err, chunk) => {
+    if (err) throw err
+    chunks.push(new Blob([new Uint8Array(chunk)]))
+  })
+  const write = (name: string, data: Uint8Array) => {
+    const part = new ZipPassThrough(name)
+    zip.add(part)
+    part.push(data, true)
+  }
+  write('format', strToU8('shirma-studio/2'))
+  for (const [key, v] of Object.entries(b)) {
+    const section =
+      key === 'world'
+        ? {
+            ...b.world,
+            assets: b.world.assets.map((a) => (a.binary ? { ...a, src: '', binary: undefined } : a)),
+          }
+        : v
+    write(key + '.json', strToU8(JSON.stringify(section)))
+  }
+  for (const a of b.world.assets)
+    if (a.binary) {
+      const blob = a.binary
+      write('audio/' + a.id + '.type', strToU8(blob.type))
+      const file = new ZipPassThrough('audio/' + a.id)
+      zip.add(file)
+      const stream = blob.stream().getReader()
+      while (true) {
+        const { done, value } = await stream.read()
+        if (done) break
+        file.push(value, false)
+      }
+      file.push(new Uint8Array(0), true)
+    }
+  zip.end()
+  if (
+    chunks.reduce((n, c) => n + c.size, 0) > 768 * 1024 ** 2 ||
+    b.world.assets.filter((a) => a.binary).length > 2496
+  )
+    throw Error('Проект слишком большой для архива')
+  const url = URL.createObjectURL(new Blob(chunks))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = b.world.name + '.gmsdesk'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 export const dataURL = (f: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -155,6 +245,10 @@ export const dataURL = (f: Blob) =>
     reader.readAsDataURL(f)
   })
 export async function media(f: File, folder: string): Promise<Asset> {
+  if (/^audio\/[a-z0-9.+-]+$/i.test(f.type)) {
+    const binary = new Blob([await f.arrayBuffer()], { type: f.type })
+    return { id: uid(), name: f.name, kind: 'audio', folder, binary, src: URL.createObjectURL(binary) }
+  }
   return asset.parse({
     id: uid(),
     name: f.name,
@@ -166,11 +260,10 @@ export async function media(f: File, folder: string): Promise<Asset> {
 export async function unpack(f: File): Promise<Book> {
   let size = 0,
     count = 0
-  if (f.size > 150 * 1024 ** 2) throw Error('Слишком большой архив')
+  if (f.size > 768 * 1024 ** 2) throw Error('Слишком большой архив')
   const files = unzipSync(new Uint8Array(await f.arrayBuffer()), {
     filter(e) {
-      if ((size += e.originalSize) > 300 * 1024 ** 2 || ++count > 5000)
-        throw Error('Превышен размер проекта')
+      if ((size += e.originalSize) > 1024 ** 3 || ++count > 5000) throw Error('Превышен размер проекта')
       return true
     },
   })
@@ -274,16 +367,25 @@ export async function unpack(f: File): Promise<Book> {
     b.runs[0].scene = w.scenes[0].id
     result = b
   } else {
-    if (!files.format || strFromU8(files.format) !== 'shirma-studio/1') throw Error('Неизвестный формат')
+    if (!files.format || !['shirma-studio/1', 'shirma-studio/2'].includes(strFromU8(files.format)))
+      throw Error('Неизвестный формат')
     result = Object.fromEntries(Object.keys(file.shape).map((key) => [key, read(key + '.json')]))
   }
-  const b = file.parse(result)
+  const b: Book = file.parse(result)
   if (!b.desk.layouts.some((l) => l.id === b.desk.active) || !b.runs.some((r) => r.id === b.current))
     throw Error('Не найдена партия или раскладка')
   if (!b.runs.every((r) => b.world.scenes.some((s) => s.id === r.scene)) || !active(b).layout)
     throw Error('Нарушены связи')
+  if (!manifest)
+    for (const a of b.world.assets) {
+      const payload = files['audio/' + a.id]
+      if (!payload || a.kind !== 'audio') continue
+      const type = strFromU8(files['audio/' + a.id + '.type'])
+      if (!/^audio\/[a-z0-9.+-]+$/i.test(type)) throw Error('Неизвестный формат аудио')
+      a.binary = new Blob([new Uint8Array(payload)], { type })
+    }
   b.world.id = uid()
-  return b
+  return upgrade(b)
 }
 
 const db = new Promise<IDBDatabase>((resolve, reject) => {
@@ -304,7 +406,7 @@ export async function load(id = localStorage.getItem('studio-id')): Promise<Book
     tx.oncomplete = () =>
       resolve(
         req[0].result
-          ? (Object.fromEntries(blocks.map((key, i) => [key, req[i].result])) as Book)
+          ? upgrade(Object.fromEntries(blocks.map((key, i) => [key, req[i].result])) as Book)
           : undefined,
       )
     tx.onabort = () => reject(tx.error)

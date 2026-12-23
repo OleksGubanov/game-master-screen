@@ -1,3 +1,4 @@
+import { active } from '../data/model'
 import { useEffect, useState } from 'react'
 import {
   Play,
@@ -16,11 +17,11 @@ import {
   SlidersHorizontal,
   Bookmark,
   Send,
-  Check,
   Trash2,
 } from 'lucide-react'
-import { active, asset, channel, clamp, uid, type Roll, type Desk } from '../data/model'
-import { silence } from '../engine/audio'
+import { asset, channel, clamp, uid, type Roll, type Desk } from '../data/model'
+import { silence, useSong } from '../engine/audio'
+import { Meter, Mute, Transport, openMusic } from './music'
 import { still } from '../engine/frame'
 import {
   change,
@@ -211,36 +212,72 @@ export function Dice({ compact = false }: { compact?: boolean }) {
   )
 }
 export function Sound({ compact = false }: { compact?: boolean }) {
+  const song = useSong()
   const { b, playing, s, world } = useDesk(),
     mix = b.mix
   return (
     <div className={'stack ' + (compact ? '' : 'pad')}>
-      <div className="row wrap soundPad">
-        {s.sounds
-          .map((id) => asset(world, id))
-          .filter((a) => !!a)
-          .map((a) => (
-            <Btn
-              key={a.id}
-              aria-pressed={playing.includes(a.id)}
-              icon={
-                playing.includes(a.id)
-                  ? Square
-                  : { rain: CloudRain, lute: Music2, knock: DoorOpen, thunder: CloudLightning }[a.id] ||
-                    Play
-              }
-              onClick={() => sound(a.id)}
-            >
-              {a.name}
-            </Btn>
-          ))}
-        {!s.sounds.length && (
-          <Btn icon={Plus} onClick={() => open('sound')}>
-            Звуки сцены
-          </Btn>
-        )}
-      </div>
-      <div className="row">
+      {compact && (
+        <div
+          className="row wrap soundPad"
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes('application/x-shirma-track')) {
+              e.stopPropagation()
+              e.preventDefault()
+              e.currentTarget.classList.add('receiver')
+            }
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node))
+              e.currentTarget.classList.remove('receiver')
+          }}
+          onDrop={(e) => {
+            e.currentTarget.classList.remove('receiver')
+            const id = e.dataTransfer.getData('application/x-shirma-track')
+            if (asset(world, id)?.kind !== 'audio') return
+            e.preventDefault()
+            e.stopPropagation()
+            const before = (e.target as Element).closest<HTMLElement>('[data-voice]')?.dataset.voice
+            if (before === id) return
+            change((b) => {
+              const items = active(b).s.sounds
+              const old = items.indexOf(id)
+              if (old >= 0) items.splice(old, 1)
+              items.splice(before ? items.indexOf(before) : items.length, 0, id)
+            })
+          }}
+        >
+          {s.sounds
+            .map((id) => asset(world, id))
+            .filter((a) => !!a)
+            .map((a) => (
+              <Btn
+                key={a.id}
+                data-voice={a.id}
+                draggable
+                title={(playing.includes(a.id) ? 'Остановить · ' : 'Воспроизвести · ') + a.name}
+                onDragStart={(e) => {
+                  e.stopPropagation()
+                  e.dataTransfer.setData('application/x-shirma-track', a.id)
+                }}
+                aria-pressed={playing.includes(a.id)}
+                icon={
+                  playing.includes(a.id)
+                    ? Square
+                    : { rain: CloudRain, lute: Music2, knock: DoorOpen, thunder: CloudLightning }[
+                        a.id
+                      ] || Play
+                }
+                onClick={() => sound(a.id)}
+              >
+                {a.name}
+              </Btn>
+            ))}
+          <Btn icon={Plus} title="Добавить звук из фонотеки" onClick={openMusic} />
+        </div>
+      )}
+      {compact && (!!song.list.length || s.playlist) && <Transport mini />}
+      <div className="row mixerMaster">
         <Volume2 size={16} />
         <input
           aria-label="Общая громкость"
@@ -256,7 +293,7 @@ export function Sound({ compact = false }: { compact?: boolean }) {
           }
         />
         <small>{Math.round(mix.volume * 100)}%</small>
-        <Btn icon={Square} onClick={silence}>
+        <Btn icon={Square} title="Остановить музыку и эффекты" onClick={silence}>
           Стоп
         </Btn>
         {compact && (
@@ -269,6 +306,7 @@ export function Sound({ compact = false }: { compact?: boolean }) {
           {mix.channels.map((c, i) => (
             <div className="stack channel" key={c.id}>
               <div className="row">
+                <Mute id={c.id} />
                 <input
                   aria-label="Имя канала"
                   value={c.name}
@@ -293,6 +331,7 @@ export function Sound({ compact = false }: { compact?: boolean }) {
                   }, false)
                 }
               />
+              {c.id !== 'video' && <Meter id={c.id} />}
               {playing
                 .map((id) => asset(world, id))
                 .filter((a) => a && channel(mix, a) === c.id)
@@ -313,29 +352,10 @@ export function Sound({ compact = false }: { compact?: boolean }) {
           >
             Добавить канал
           </Btn>
-          <h4>Закрепить в сцене</h4>
-          {world.assets
-            .filter((a) => a.kind === 'audio')
-            .map((a) => (
-              <Btn
-                key={a.id}
-                icon={s.sounds.includes(a.id) ? Check : Plus}
-                aria-pressed={s.sounds.includes(a.id)}
-                onClick={() =>
-                  change((b) => {
-                    active(b).s.sounds = s.sounds.includes(a.id)
-                      ? s.sounds.filter((id) => id !== a.id)
-                      : [...s.sounds, a.id]
-                  })
-                }
-              >
-                {a.name}
-              </Btn>
-            ))}
-          <small>
-            Назначение каналов для папок и файлов находится в материалах. Для мгновенной тишины нажмите
-            Alt + M.
-          </small>
+          <Btn icon={Music2} onClick={openMusic}>
+            Фонотека и плейлисты
+          </Btn>
+          <small>Булавка у трека закрепляет его на пульте. Alt + M выключает звук.</small>
         </>
       )}
     </div>

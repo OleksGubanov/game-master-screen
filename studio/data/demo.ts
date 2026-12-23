@@ -1,3 +1,6 @@
+import lute from '../assets/music0.ogg'
+import mist from '../assets/music1.ogg'
+import lantern from '../assets/music2.ogg'
 import hall from '../assets/hall.webp'
 import inn from '../assets/inn.webp'
 import h0 from '../assets/hero0.webp'
@@ -30,35 +33,42 @@ export function layouts(): Layout[] {
       name: 'Ведение',
       tree: split(pane('story'), split(pane('map'), duo(), 0.62), 0.35),
       tools: [...tools],
-      height: 114,
+      height: 150,
     },
     {
       id: 'field',
       name: 'Карта',
-      tree: split(pane('map'), split(pane('index'), pane('output'), 0.5, 'y'), 0.72),
+      tree: split(pane('map'), pane('index'), 0.73),
       tools: ['display', 'actions', 'sound'],
-      height: 114,
+      height: 150,
     },
     {
       id: 'fight',
       name: 'Бой',
       tree: split(pane('party'), split(pane('map'), pane('dice'), 0.63), 0.26),
       tools: ['display', 'actions', 'sound'],
-      height: 122,
+      height: 150,
     },
     {
       id: 'prep',
       name: 'Материалы',
       tree: split(pane('files'), split(pane('card'), pane('audio'), 0.51), 0.34),
       tools: ['display', 'roll'],
-      height: 114,
+      height: 150,
+    },
+    {
+      id: 'music',
+      name: 'Музыка',
+      tree: split(pane('music'), pane('audio'), 0.73),
+      tools: ['display', 'sound'],
+      height: 126,
     },
     {
       id: 'tv',
       name: 'Показ',
       tree: split(pane('output'), pane('files'), 0.67),
       tools: ['sound', 'actions'],
-      height: 106,
+      height: 150,
     },
   ]
 }
@@ -87,6 +97,7 @@ export function createBook(blank = ''): Book {
       presets: [],
     },
     mix: {
+      lists: [],
       channels: [
         { id: 'music', name: 'Музыка', gain: 0.4 },
         { id: 'fx', name: 'Эффекты', gain: 0.65 },
@@ -108,6 +119,17 @@ export function createBook(blank = ''): Book {
   }))
   s.sounds = ['rain', 'lute', 'knock', 'thunder']
   if (blank) return b
+  const scores = [lute, mist, lantern].map((src, i) => ({
+    id: 'score' + i,
+    kind: 'audio' as const,
+    folder: 'Музыка / Последний фонарь',
+    name: ['За дубовым столом', 'Туман над рекой', 'Дорога к маяку'][i],
+    src: src.replace(/^data:[^;]+;/, 'data:audio/ogg;'),
+  }))
+  b.world.assets.push(...scores)
+  b.mix.folders['Музыка'] = 'music'
+  b.mix.lists = [{ id: 'evening', name: 'Вечер в таверне', tracks: scores.map((a) => a.id) }]
+  s.playlist = 'evening'
   function person(
     name: string,
     role: string,
@@ -148,6 +170,37 @@ export function createBook(blank = ''): Book {
   v.name = 'Общий зал'
   v.image = 'hall'
   s.views.push(street)
+  v.layers = [
+    {
+      id: uid(),
+      name: 'Лестница',
+      shortcut: 1,
+      kind: 'fog',
+      shape: 'polygon',
+      path: [
+        { x: 0.794, y: 0.04 },
+        { x: 0.975, y: 0.04 },
+        { x: 0.97, y: 0.33 },
+        { x: 0.865, y: 0.33 },
+        { x: 0.794, y: 0.254 },
+      ],
+      color: '#9aa9ec',
+      visible: true,
+    },
+    {
+      id: uid(),
+      name: 'У камина',
+      shortcut: 2,
+      kind: 'fog',
+      shape: 'ellipse',
+      path: [
+        { x: 0.034, y: 0.245 },
+        { x: 0.197, y: 0.485 },
+      ],
+      color: '#9aa9ec',
+      visible: true,
+    },
+  ]
   function point(name: string, x: number, y: number, note: string, tags: string[]): Point {
     return { id: uid(), name, x, y, note, tags, visible: false }
   }

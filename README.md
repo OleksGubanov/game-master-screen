@@ -1,10 +1,12 @@
 # Ширма мастера · Game Master Screen
 
-> **26.18.0 · Экспериментальная ветка** · [Новая ширма, запуск, решения и ограничения](docs/EXPERIMENT-26.18.md). Ниже сохранена документация классической версии.
+> **26.19.0 · Экспериментальная ветка** · [Новая ширма, запуск, решения и ограничения](docs/FUSION-26.19.md). Ниже сохранена документация классической версии.
 
-В ветке открывается самостоятельный прототип. Запустите `npm ci`, затем `npm start`. Для автономного HTML выполните `npm run studio:build`. Для пакета Windows x64 — `npm run studio:zip`.
+В `prototype/confluence` соединены интерфейс Студии и инструменты классической ширмы. [Дерево карты](docs/confluence/map.jpg) · [Фонотека](docs/confluence/music.jpg) · [Компоновщик](docs/confluence/composer.jpg) · [Экран игроков](docs/confluence/public.jpg).
 
-![Новая ширма и пробная сцена](docs/studio/studio.jpg)
+Для запуска из исходников запустите `npm ci`, затем `npm start`. Для автономного HTML выполните `npm run studio:build`. Для пакета Windows x64 — `npm run studio:zip`.
+
+![Новая ширма и пробная сцена](docs/confluence/studio.jpg)
 
 ## Классическая версия
 

@@ -14,7 +14,7 @@ const { outputFiles } = await build({
   format: 'iife',
   target: 'chrome120',
   jsx: 'automatic',
-  loader: { '.webp': 'dataurl', '.woff2': 'dataurl' },
+  loader: { '.ogg': 'dataurl', '.webp': 'dataurl', '.woff2': 'dataurl' },
   define: { 'process.env.NODE_ENV': '"production"', __VERSION__: JSON.stringify(pkg.version) },
 })
 const content = (ext) => outputFiles.find((f) => f.path.endsWith(ext)).text
@@ -45,5 +45,6 @@ writeFileSync(
     license: pkg.license,
   }),
 )
+copyFileSync('studio/preload.cjs', dir + 'preload.cjs')
 copyFileSync('studio/main.cjs', dir + 'main.cjs')
 copyFileSync('LICENSE', dir + 'LICENSE')

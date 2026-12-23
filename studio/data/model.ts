@@ -1,7 +1,17 @@
 export const uid = () => crypto.randomUUID()
 export const clamp = (n: number, min = 0, max = 1) => Math.min(max, Math.max(min, n))
 export type Area =
-  'story' | 'map' | 'party' | 'journal' | 'files' | 'dice' | 'output' | 'audio' | 'index' | 'card'
+  | 'story'
+  | 'map'
+  | 'party'
+  | 'journal'
+  | 'files'
+  | 'dice'
+  | 'output'
+  | 'audio'
+  | 'index'
+  | 'card'
+  | 'music'
 export type Tool = 'display' | 'sound' | 'roll' | 'time' | 'actions'
 export type Tree =
   { id: string; type: Area } | { id: string; axis: 'x' | 'y'; ratio: number; a: Tree; b: Tree }
@@ -47,7 +57,27 @@ export type Point = Pos & {
   to?: string
   visible: boolean
 }
-export type View = { id: string; name: string; image: string; points: Point[]; grid: boolean }
+export type Shape = 'rect' | 'ellipse' | 'polygon' | 'free' | 'line' | 'arrow'
+export type Geometry = { shape: Shape; path: Pos[] }
+export type Layer = Geometry & {
+  id: string
+  name: string
+  kind: 'fog' | 'ink'
+  color: string
+  visible: boolean
+  shortcut?: number
+}
+export type Composition =
+  | { id: string; kind: 'map' | 'cast' | 'asset' | 'blank'; asset?: string; fill?: boolean }
+  | { id: string; axis: 'x' | 'y'; ratio: number; a: Composition; b: Composition }
+export type View = {
+  layers?: Layer[]
+  id: string
+  name: string
+  image: string
+  points: Point[]
+  grid: boolean
+}
 export type Block = {
   id: string
   kind: 'read' | 'secret' | 'check' | 'text'
@@ -65,6 +95,8 @@ export type Scene = {
   views: View[]
   actors: string[]
   sounds: string[]
+  stage?: Composition
+  playlist?: string
 }
 export type Actor = {
   id: string
@@ -82,6 +114,7 @@ export type Asset = {
   src: string
   kind: 'image' | 'video' | 'audio'
   folder: string
+  binary?: Blob
   private?: boolean
 }
 export type World = {
@@ -117,6 +150,7 @@ export type Run = {
   rolls: Roll[]
   initiative: Record<string, number>
   items: Record<string, string>
+  layers?: Record<string, Layer[]>
   fog: Record<string, (Pos & { w: number; h: number })[]>
 }
 export type Desk = {
@@ -129,6 +163,9 @@ export type Desk = {
   presets: { name: string; sides: number; count: number; modifier: number }[]
 }
 export type Mixer = {
+  muted?: string[]
+  lists?: { id: string; name: string; tracks: string[] }[]
+  repeat?: 'all' | 'one' | 'none'
   channels: { id: string; name: string; gain: number }[]
   routing: Record<string, string>
   folders: Record<string, string>
@@ -215,5 +252,13 @@ export const makeScene = (name: string): Scene => ({
   actors: [],
   sounds: [],
 })
-export const channel = (m: Mixer, a: Asset) =>
-  m.routing[a.id] || m.folders[a.folder] || (a.kind === 'video' ? 'video' : 'fx')
+export function channel(m: Mixer, a: Asset) {
+  if (m.routing[a.id]) return m.routing[a.id]
+  const path = a.folder.split(' / ')
+  while (path.length) {
+    const k = path.join(' / ')
+    if (Object.hasOwn(m.folders, k)) return m.folders[k]
+    path.pop()
+  }
+  return a.kind === 'video' ? 'video' : 'fx'
+}

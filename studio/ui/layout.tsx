@@ -50,6 +50,8 @@ import { MapArea, Actions, Index } from './map'
 import { Party } from './party'
 import { Files, Card } from './library'
 import { ScreenControl } from './display'
+import { Music } from './music'
+import { Music2 } from 'lucide-react'
 import { Dice, Sound, Clock } from './tools'
 const areas = {
   story: ['Сценарий', BookOpen, Story],
@@ -60,7 +62,8 @@ const areas = {
   dice: ['Броски', Dices, Dice],
   output: ['Экран игроков', Monitor, ScreenControl],
   audio: ['Микшер', Volume2, Sound],
-  index: ['Виды и точки', ListTree, Index],
+  music: ['Фонотека', Music2, Music],
+  index: ['Дерево карты', ListTree, Index],
   card: ['Свойства', Contact, Card],
 } as const
 const tools = {
@@ -68,7 +71,7 @@ const tools = {
   sound: ['Звуки сцены', Volume2, Sound],
   roll: ['Кубики', Dices, Dice],
   time: ['Время', Timer, Clock],
-  actions: ['Группы точек', Zap, Actions],
+  actions: ['Зоны и группы', Zap, Actions],
 } as const
 const keys = <T extends object>(obj: T) => Object.keys(obj) as Array<keyof T>
 const tabIcons: Record<string, typeof Map> = {
@@ -77,6 +80,7 @@ const tabIcons: Record<string, typeof Map> = {
   fight: Swords,
   prep: FolderOpen,
   tv: Radio,
+  music: Music2,
 }
 export function Tabs() {
   const { desk } = useDesk()

@@ -21,10 +21,12 @@ import { createBook } from '../data/demo'
 import { library, load, media, pack, unpack } from '../data/io'
 import {
   change,
+  get,
   open,
   party,
   say,
   showFile,
+  toggleScreen,
   sound,
   switchBook,
   update,
@@ -51,7 +53,13 @@ export function Projects() {
         />
       </Field>
       <div className="row wrap">
-        <Btn icon={Download} className="accent" onClick={() => pack(b)}>
+        <Btn
+          icon={Download}
+          className="accent"
+          onClick={() =>
+            void pack(b).catch(() => say('Не удалось создать архив. Проверьте объём файлов'))
+          }
+        >
           Скачать проект
         </Btn>
         <Btn icon={Upload} onClick={() => input.current?.click()}>
@@ -246,6 +254,7 @@ export function Files() {
                   const files = await Promise.all(
                     Array.from(e.target.files || []).map((f) => media(f, target.trim() || 'Мои файлы')),
                   )
+                  if (get().b.world.id !== world.id) return
                   change((b) => {
                     b.world.assets.push(...files)
                   })
@@ -334,8 +343,10 @@ export function Files() {
   )
 }
 export function Card() {
-  const { focus, world, s, b, playing, edit } = useDesk(),
+  const { focus, world, s, b, playing, edit, air, reserve, curtain, connected } = useDesk(),
     a = asset(world, focus)
+  const shown = !!a && air?.source === a.id && !curtain,
+    ready = !!a && reserve?.source === a.id
   if (world.actors.some((x) => x.id === focus))
     return (
       <div className="pad">
@@ -357,17 +368,25 @@ export function Card() {
       {a.private && <b className="gold">Только мастеру · вывод заблокирован</b>}
       {a.private ? null : a.kind !== 'audio' ? (
         <div className="row wrap">
-          <Btn icon={MonitorUp} className="accent" onClick={() => showFile(a.id)}>
-            В эфир
+          <Btn
+            icon={MonitorUp}
+            className={shown ? 'live' : 'accent'}
+            title={shown ? 'Скрыть экран игроков' : 'Показать материал игрокам'}
+            aria-pressed={shown}
+            onClick={() => (shown ? toggleScreen() : showFile(a.id))}
+          >
+            {shown ? (connected ? 'В эфире' : 'В кадре') : 'В эфир'}
           </Btn>
           <Btn
             icon={Copy}
+            aria-pressed={ready}
             onClick={() => {
+              if (ready) return update({ reserve: undefined })
               showFile(a.id, true)
               say('Подготовлено в запасе')
             }}
           >
-            В запас
+            {ready ? 'В запасе' : 'В запас'}
           </Btn>
         </div>
       ) : (
@@ -418,7 +437,7 @@ export function Card() {
               }
             />
           </Field>
-          {a.kind === 'image' && (
+          {a.kind !== 'audio' && (
             <Btn
               icon={LockKeyhole}
               aria-pressed={!!a.private}
@@ -435,7 +454,7 @@ export function Card() {
                 if (!a.private) update({ air: undefined, reserve: undefined, history: [], pulse: [] })
               }}
             >
-              {a.private ? 'Разрешить показ' : 'Только мастеру'}
+              {a.private ? 'Личное' : 'Доступно для показа'}
             </Btn>
           )}
           {a.kind === 'image' && !a.private && (

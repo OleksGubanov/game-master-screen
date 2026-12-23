@@ -1,24 +1,133 @@
-import { channel, type Mixer, type Asset } from '../data/model'
+import { useSyncExternalStore } from 'react'
+import { channel, clamp, type Mixer, type Asset } from '../data/model'
 type Voice = { gain: GainNode; stop: () => void; asset: Asset }
 let ctx: AudioContext | undefined
 const voices = new Map<string, Voice>()
+const buses = new Map<
+  string,
+  { meter: AnalyserNode; samples: Float32Array<ArrayBuffer>; gain: GainNode }
+>()
+let mixer: Mixer
+function bus(id: string) {
+  const c = ctx!
+  if (!buses.has(id)) {
+    const meter = c.createAnalyser(),
+      gain = c.createGain()
+    meter.fftSize = 1024
+    gain.connect(meter).connect(c.destination)
+    buses.set(id, { meter, samples: new Float32Array(meter.fftSize), gain })
+  }
+  return buses.get(id)!
+}
+// Peak in the last sampling window, normalized from -60 .. 0 dB as in the classic mixer.
+export function peak(id: string) {
+  const source = buses.get(id)
+  if (!source) return 0
+  source.meter.getFloatTimeDomainData(source.samples)
+  let signal = 0
+  for (const sample of source.samples) signal = Math.max(signal, Math.abs(sample))
+  return clamp((20 * Math.log10(Math.max(signal, 0.001)) + 60) / 60)
+}
+type Queue = { list: Asset[]; index: number; paused: boolean; error?: string }
+let current: Queue = { list: [], index: 0, paused: false }
+let audio: HTMLAudioElement | undefined, background: GainNode | undefined
+const listeners = new Set<() => void>()
+export const useSong = () =>
+  useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn)
+      return () => {
+        listeners.delete(fn)
+      }
+    },
+    () => current,
+  )
+function emit(patch: Partial<Queue>) {
+  current = { ...current, ...patch }
+  listeners.forEach((fn) => fn())
+}
+export const playhead = () => ({ elapsed: audio?.currentTime || 0, duration: audio?.duration || 0 })
+export function seek(t: number) {
+  if (audio && isFinite(audio.duration)) audio.currentTime = clamp(t, 0, audio.duration)
+}
 export function mixAudio(m: Mixer) {
-  for (const v of voices.values())
-    v.gain.gain.setTargetAtTime(
-      m.volume * (m.channels.find((c) => c.id === channel(m, v.asset))?.gain ?? 0.5),
-      ctx!.currentTime,
-      0.02,
-    )
+  mixer = m
+  if (!ctx) return
+  for (const c of m.channels) {
+    const { gain } = bus(c.id)
+    gain.gain.setTargetAtTime(m.muted?.includes(c.id) ? 0 : m.volume * c.gain, ctx.currentTime, 0.012)
+  }
+  for (const v of voices.values()) {
+    v.gain.disconnect()
+    v.gain.connect(bus(channel(m, v.asset)).gain)
+  }
+  if (background && current.list[current.index]) {
+    background.disconnect()
+    background.connect(bus(channel(m, current.list[current.index])).gain)
+  }
+}
+function stopPlayer() {
+  if (audio) {
+    audio.onended = null
+    audio.pause()
+    audio.removeAttribute('src')
+    audio.load()
+  }
+  audio = undefined
+  background?.disconnect()
+  background = undefined
+}
+export function stopMusic() {
+  stopPlayer()
+  emit({ list: [], index: 0, paused: false, error: '' })
 }
 export function silence() {
+  stopMusic()
   for (const v of [...voices.values()]) v.stop()
 }
+export function pauseMusic() {
+  if (!audio) return
+  if (!audio.paused) {
+    audio.pause()
+    emit({ paused: true })
+  } else {
+    void audio
+      .play()
+      .then(() => emit({ paused: false, error: '' }))
+      .catch(() => emit({ error: 'Проверьте файл' }))
+  }
+}
+export function skip(by: number) {
+  if (!current.list.length) return
+  queue(current.list, (current.index + by + current.list.length) % current.list.length, mixer)
+}
+export function queue(list: Asset[], index: number, mix: Mixer) {
+  const track = list[index]
+  if (!track?.src || track.kind !== 'audio') return
+  stopPlayer()
+  const c = (ctx ??= new AudioContext())
+  void c.resume()
+  const elem = (audio = new Audio(track.src))
+  background = c.createGain()
+  c.createMediaElementSource(elem).connect(background)
+  emit({ list, index, paused: false, error: '' })
+  mixAudio(mix)
+  elem.onended = () => {
+    if (audio !== elem) return
+    if (mixer.repeat === 'none' && index === list.length - 1) stopMusic()
+    else skip(mixer.repeat === 'one' ? 0 : 1)
+  }
+  void elem.play().catch(() => {
+    if (elem === audio) emit({ paused: true, error: 'Не удалось воспроизвести · ' + track.name })
+  })
+}
+
 export async function play(a: Asset, m: Mixer, notify: (ids: string[]) => void) {
   if (voices.has(a.id)) return voices.get(a.id)!.stop()
   const c = (ctx ??= new AudioContext())
   void c.resume()
   const gain = c.createGain()
-  gain.connect(c.destination)
+
   const off: (() => void)[] = []
   function stop() {
     if (voices.get(a.id)?.gain !== gain) return
@@ -33,7 +142,7 @@ export async function play(a: Asset, m: Mixer, notify: (ids: string[]) => void) 
   try {
     if (a.src) {
       const audio = new Audio(a.src)
-      audio.loop = channel(m, a) === 'music'
+      audio.loop = false
       c.createMediaElementSource(audio).connect(gain)
       audio.onended = stop
       off.push(() => {

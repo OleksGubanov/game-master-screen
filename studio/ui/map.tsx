@@ -11,15 +11,16 @@ import {
   Eye,
   Hand,
   MousePointer2,
-  MonitorUp,
   Focus,
   Layers,
   ArrowRight,
   CloudFog,
   Undo2,
   Check,
-  Users,
   Tag,
+  ListTree,
+  X,
+  Pencil,
 } from 'lucide-react'
 import {
   active,
@@ -32,134 +33,269 @@ import {
   home,
   type Pos,
   type Point,
+  type Layer,
+  type Shape,
 } from '../data/model'
 import {
   change,
   journal,
   flash,
-  followPoint,
   get,
   open,
-  publish,
   say,
   setCamera,
   showPoints,
   sync,
+  toggleMap,
   update,
   useDesk,
   view,
 } from '../engine/session'
-import { project } from '../engine/frame'
 import { Btn, EyeBtn, Modal, PicSelect, Field, Delete, Num } from './parts'
 import { Plane, place } from './display'
-const rect = (a: Pos, b: Pos) => ({
-  x: Math.min(a.x, b.x),
-  y: Math.min(a.y, b.y),
-  w: Math.abs(a.x - b.x),
-  h: Math.abs(a.y - b.y),
-})
+import { hasMap } from '../engine/frame'
+import { masks, bounds, layerList, revealed, movePath, inside } from '../engine/layers'
+import { ShapePath } from './shapes'
+import { Group, LayerEye, mutateLayer, tones } from './outline'
+export { Actions, Index } from './outline'
+const shapes = {
+  rect: 'Рамка',
+  ellipse: 'Эллипс',
+  polygon: 'Многоугольник',
+  free: 'От руки',
+  line: 'Линия',
+  arrow: 'Стрелка',
+}
+const picks = { box: 'Рамка', lasso: 'Лассо', circle: 'Круг' }
+type Tool = 'hand' | 'point' | 'ink' | 'fog' | keyof typeof picks
 type Drag = {
   start: Pos
   last: Pos
   id: string
-  left: number
-  top: number
-  w: number
-  h: number
-  dx: number
-  dy: number
+  box: DOMRect
+  base: Pos
+  trail: Pos[]
+  layer?: Layer
+  vertex: number
+}
+const pointAt = (e: PointerEvent, d: DOMRect) => ({
+  x: clamp((e.clientX - d.left) / d.width),
+  y: clamp((e.clientY - d.top) / d.height),
+})
+function moved(d: Drag) {
+  if (!d.layer) return []
+  const path = d.layer.path
+  return d.vertex >= 0
+    ? path.map((p, i) => (i === d.vertex ? d.last : p))
+    : movePath(path, d.last.x - d.start.x, d.last.y - d.start.y)
+}
+function valid(shape: Shape, pts: Pos[], fog: boolean) {
+  if (pts.length < 2) return false
+  const { w, h } = bounds(pts)
+  return (
+    Math.max(w, h) > 0.003 &&
+    (!fog || (w > 0.003 && h > 0.003 && (!['free', 'polygon'].includes(shape) || pts.length > 2)))
+  )
 }
 export function MapArea() {
-  const { s, v, cam, world, r, b, focus, edit, air } = useDesk(),
+  const { v, r } = useDesk()
+  return <Board key={r.id + v.id} />
+}
+function Board() {
+  const { s, v, cam, world, r, focus, edit, air, curtain, b, connected } = useDesk(),
     src = asset(world, v.image)?.src || ''
-  const [tool, set] = useState('hand'),
+  const [tool, choose] = useState<Tool>('hand'),
     [drag, move] = useState<Drag>(),
-    [group, select] = useState<string[]>([])
-  const current = edit ? tool : tool === 'point' ? 'hand' : tool
+    [group, select] = useState<string[]>([]),
+    [fogShape, fogType] = useState<Shape>('rect'),
+    [inkShape, inkType] = useState<Shape>('line'),
+    [color, tint] = useState(tones[0]),
+    [poly, add] = useState<Pos[]>([])
+  const shape = tool === 'fog' ? fogShape : inkShape,
+    draw = tool === 'fog' || tool === 'ink',
+    picker = tool in picks
   const map = useRef<HTMLDivElement>(null)
+  const layers = layerList(v, r),
+    selected = layers.find((l) => l.id === focus),
+    live = hasMap(air, v.id) && !curtain
+  const canMove = (l: Layer) => edit || !v.layers?.some((x) => x.id === l.id)
+  function set(t: Tool) {
+    move(undefined)
+    add([])
+    choose(t)
+  }
+  function create(path: Pos[]) {
+    if (!valid(shape, path, tool === 'fog')) return say('Добавьте точки для контура')
+    const l: Layer = {
+      id: uid(),
+      name:
+        (tool === 'fog' ? 'Зона' : shapes[shape]) +
+        ' ' +
+        (1 + layers.filter((l) => l.kind === tool).length),
+      path,
+      shape,
+      kind: tool === 'fog' ? 'fog' : 'ink',
+      visible: tool === 'ink' && !edit,
+      color,
+    }
+    change((b) => {
+      const { v, r } = active(b)
+      const list = edit ? (v.layers ??= []) : ((r.layers ??= {})[v.id] ??= [])
+      list.push(l)
+    })
+    update({ focus: l.id })
+    sync()
+    set('hand')
+  }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
         !map.current?.closest('.pane')?.matches(':hover,:focus-within') ||
         e.altKey ||
-        e.metaKey ||
         e.ctrlKey ||
+        e.metaKey ||
         get().modal ||
         document.activeElement?.matches('input,textarea,select')
       )
         return
-      if (e.code === 'KeyA') select([])
-      if (e.code === 'KeyW') set(current === 'box' ? 'hand' : 'box')
+      if (e.code === 'KeyA') {
+        select([])
+        update({ focus: '' })
+      }
+      if (e.code === 'KeyW') set(tool === 'box' ? 'lasso' : tool === 'lasso' ? 'circle' : 'box')
+      if (e.code === 'KeyB') set('box')
+      if (e.code === 'KeyL') set('lasso')
+      if (e.code === 'KeyC') set('circle')
+      if (e.key === 'Escape') {
+        set('hand')
+        update({ focus: '' })
+      }
+      if (e.key === 'Enter' && poly.length) {
+        e.preventDefault()
+        create(poly)
+      }
+      if (e.key === 'Backspace' && poly.length) add(poly.slice(0, -1))
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [current])
-  const live = air?.source === v.id && air.kind === 'map'
-  const coords = (e: PointerEvent, d: Drag) => ({
-    x: clamp((e.clientX - d.left) / d.w),
-    y: clamp((e.clientY - d.top) / d.h),
   })
-  const ids = group.filter((id) => v.points.some((p) => p.id === id))
+  useEffect(() => {
+    set('hand')
+  }, [edit])
   function down(e: PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0) return
-    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-point]')?.dataset.point || ''
-    const {
-      left,
-      top,
-      width: w,
-      height: h,
-    } = map.current!.querySelector('.surface')!.getBoundingClientRect()
-    const start = { x: (e.clientX - left) / w, y: (e.clientY - top) / h }
-    if (!id && (start.x < 0 || start.x > 1 || start.y < 0 || start.y > 1)) return
+    if (e.button !== 0 || drag) return
+    const target = e.target as Element
+    if (target.closest('.zoneButton,.addNode')) return
+    const box = map.current!.querySelector('.surface')!.getBoundingClientRect()
+    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)
+      return
+    const start = pointAt(e, box)
+    if (draw && shape === 'polygon') {
+      if (
+        poly.length >= 3 &&
+        Math.hypot((start.x - poly[0].x) * box.width, (start.y - poly[0].y) * box.height) < 12
+      )
+        create(poly)
+      else if (poly.length < 4096) add([...poly, start])
+      return
+    }
+    const id = target.closest<HTMLElement>('[data-point]')?.dataset.point || ''
+    const layer =
+      tool === 'hand'
+        ? layers.find((l) => l.id === target.closest('[data-layer]')?.getAttribute('data-layer'))
+        : undefined
+    const vertex = Number(target.closest('[data-node]')?.getAttribute('data-node') ?? -1)
     e.currentTarget.setPointerCapture(e.pointerId)
-    move({ start, last: start, id, left, top, w, h, dx: cam.x, dy: cam.y })
+    move({ start, last: start, id, box, base: cam, trail: [start], layer, vertex })
+  }
+  function sample(e: PointerEvent, d: Drag) {
+    const p = pointAt(e, d.box)
+    if (tool === 'ink' && e.shiftKey && (shape === 'line' || shape === 'arrow')) {
+      if (Math.abs(p.x - d.start.x) > Math.abs(p.y - d.start.y)) p.y = d.start.y
+      else p.x = d.start.x
+    }
+    const last = d.trail.at(-1)!
+    const trace =
+      ((draw && shape === 'free') || tool === 'lasso') &&
+      d.trail.length < 4096 &&
+      Math.hypot((last.x - p.x) * d.box.width, (last.y - p.y) * d.box.height) > 2
+    return { ...d, last: p, trail: trace ? [...d.trail, p] : d.trail }
   }
   function slide(e: PointerEvent) {
     if (!drag) return
-    const p = coords(e, drag)
-    move({ ...drag, last: p })
-    if (!drag.id && current === 'hand' && cam.zoom > 1)
+    const d = sample(e, drag)
+    move(d)
+    if (!d.id && !d.layer && tool === 'hand' && cam.zoom > 1)
       setCamera({
         ...cam,
-        x: clamp(drag.dx + drag.start.x - p.x),
-        y: clamp(drag.dy + drag.start.y - p.y),
+        x: clamp(d.base.x + d.start.x - d.last.x),
+        y: clamp(d.base.y + d.start.y - d.last.y),
       })
   }
+  function trace(d: Drag) {
+    if (tool === 'circle') {
+      const t = Math.hypot((d.last.x - d.start.x) * d.box.width, (d.last.y - d.start.y) * d.box.height)
+      return [-1, 1].map((sign) => ({
+        x: d.start.x + (sign * t) / d.box.width,
+        y: d.start.y + (sign * t) / d.box.height,
+      }))
+    }
+    return (draw && shape === 'free') || tool === 'lasso' ? d.trail : [d.start, d.last]
+  }
+  const picking = tool === 'circle' ? 'ellipse' : tool === 'lasso' ? 'polygon' : 'rect'
   function up(e: PointerEvent) {
     if (!drag) return
-    const { start, id } = drag,
-      p = coords(e, drag),
-      area = rect(start, p),
-      moved = area.w * drag.w + area.h * drag.h > 5
+    const d = sample(e, drag),
+      { start, last: p, id, layer } = d
+    const changed =
+      Math.hypot((p.x - start.x) * d.box.width, (p.y - start.y) * d.box.height) > 4 || d.trail.length > 2
     move(undefined)
-    if (current === 'fog' && moved) {
-      change((b) => {
-        ;(active(b).r.fog[v.id] ??= []).push(area)
-      })
-      sync()
+    if (draw) {
+      if (changed) {
+        let path = trace(d)
+        if (shape === 'free') {
+          const step = Math.max(1, Math.ceil(path.length / 64))
+          path = path.filter((_, i) => i % step === 0 || i === path.length - 1)
+        }
+        create(path)
+      }
       return
     }
-    if (current === 'box' || e.shiftKey || e.altKey) {
-      const found = v.points
-        .filter((x) => {
-          const pos = locate(x, r)
-          return moved
-            ? pos.x >= area.x && pos.x <= area.x + area.w && pos.y >= area.y && pos.y <= area.y + area.h
-            : x.id === id
-        })
+    if (layer) {
+      update({ focus: layer.id })
+      if (changed && canMove(layer)) {
+        const path = moved(d)
+        if (valid(layer.shape, path, layer.kind === 'fog'))
+          mutateLayer(layer, (l) => {
+            l.path = path
+          })
+      }
+      return
+    }
+    if (picker || e.shiftKey || e.altKey || e.ctrlKey) {
+      const hit = v.points
+        .filter((x) => !x.actor || (r.cast?.[s.id] ?? s.actors).includes(x.actor))
+        .filter((x) =>
+          changed ? inside(locate(x, r), { shape: picking, path: trace(d) }) : x.id === id,
+        )
         .map((p) => p.id)
       select(
-        e.altKey
-          ? ids.filter((x) => !found.includes(x))
+        e.altKey || e.ctrlKey
+          ? group.filter((x) => !hit.includes(x))
           : e.shiftKey
-            ? [...new Set([...ids, ...found])]
-            : found,
+            ? [...new Set([...group, ...hit])]
+            : hit,
       )
+      return
+    }
+    if (tool === 'point' && edit) {
+      open('point', p.x + ',' + p.y)
+      set('hand')
       return
     }
     if (id) {
       const point = v.points.find((p) => p.id === id)!
-      if (moved) {
+      if (changed) {
         if (!edit && !point.actor) return say('Для переноса улики включите правку')
         change((b) => moveToken(b, id, p, edit))
         sync()
@@ -172,15 +308,17 @@ export function MapArea() {
     }
     select([])
     update({ focus: '' })
-    if (current === 'point') {
-      open('point', p.x + ',' + p.y)
-      set('hand')
-    }
   }
-  function zoom(z: number) {
-    setCamera(z <= 1 ? home : { ...cam, zoom: clamp(z, 1, 8) })
+  const zoom = (z: number) => setCamera(z <= 1 ? home : { ...cam, zoom: clamp(z, 1, 8) })
+  const ids = group.filter((id) => v.points.some((p) => p.id === id))
+  const showTree = () => {
+    const el = document.querySelector<HTMLInputElement>('[data-area=index] input[type=search]')
+    if (el) {
+      el.focus()
+      el.select()
+    } else open('outline')
   }
-  const area = drag && rect(drag.start, drag.last)
+  const mask = tool === 'fog'
   return (
     <div className="column maparea">
       <div className="row wrap toolbar">
@@ -197,6 +335,9 @@ export function MapArea() {
           ))}
         </select>
         {edit && <Btn icon={PenLine} title="Виды и фон карты" onClick={() => open('view')} />}
+        <Btn icon={ListTree} title="Дерево карты · Alt+T" onClick={showTree}>
+          Объекты
+        </Btn>
         <Btn
           icon={Grid2x2}
           title="Сетка"
@@ -209,17 +350,90 @@ export function MapArea() {
           }}
         />
         <Btn
-          icon={MonitorUp}
+          icon={live ? Eye : EyeOff}
+          aria-pressed={live}
           className={live ? 'live' : 'primary'}
           disabled={!src}
-          title="Показать этот вид на экране игроков"
-          onClick={() => publish(project(b))}
+          title={
+            live
+              ? air?.plan
+                ? 'Скрыть весь макет'
+                : 'Скрыть карту у игроков'
+              : 'Показать этот вид на экране игроков'
+          }
+          onClick={toggleMap}
         >
-          {live ? 'В эфире' : 'Показать'}
+          {live ? (air?.plan ? 'В макете' : connected ? 'В эфире' : 'В кадре') : 'Показать'}
         </Btn>
       </div>
+      {draw && (
+        <div className="row wrap subtools">
+          <select
+            className="grow"
+            aria-label="Форма"
+            value={shape}
+            onChange={(e) => {
+              add([])
+              ;(mask ? fogType : inkType)(e.target.value as Shape)
+            }}
+          >
+            {Object.entries(shapes)
+              .filter(([k]) => !mask || !['line', 'arrow'].includes(k))
+              .map(([k, t]) => (
+                <option key={k} value={k}>
+                  {t}
+                </option>
+              ))}
+          </select>
+          {!mask &&
+            tones.map((c) => (
+              <button
+                className="tone"
+                key={c}
+                aria-label={c}
+                aria-pressed={c === color}
+                style={{ background: c }}
+                onClick={() => tint(c)}
+              />
+            ))}
+          {shape === 'polygon' && (
+            <>
+              <Btn
+                title="Убрать вершину"
+                icon={Undo2}
+                disabled={!poly.length}
+                onClick={() => add(poly.slice(0, -1))}
+              />
+              <Btn icon={Check} disabled={poly.length < 3} onClick={() => create(poly)}>
+                Замкнуть
+              </Btn>
+            </>
+          )}
+          <Btn icon={X} title="Отмена" onClick={() => set('hand')} />
+          <small>
+            {shape === 'polygon'
+              ? 'Отметьте вершины и щёлкните первую или Enter'
+              : mask
+                ? 'Протяните контур для затемнения'
+                : edit
+                  ? 'Рисунок скрыт до нажатия на глаз'
+                  : 'Рисунок сразу виден в эфире · Shift по оси'}{' '}
+            · {edit ? 'В сцене' : 'В партии'}
+          </small>
+        </div>
+      )}
+      {picker && (
+        <div className="row wrap subtools">
+          {Object.entries(picks).map(([k, t]) => (
+            <Btn aria-pressed={tool === k} key={k} onClick={() => set(k as Tool)}>
+              {t}
+            </Btn>
+          ))}
+          <small>Shift + · Ctrl − · A сброс</small>
+        </div>
+      )}
       <div
-        className="canvas"
+        className={'canvas ' + (tool === 'hand' ? '' : 'plot')}
         ref={map}
         onPointerDown={down}
         onPointerMove={slide}
@@ -228,18 +442,127 @@ export function MapArea() {
         onWheel={(e) => zoom(cam.zoom * Math.exp(-e.deltaY * 0.0018))}
         onContextMenu={(e) => {
           e.preventDefault()
-          const id = (e.target as HTMLElement).closest<HTMLElement>('[data-point]')?.dataset.point
+          const target = e.target as Element,
+            id = target.closest<HTMLElement>('[data-point]')?.dataset.point,
+            l = target.closest('[data-layer]')?.getAttribute('data-layer')
+          if (poly.length) {
+            add(poly.slice(0, -1))
+            return
+          }
+          const node = target.closest<HTMLElement>('[data-node]')
+          if (
+            node &&
+            selected &&
+            canMove(selected) &&
+            (selected.shape === 'polygon' || selected.shape === 'free')
+          ) {
+            const path = selected.path.filter((_, i) => i !== Number(node.dataset.node))
+            if (valid(selected.shape, path, selected.kind === 'fog'))
+              mutateLayer(selected, (x) => {
+                x.path = path
+              })
+            return
+          }
           if (id) open('point', id)
+          else if (l) update({ focus: l, modal: 'outline' })
+          else set('hand')
         }}
       >
         <Plane src={src} cam={cam} fill={false} grid={v.grid}>
-          {(r.fog[v.id] || []).map((p, i) => (
-            <div
-              key={i}
-              className="veil"
-              style={{ ...place(p), width: p.w * 100 + '%', height: p.h * 100 + '%' }}
-            />
-          ))}
+          <svg className="traces local" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+            {layers.map((l) => {
+              const on = revealed(l, r),
+                isFog = l.kind === 'fog',
+                focused = focus === l.id
+              const g = drag?.layer === l && canMove(l) ? { ...l, path: moved(drag) } : l
+              return (
+                <g
+                  key={l.id}
+                  data-layer={l.id}
+                  className={
+                    (isFog ? 'zone ' : 'drawing ') +
+                    (isFog && !on ? 'veil ' : '') +
+                    (focused ? 'focused' : '')
+                  }
+                  stroke={focused ? '#fff' : isFog ? '#adbdff' : l.color}
+                  fill={isFog && !on ? '#0a1021' : 'none'}
+                  fillOpacity=".69"
+                  opacity={focused ? 1 : isFog && on ? 0.58 : !isFog && !on ? 0.45 : 1}
+                  strokeWidth={focused ? 6 : 4}
+                  strokeDasharray={isFog === on ? '11 8' : ''}
+                >
+                  <ShapePath g={g} closed={isFog} />
+                </g>
+              )
+            })}
+            {drag && (draw || picker) && (
+              <g className="draftPath">
+                <ShapePath g={{ shape: draw ? shape : picking, path: trace(drag) }} closed={mask} />
+              </g>
+            )}
+            {poly.length > 0 && (
+              <g className="draftPath">
+                <ShapePath g={{ shape: 'polygon', path: poly }} />
+                {poly.map((p, i) => (
+                  <circle key={i} cx={p.x * 1000} cy={p.y * 1000} r={i ? 5 : 11} />
+                ))}
+              </g>
+            )}
+          </svg>
+          {layers
+            .filter((l) => l.kind === 'fog' && tool === 'hand' && focus !== l.id)
+            .map((l) => {
+              const { cx, y1, y2 } = bounds(l.path)
+              return (
+                <div
+                  key={l.id}
+                  style={place({ x: cx, y: y1 + (y2 - y1) * 0.21 })}
+                  className="zoneButton"
+                >
+                  <LayerEye l={l} />
+                </div>
+              )
+            })}
+          {selected &&
+            tool === 'hand' &&
+            !drag &&
+            canMove(selected) &&
+            selected.path.length < 4096 &&
+            (selected.shape === 'polygon' || selected.shape === 'free') &&
+            selected.path.map((p, i, pts) => {
+              const q = pts[(i + 1) % pts.length]
+              if (i === pts.length - 1 && selected.kind === 'ink' && selected.shape === 'free')
+                return null
+              if (Math.hypot(p.x - q.x, p.y - q.y) * cam.zoom < 0.054) return null
+              const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
+              return (
+                <Btn
+                  key={'insert' + i}
+                  title="Добавить вершину"
+                  icon={Plus}
+                  className="addNode"
+                  style={place(m)}
+                  onClick={() =>
+                    mutateLayer(selected, (x) => {
+                      x.path.splice(i + 1, 0, m)
+                    })
+                  }
+                />
+              )
+            })}
+          {selected &&
+            tool === 'hand' &&
+            canMove(selected) &&
+            (drag?.layer === selected ? moved(drag) : selected.path).map((p, i) => (
+              <div
+                className="nodeHandle"
+                key={i}
+                data-layer={selected.id}
+                data-node={i}
+                style={place(p)}
+              />
+            ))}
+
           {v.points.map((p, i) => {
             const a = world.actors.find((a) => a.id === p.actor),
               photo = asset(world, a?.photo || '')?.src
@@ -266,12 +589,6 @@ export function MapArea() {
               </button>
             )
           })}
-          {area && (current === 'box' || current === 'fog') && (
-            <div
-              className="rubber"
-              style={{ ...place(area), width: area.w * 100 + '%', height: area.h * 100 + '%' }}
-            />
-          )}
         </Plane>
       </div>
       {!src && (
@@ -287,65 +604,41 @@ export function MapArea() {
           </Btn>
         </div>
       )}
-      <div className="zoom row">
-        <Btn icon={Minus} title="Отдалить" onClick={() => zoom(cam.zoom / 1.25)} />
-        <Btn title="Вся карта" onClick={() => zoom(1)}>
-          {Math.round(cam.zoom * 100)}%
-        </Btn>
-        <Btn icon={Plus} title="Приблизить" onClick={() => zoom(cam.zoom * 1.25)} />
-      </div>
-      {ids.length > 0 && (
-        <div className="row foot">
-          <b>Выбрано · {ids.length}</b>
-          <Group ids={ids} />
-          <Btn onClick={() => select([])}>Снять</Btn>
-        </div>
-      )}
-      <div className="row foot wrap">
+      <div className="row foot wrap mapControls">
         <Btn
           icon={Hand}
           title="Перемещать карту"
-          aria-pressed={current === 'hand'}
+          aria-pressed={tool === 'hand'}
           onClick={() => set('hand')}
         />
         <Btn
           icon={MousePointer2}
-          title="W · Рамка · Shift добавить · Alt вычесть · A сбросить"
-          aria-pressed={current === 'box'}
-          onClick={() => set('box')}
+          title="Выделение · W"
+          aria-pressed={picker}
+          onClick={() => set(picker ? 'hand' : 'box')}
         >
-          Выбрать
+          Выбор
         </Btn>
         {edit && (
-          <Btn icon={MapPin} aria-pressed={current === 'point'} onClick={() => set('point')}>
+          <Btn icon={MapPin} aria-pressed={tool === 'point'} onClick={() => set('point')}>
             Точка
           </Btn>
         )}
-        <Btn
-          icon={CloudFog}
-          title="Закрыть прямоугольник у игроков"
-          aria-pressed={current === 'fog'}
-          onClick={() => set('fog')}
-        >
+        <Btn icon={CloudFog} aria-pressed={mask} onClick={() => set(mask ? 'hand' : 'fog')}>
           Туман
         </Btn>
-        {!!r.fog[v.id]?.length && (
-          <Btn
-            icon={Undo2}
-            title="Убрать последний участок тумана"
-            onClick={() => {
-              change((b) => {
-                active(b).r.fog[v.id].pop()
-              })
-              sync()
-            }}
-          />
-        )}
+        <Btn
+          icon={Pencil}
+          aria-pressed={tool === 'ink'}
+          onClick={() => set(tool === 'ink' ? 'hand' : 'ink')}
+        >
+          Рисовать
+        </Btn>
         <div className="grow" />
         <Btn
+          title="Передавать масштаб и центр вида игрокам"
           icon={Focus}
           aria-pressed={b.output.follow}
-          title="Передавать масштаб и центр вида игрокам"
           onClick={() => {
             change((b) => {
               b.output.follow = !b.output.follow
@@ -355,70 +648,35 @@ export function MapArea() {
         >
           Моя камера
         </Btn>
+        <div className="row zoomBar">
+          <Btn icon={Minus} title="Отдалить" onClick={() => zoom(cam.zoom / 1.25)} />
+          <Btn title="Вся карта" onClick={() => zoom(1)}>
+            {Math.round(cam.zoom * 100)}%
+          </Btn>
+          <Btn icon={Plus} title="Приблизить" onClick={() => zoom(cam.zoom * 1.25)} />
+        </div>
       </div>
-    </div>
-  )
-}
-function Group({ ids }: { ids: string[] }) {
-  return (
-    <>
-      <Btn title="Показать группу" icon={Eye} onClick={() => showPoints(ids, true)} />
-      <Btn title="Скрыть группу" icon={EyeOff} onClick={() => showPoints(ids, false)} />
-      <Btn icon={ScanEye} title="Мигнуть игрокам" onClick={() => flash(ids)} />
-    </>
-  )
-}
-export function Actions() {
-  const { v, world } = useDesk()
-  const groups = world.tags
-    .map((t) => ({ t, ids: v.points.filter((p) => p.tags.includes(t)).map((p) => p.id) }))
-    .filter((x) => x.ids.length)
-  return (
-    <div className="stack">
-      {groups.map(({ t, ids }) => (
-        <div key={t} className="row">
-          <b className="grow">
-            {t} · {ids.length}
-          </b>
+      {ids.length > 0 && (
+        <div className="row foot">
+          <b>Выбрано · {ids.length}</b>
           <Group ids={ids} />
+          <Btn onClick={() => select([])}>Снять</Btn>
         </div>
-      ))}
-      {!groups.length && <small>Добавьте теги в свойствах точки</small>}
-    </div>
-  )
-}
-export function Index() {
-  const { s, v, r, world, edit } = useDesk()
-  return (
-    <div className="pad stack">
-      {s.views.map((x) => (
-        <Btn key={x.id} icon={Layers} aria-pressed={x === v} onClick={() => view(x.id)}>
-          {x.name}
-        </Btn>
-      ))}
-      <div className="row">
-        <h4 className="grow">Точки и фигуры</h4>
-        {edit && (
-          <Btn icon={Plus} onClick={() => open('point')}>
-            Точка
-          </Btn>
-        )}
-      </div>
-      {v.points.map((p) => (
-        <div key={p.id} className="row">
-          <Btn className="grow start" icon={p.actor ? Users : MapPin} onClick={() => followPoint(p.id)}>
-            {world.actors.find((a) => a.id === p.actor)?.name || p.name}
-          </Btn>
-          <EyeBtn on={visible(p, r)} click={() => showPoints([p.id], !visible(p, r))} />
+      )}
+      {selected && !draw && (
+        <div className="row foot wrap">
+          <LayerEye l={selected} label />
+          <small>{canMove(selected) ? 'Тяните узлы или контур' : 'F2 · правка'}</small>
+          <div className="grow" />
+          <Btn icon={PenLine} title="Свойства объекта" onClick={() => open('outline')} />
+          <Btn icon={X} title="Снять выбор" onClick={() => update({ focus: '' })} />
         </div>
-      ))}
-      <h4>Группы</h4>
-      <Actions />
+      )}
     </div>
   )
 }
 export function PointEditor() {
-  const { detail, r, v, s, edit, world, air, paused } = useDesk(),
+  const { detail, r, v, s, edit, world, air, paused, curtain } = useDesk(),
     p = v.points.find((p) => p.id === detail),
     [x, y] = detail.includes(',') ? detail.split(',').map(Number) : [0.5, 0.5]
   const [a, set] = useState<Point>(
@@ -436,6 +694,7 @@ export function PointEditor() {
       delete r.positions[a.id]
     })
     update({ modal: undefined, focus: a.id })
+    sync()
   }
   return (
     <Modal title={p?.name || 'Новая точка'}>
@@ -443,7 +702,9 @@ export function PointEditor() {
         <>
           <small>
             Точка · {v.name} —{' '}
-            {air?.source === v.id && !paused ? 'карта в эфире' : 'изменения для следующего показа'}
+            {hasMap(air, v.id) && !paused && !curtain
+              ? 'карта в эфире'
+              : 'изменения для следующего показа'}
           </small>
           {p.collection && (
             <Btn icon={Layers} onClick={() => open('collection', p.collection)}>
@@ -452,8 +713,18 @@ export function PointEditor() {
           )}
           <div className="row wrap">
             <EyeBtn on={visible(p, r)} click={() => showPoints([p.id], !visible(p, r))} />
-            {visible(p, r) ? 'Видно игрокам' : 'Скрыто'}
-            <Btn icon={ScanEye} disabled={air?.source !== v.id || paused} onClick={() => flash([p.id])}>
+            {!visible(p, r)
+              ? 'Скрыто'
+              : masks(v, r).some((g) => inside(locate(p, r), g))
+                ? 'Под туманом'
+                : paused
+                  ? 'Видимо после паузы'
+                  : 'Видно на карте игроков'}
+            <Btn
+              icon={ScanEye}
+              disabled={!hasMap(air, v.id) || paused || curtain}
+              onClick={() => flash([p.id])}
+            >
               Мигнуть игрокам
             </Btn>
             {link && (

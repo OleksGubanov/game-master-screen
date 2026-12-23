@@ -19,6 +19,9 @@ const { tmpdir } = require('node:os')
     page.setDefaultTimeout(5000)
     const errors = []
     page.on('pageerror', (err) => errors.push(String(err)))
+    const monitors = await page.evaluate(() => window.studioOutput.list())
+    assert.ok(monitors.displays.length >= 1)
+    assert.equal(await page.evaluate(() => window.studioOutput.move(0)), true)
     const childReady = app.waitForEvent('window', { timeout: 7000 })
     await page.getByText('Открыть экран', { exact: true }).click()
     const player = await childReady
