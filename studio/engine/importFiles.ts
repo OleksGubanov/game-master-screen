@@ -3,7 +3,7 @@ import {uid,type Asset,type Book} from '../data/model'
 import {fold,pathOf} from '../data/catalog'
 import {organize} from './commands'
 import {usage} from './resources'
-import {flush,get,say} from './session'
+import {busy,flush,get,say} from './session'
 
 type Decision='skip'|'both'|'reuse'|'replace'|'cancel'
 type Resolve=(path:string,canUse:boolean,reason:string)=>Promise<{choice:Decision;all:boolean}>
@@ -43,7 +43,7 @@ export async function planImport(b:Book,input:Asset[],parent:string,ask:Resolve,
   const path=join(folder,a.name)
   const old=replace??paths.get(fold(path))
   if(old){
-   const canUse=old.kind===a.kind&&!!old.src
+   const canUse=old.kind===a.kind&&!!old.src&&!old.private
    const reason=!canUse?'разный тип или встроенный эффект':
     !b.world.assets.includes(old)||replacements.some(x=>x.id===old.id)?'повтор в текущем пакете':usage(get(),old)[0]||''
    const key=String(canUse)+'/'+!!reason
@@ -77,10 +77,14 @@ export async function planImport(b:Book,input:Asset[],parent:string,ask:Resolve,
 export async function importFiles(b:Book,input:InputFile[],accept:Asset['kind'][],parent='',music?:string,replace?:Asset){
  let cleanup:Asset[]=[]
  try{
+  const stale=()=>busy()||get().b.world.assets!==b.world.assets||b.current!==get().b.current||b.world.id!==get().b.world.id
+  if(stale())return
   const batch=await readBatch(input,accept,music!==undefined?'Музыка':'')
   cleanup=batch.files
+  if(stale())return
   if(replace&&cleanup.length!==1)throw new ImportError('Для замены выберите один файл')
   const {files,replacements,reuse,selection}=await planImport(b,batch.files,parent,conflict,replace)
+  if(stale())return
   const result=await organize(b,{id:'asset.import',files,paths:batch.paths,parent,music,replacements,reuse,expected:b.world.assets})
   if(result.status!=='ok')return
   const used=new Set([...files,...replacements].map(a=>a.src))

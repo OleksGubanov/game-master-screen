@@ -1,7 +1,8 @@
 import { fields, groups, modes, orders, newCatalog } from './catalog'
 import { checkLinks, InvalidBook } from './integrity'
 import { log } from '../engine/diagnostics'
-import { Zip, ZipPassThrough, unzipSync, strFromU8, strToU8 } from 'fflate'
+import {extract} from './extract'
+import { Zip, ZipPassThrough, strFromU8, strToU8 } from 'fflate'
 import { z } from 'zod'
 import { upgrade } from './upgrade'
 import { uid, type Book, type Tree, type Asset, type Composition } from './model'
@@ -250,8 +251,9 @@ export const dataURL = (f: Blob) =>
   })
 export async function media(f: File, folder: string): Promise<Asset> {
   if (/^(audio|video)\/[a-z0-9.+-]+$/i.test(f.type)) {
-    const binary = new Blob([f], { type: f.type })
-    return { id: uid(), name: f.name, kind: 'audio', folder, binary, src: URL.createObjectURL(binary) }
+    // Detach the offline copy from the original file handle, without a whole-file ArrayBuffer.
+    const binary = await new Response(f.stream(),{headers:{'Content-Type':f.type}}).blob()
+    return { id: uid(), name: f.name, kind: f.type.startsWith('video/')?'video':'audio', folder, binary, src: URL.createObjectURL(binary) }
   }
   return asset.parse({
     id: uid(),
@@ -262,18 +264,8 @@ export async function media(f: File, folder: string): Promise<Asset> {
   })
 }
 export async function unpack(f: File): Promise<Book> {
-  let size = 0,
-    count = 0
-  if (f.size > 768 * 1024 ** 2) throw Error('Слишком большой архив')
-  const entries = new Set<string>()
-  const files = unzipSync(new Uint8Array(await f.arrayBuffer()), {
-    filter(e) {
-      if (entries.has(e.name)) throw Error('Повтор секции архива')
-      entries.add(e.name)
-      if ((size += e.originalSize) > 1024 ** 3 || ++count > 5000) throw Error('Превышен размер проекта')
-      return true
-    },
-  })
+  if(f.size>768*1024**2)throw Error('Слишком большой архив')
+  const {result:files}=await extract(f,1024**3,true)
   const read = (p: string) => JSON.parse(strFromU8(files[p]).replace(/^\uFEFF/, ''))
   if (!files.format || !['shirma-studio/1', 'shirma-studio/2'].includes(strFromU8(files.format)))
     throw Error('Неизвестный формат')

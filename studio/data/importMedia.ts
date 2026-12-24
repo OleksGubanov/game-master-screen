@@ -1,17 +1,6 @@
-import {readZip,ImportError,fail,parts} from './archive'
+import {fail,parts} from './archive'
+import {extract} from './extract'
 export {ImportError,readZip} from './archive'
-export async function extract(file:File,budget:number){
- if(typeof Worker==='undefined')return readZip(new Uint8Array(await file.arrayBuffer()),budget)
- const url=URL.createObjectURL(new Blob([__ZIP_WORKER__],{type:'text/javascript'}))
- const worker=new Worker(url)
- try{
-  return await new Promise<ReturnType<typeof readZip>>((resolve,reject)=>{
-   worker.onmessage=({data})=>data.error?reject(new ImportError(data.error)):resolve(data)
-   worker.onerror=()=>reject(new ImportError('Не удалось распаковать ZIP'))
-   worker.postMessage({file,budget})
-  })
- }finally{worker.terminate();URL.revokeObjectURL(url)}
-}
 import { media } from './io'
 import type { Asset } from './model'
 
@@ -66,6 +55,7 @@ export async function readBatch(input: InputFile[], accept: Asset['kind'][], fal
   let skipped = 0,
     total = 0,
     count = 0
+  let estimated=0
   function add(f: File, path: string) {
     if (++count > 2500) fail('Не более 2500 записей')
     const route = parts(path)
@@ -85,6 +75,8 @@ export async function readBatch(input: InputFile[], accept: Asset['kind'][], fal
     }
     if(f.size>760*MB)fail('Файл не поместится в архив проекта · до 760 МиБ медиа')
     if(type.startsWith('image/')&&f.size>382*MB)fail('Изображение превышает размер строки JSON Chromium после кодирования')
+    estimated+=type.startsWith('image/')?4*Math.ceil(f.size/3):f.size
+    if(estimated>760*MB)fail('Объём медиа превышает бюджет экспорта проекта · 760 МиБ')
     pending.push({ file: new File([f], name, { type }), folder: route.join(' / ') || fallback })
   }
   if (input.length > 2500) fail('Не более 2500 файлов')

@@ -667,3 +667,44 @@ test('05 · новый портрет на опубликованной карт
   await e.execute({id:'history.redo'})
   assert.equal(e.get().curtain,true)
 })
+
+test('05.1 · дерево папок, перенос, зависимость и единая отмена',async()=>{
+ const e=await setup(),run=cmd=>e.organize(e.get().b,cmd)
+ const w=()=>e.get().b.world
+ await run(import05(file05('free','Порт'),file05('child','Порт / Вход')))
+ const key=w().assets.find(a=>a.id==='free').folderId
+ const remove={id:'folder.remove',key}
+ assert.equal((await run({...remove,destination:key})).status,'unavailable')
+ assert.equal((await run({...remove,destination:''})).status,'ok')
+ assert.equal(w().assets.find(a=>a.id==='child').folder,'Вход')
+ await e.execute(undo)
+ assert.equal(w().assets.find(a=>a.id==='child').folder,'Порт / Вход')
+ assert.equal((await run(remove)).status,'ok')
+ assert.ok(!w().assets.some(a=>['free','child'].includes(a.id)))
+ await e.execute(undo)
+ assert.equal(w().assets.find(a=>a.id==='free').folderId,key)
+ e.update({edit:true})
+ await run({id:'asset.link',file:'child',target:'cover'})
+ assert.equal((await run(remove)).status,'unavailable')
+ assert.equal((await run({...remove,destination:''})).status,'ok')
+ assert.equal(e.active(e.get().b).s.art,'child')
+ e.checkLinks(e.get().b)
+})
+test('05.1 · замена сохраняет ID, доступ и историю, в эфире запрещена',async()=>{
+ const e=await setup(),run=cmd=>e.organize(e.get().b,cmd)
+ const a=file05('pic')
+ await run(import05(a))
+ const replacement={...a,src:'data:image/png;base64,Ag==',revision:'new'}
+ const replace={...import05(),replacements:[replacement]}
+ const read=()=>e.get().b.world.assets.find(x=>x.id===a.id)
+ assert.equal((await run(replace)).status,'ok')
+ assert.equal(read().src,replacement.src)
+ await e.execute(undo)
+ assert.equal(read().src,a.src)
+ await e.execute({id:'history.redo'})
+ assert.equal(read().src,replacement.src)
+ await e.sendFrame(e.get().b,{asset:a.id})
+ assert.equal((await run({...replace,replacements:[a]})).status,'unavailable')
+ assert.equal((await e.execute(undo)).status,'unavailable')
+ assert.equal(e.get().air.src,replacement.src)
+})

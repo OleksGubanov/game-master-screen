@@ -21,7 +21,8 @@ export function parts(path: string) {
     fail('Недопустимый путь в архиве')
   return list
 }
-export function readZip(data: Uint8Array, budget = 760 * 1024 ** 2) {
+export function readZip(data: Uint8Array, budget = 760 * 1024 ** 2,project=false) {
+  const limit=project?5000:2500
   // Standard single-volume ZIP only. fflate does not check entry CRCs.
   const d = new DataView(data.buffer, data.byteOffset, data.byteLength)
   const u32 = (i: number) => d.getUint32(i, true),
@@ -33,7 +34,7 @@ export function readZip(data: Uint8Array, budget = 760 * 1024 ** 2) {
     end < data.length - 65557 ||
     end + 22 + u16(end + 20) !== data.length ||
     u32(end + 4) !== 0 ||
-    u16(end + 10) > 2500
+    u16(end + 10) > limit
   )
     fail()
   let offset = u32(end + 16),
@@ -51,9 +52,9 @@ export function readZip(data: Uint8Array, budget = 760 * 1024 ** 2) {
       if (!entry.compression && entry.size !== entry.originalSize) fail()
       const name = entry.name
       parts(name)
-      if (checks.has(name) || name in Object.prototype || name === 'format' || /\.gmsdesk$/i.test(name))
+      if (checks.has(name) || name in Object.prototype || (!project && (name === 'format' || /\.gmsdesk$/i.test(name))))
         fail('Повтор имени или проект GMS. Для проекта используйте «Открыть копию»')
-      if ((size += entry.originalSize) > budget || checks.size >= 2500)
+      if ((size += entry.originalSize) > budget || checks.size >= limit)
         fail('Превышен лимит распаковки')
       checks.set(name, u32(offset + 16))
       offset += 46 + u16(offset + 28) + u16(offset + 30) + u16(offset + 32)

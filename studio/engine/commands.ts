@@ -135,7 +135,7 @@ function historyAction(ctx:Context,forward:boolean):string|Action{
 }
 
 function resource<K extends ResourceId>(title:string,history:'push'|'none'='push'):Definition<K>{
-  return {title,hint:title+' в текущем проекте',scope:'master',save:'auto',history,screen:'none',
+  return {title,hint:title+' в текущем проекте',scope:'master',save:'auto',history,screen:'reconcile',
     prepare:(ctx,cmd)=>{
       const mutation=prepareResource(ctx,cmd as ResourceEdit)
       if(typeof mutation==='string')return mutation
@@ -171,6 +171,10 @@ export const commands: { readonly [K in Id]: Definition<K> } = {
   'map.addTag':board('Тег карты'),
   'actor.conditions':board('Состояние персонажа'),
   'asset.import':resource('Импортировать ресурсы'),
+  'asset.access':resource('Изменить доступ'),
+  'asset.newView':resource('Создать вид из изображения'),
+  'asset.toggleCue':resource('Назначить звук сцены'),
+  'asset.route':resource('Назначить канал'),
   'asset.move':resource('Переместить ресурсы'),
   'asset.rename':resource('Изменить название файла','none'),
   'asset.tag':resource('Изменить теги выделения'),

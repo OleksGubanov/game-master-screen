@@ -14,7 +14,7 @@ import {
   Copy,
   Square,
 } from 'lucide-react'
-import { active, asset, channel, makeView, type Asset } from '../data/model'
+import { active, asset, channel, type Asset } from '../data/model'
 import { createBook } from '../data/demo'
 import { warningsFor, library, load, pack } from '../data/io'
 import {
@@ -152,12 +152,7 @@ export function Routing({ file, folder }: { file?: Asset; folder?: string }) {
       <select
         value={file ? m.routing[file.id] || '' : m.folders[folder!] || ''}
         onChange={(e) =>
-          change((b) => {
-            const dict = file ? b.mix.routing : b.mix.folders,
-              k = file?.id || folder!
-            if (e.target.value) dict[k] = e.target.value
-            else delete dict[k]
-          })
+          void organize(b,{id:'asset.route',target:file?'file':'folder',key:file?.id??folder!,channel:e.target.value})
         }
       >
         <option value="">{file ? 'По папке' : 'По назначению'}</option>
@@ -245,11 +240,7 @@ export function Card({done,file}:{done?:()=>void;file?:string}={}) {
             icon={Plus}
             aria-pressed={s.sounds.includes(a.id)}
             onClick={() =>
-              change((b) => {
-                active(b).s.sounds = s.sounds.includes(a.id)
-                  ? s.sounds.filter((id) => id !== a.id)
-                  : [...s.sounds, a.id]
-              })
+              void organize(b,{id:'asset.toggleCue',file:a.id})
             }
           >
             На пульте сцены
@@ -273,15 +264,7 @@ export function Card({done,file}:{done?:()=>void;file?:string}={}) {
               icon={LockKeyhole}
               aria-pressed={!!a.private}
               onClick={() => {
-                if (
-                  !a.private &&
-                  (world.actors.some((x) => x.photo === a.id) ||
-                    world.scenes.some((x) => x.art === a.id || x.views.some((v) => v.image === a.id||v.points.some(p=>p.image===a.id))))
-                )
-                  return say('Сначала снимите привязку к сцене или портрету')
-                change((b) => {
-                  asset(b.world, a.id)!.private = !a.private
-                })
+                void organize(b,{id:'asset.access',file:a.id,private:!a.private})
               }}
             >
               {a.private ? 'Личное' : 'Доступно для показа'}
@@ -292,14 +275,12 @@ export function Card({done,file}:{done?:()=>void;file?:string}={}) {
               <Btn
                 icon={Map}
                 onClick={() => {
-                  change((b) => {
-                    const v = makeView(a.name, a.id)
-                    active(b).s.views.push(v)
-                    b.desk.view[s.id] = v.id
+                  void organize(b,{id:'asset.newView',file:a.id}).then(result=>{
+                    if(result.status!=='ok')return
+                    if(done)done()
+                    else open()
+                    say('Вид добавлен в сцену')
                   })
-                  if(done)done()
-                  else open()
-                  say('Вид добавлен в сцену')
                 }}
               >
                 Новый вид сцены

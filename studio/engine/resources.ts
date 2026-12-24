@@ -1,4 +1,4 @@
-import { active, asset, type Asset, type Book, type Composition } from '../data/model'
+import { active, asset,makeView, type Asset, type Book, type Composition } from '../data/model'
 import {
   byId,
   collectionLinks,
@@ -19,6 +19,10 @@ import type { get } from './session'
 type Context = ReturnType<typeof get>
 export type ResourceEdit =
   | { id: 'asset.import'; files: Asset[]; paths: string[]; parent: string; music?: string; replacements?:Asset[]; reuse?:string[]; expected?:Asset[] }
+  | {id:'asset.access';file:string;private:boolean}
+  | {id:'asset.newView';file:string}
+  | {id:'asset.toggleCue';file:string}
+  | {id:'asset.route';target:'file'|'folder';key:string;channel:string}
   | { id: 'asset.move'; ids: string[]; parent: string }
   | { id: 'asset.delete'; ids: string[] }
   | { id: 'asset.rename'; file: string; name: string }
@@ -161,6 +165,29 @@ export function prepareResource(ctx: Context, cmd: ResourceEdit): Mutation | str
         }
       }
     }
+    case 'asset.access':{
+      const a=asset(w,cmd.file)
+      if(!ctx.edit||!a||a.kind==='audio')return stale
+      if(cmd.private&&(w.actors.some(x=>x.photo===a.id)||w.scenes.some(x=>x.art===a.id||x.views.some(v=>v.image===a.id||v.points.some(p=>p.image===a.id)))))return 'Сначала снимите привязку к сцене, токену или портрету'
+      return book=>{asset(book.world,a.id)!.private=cmd.private}
+    }
+    case 'asset.newView':{
+      const a=asset(w,cmd.file)
+      if(!ctx.edit||a?.kind!=='image'||a.private)return stale
+      return book=>{const v=makeView(a.name,a.id),{s}=active(book);s.views.push(v);book.desk.view[s.id]=v.id}
+    }
+    case 'asset.toggleCue':{
+      const a=asset(w,cmd.file)
+      if(a?.kind!=='audio'||a.private)return stale
+      return book=>{const {s}=active(book);s.sounds=s.sounds.includes(a.id)?s.sounds.filter(id=>id!==a.id):[...s.sounds,a.id]}
+    }
+    case 'asset.route':{
+      if(!cmd.key||!(cmd.target==='file'?asset(w,cmd.key):valid(cmd.key))||(cmd.channel&&!byId(b.mix.channels,cmd.channel)))return stale
+      return book=>{const dict=cmd.target==='file'?book.mix.routing:book.mix.folders
+        if(cmd.channel)dict[cmd.key]=cmd.channel
+        else delete dict[cmd.key]
+      }
+    }
     case 'asset.move':
       if (new Set(cmd.ids.map((id) => fold(asset(w, id)!.name))).size !== cmd.ids.length)
         return 'В выделении есть одинаковые имена. Переименуйте файлы'
@@ -179,7 +206,9 @@ export function prepareResource(ctx: Context, cmd: ResourceEdit): Mutation | str
         for (const id of cmd.ids) place(b.world, asset(b.world, id)!, cmd.parent)
       }
     case 'asset.rename':
-      if (!asset(w, cmd.file)) return stale
+      const target=asset(w,cmd.file)
+      if(!target)return stale
+      if(w.assets.some(x=>x!==target&&x.folderId===target.folderId&&fold(x.name)===fold(cmd.name)))return 'Название уже занято в этой папке'
       return (b) => {
         asset(b.world, cmd.file)!.name = cmd.name
       }

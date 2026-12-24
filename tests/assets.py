@@ -155,6 +155,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     title('Горизонтальные ряды').click()
     title('Сетка').click()
     title('Двор принца').click(button='right')
+    click('Настроить')
     p.get_by_label('Группировка').select_option('types')
     click('Применить')
     expect(p.locator('.amAlbum')).to_have_count(2)
@@ -169,15 +170,17 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     for name,selector in [('Лицо 00','img'),('Тема 0','audio')]+([('Туман 0','video')] if video else []):
         tiles.filter(has_text=name).click()
         title('Предпросмотр').click()
-        dialog.locator(selector).wait_for()
+        preview=p.locator('.audition') if selector=='audio' else dialog
+        preview.locator(selector).wait_for(state='attached')
         if selector!='img':
-            dialog.locator(selector).evaluate('''el=>new Promise((resolve,reject)=>{
+            preview.locator(selector).evaluate('''el=>new Promise((resolve,reject)=>{
                 if(el.readyState>=2)return resolve()
                 el.onloadeddata=resolve
                 el.onerror=()=>reject(Error('decode'))
                 setTimeout(()=>reject(Error('preview timeout')),5000)
             })''')
-        close()
+        if selector=='audio': title('Остановить пробу').click()
+        else: close()
     title('Переместить').click()
     p.get_by_label('Папка назначения').select_option(label='Глава 1')
     dialog.get_by_text('Переместить',exact=True).click()
@@ -188,6 +191,10 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     title('Двор принца').click()
     expect(p.locator('.amAlbum')).to_have_count(2)
     copy = export('roundtrip')
+    if video:
+        with ZipFile(copy) as z:
+            videos=[a for a in json.loads(z.read('world.json'))['assets'] if a['kind']=='video']
+            assert len(videos)==2 and all(z.read('audio/'+a['id'])==Path(video).read_bytes() for a in videos)
     load(copy)
     library()
     expect(tiles).to_have_count(n)
@@ -197,16 +204,16 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     print('OK ZIP, nested folders, paste, tags, history, rules, views, previews, restart, copy',n)
     title('Все ресурсы').click()
     p.keyboard.press('F2')
-    tiles.filter(has_text='Таверна').click(button='right')
-    if not dialog.get_by_text('Новый вид сцены',exact=True).count():
-        close()
+    side=p.locator('.editorSide')
+    tiles.filter(has_text='Таверна').dblclick()
+    if not side.get_by_text('Новый вид сцены',exact=True).count():
         p.keyboard.press('F2')
-        tiles.filter(has_text='Таверна').click(button='right')
-    dialog.get_by_text('Обложка сцены').click()
-    dialog.get_by_text('Новый вид сцены').click()
+    side.get_by_text('Обложка сцены').click()
+    side.get_by_text('Новый вид сцены').click()
     tiles.filter(has_text='Таверна').click(button='right')
-    dialog.get_by_label('Название',exact=True).fill('Гостиница')
-    close()
+    click('Переименовать')
+    side.get_by_label('Название',exact=True).fill('Гостиница')
+    title('Скрыть · N').click()
     title('Переместить').click()
     p.get_by_label('Папка назначения').select_option(label='Корень проекта')
     dialog.get_by_text('Переместить',exact=True).click()

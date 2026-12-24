@@ -106,6 +106,8 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
     c = world.catalog
   const panels=usePanels(world.id,['Свойства','Теги','Связи'])
   const menu=useMenu(),playing=useAudition()
+  const request=useRef<AbortController|null>(null)
+  useLayoutEffect(()=>()=>request.current?.abort(),[])
   const [url,link]=useState('')
   useLayoutEffect(()=>{if(!pick)return registerEditor(panels.root.current!,code=>code==='KeyN'?panels.toggle:undefined)})
   const [tab, go] = useState('all'),
@@ -140,7 +142,7 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
     navigate({ ...nav, [tab]: { ...(nav[tab] ?? initial), ...patch } })
     select([])
   }
-  const close = () => show(undefined)
+  const close = () => {request.current?.abort();request.current=null;show(undefined)}
   function activate(id: string) {
     if (tab === id) move({ album: undefined, folder: '' })
     go(id)
@@ -730,8 +732,15 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
       <input type="url" value={url} placeholder="https://" onChange={e=>link(e.target.value)}/>
       <small>Прямая ссылка HTTPS с разрешением CORS. В проект попадёт локальная копия.</small>
       <Btn disabled={!url||pending} onClick={async()=>{
-        try{const file=await downloadFile(url,AbortSignal.timeout(60000));close();await read([{file}])}
-        catch(e){say(e instanceof TypeError?'Проверьте ссылку, сеть и разрешение CORS':(e as Error).message)}
+        if(request.current)return
+        const controller=new AbortController()
+        request.current=controller
+        try{
+          const file=await downloadFile(url,AbortSignal.any([controller.signal,AbortSignal.timeout(60000)]))
+          if(controller.signal.aborted||get().b.world.id!==b.world.id)return
+          request.current=null;close();link('');await read([{file}])
+        }
+        catch(e){if(request.current===controller)request.current=null;if(!controller.signal.aborted)say(e instanceof TypeError?'Проверьте ссылку, сеть и разрешение CORS':(e as Error).message)}
       }}>Загрузить</Btn></Sheet>}
     </div>
     {!pick&&panels.sidebar(panels.tab==='Теги'?<Definitions inline ids={ids} close={panels.toggle}/>:!first?<small>Выберите ресурс. Ctrl и Shift расширяют выделение.</small>:
