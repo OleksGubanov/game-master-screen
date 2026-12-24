@@ -161,7 +161,15 @@ export function permitted(picture: Frame, permissions: Frame) {
 
 export function affected(old: Book, b: Book, frame: Frame) {
   if (frame.kind === 'text') return false
-  if (old.world.assets !== b.world.assets) return true
+  if (old.world.assets !== b.world.assets) {
+    // Metadata edits do not resend the public picture. Check permissions and
+    // payloads separately, including sources that become available again.
+    const allowedFiles = (book:Book) => new Map(book.world.assets.filter(a=>!a.private).map(a=>[a.id,a.src]))
+    const before=allowedFiles(old), after=allowedFiles(b)
+    const referenced=new Set([frame.source,frame.background,...(frame.plan?zones(frame.plan).map(z=>z.asset):[])])
+    if(frame.kind==='map')for(const a of b.world.actors)referenced.add(a.photo)
+    for(const id of referenced)if(id && before.get(id)!==after.get(id))return true
+  }
   if (frame.kind !== 'map') return false
   const { r, v } = active(b),
     prior = active(old).r

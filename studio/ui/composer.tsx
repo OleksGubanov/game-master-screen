@@ -1,3 +1,4 @@
+import { ChooseAsset } from './assets'
 import { sendFrame } from '../engine/commands'
 import { useState, type PointerEvent } from 'react'
 import { Columns2, Rows2, Trash2, Expand, Radio, ArrowDownToLine } from 'lucide-react'
@@ -117,8 +118,7 @@ export function Mosaic({
 export function Composer({ aspect }: { aspect: string }) {
   const { s, b, world } = useDesk()
   const [first] = useState(() => leaf('map')),
-    [id, set] = useState(''),
-    [q, search] = useState('')
+    [id, set] = useState('')
   const t = s.stage || first,
     list = zones(t),
     zone = list.find((l) => l.id === id) || list[0]
@@ -128,12 +128,6 @@ export function Composer({ aspect }: { aspect: string }) {
       active(b).s.stage = plan
     }, false)
   }
-  const media = world.assets.filter(
-    (a) =>
-      a.kind !== 'audio' &&
-      !a.private &&
-      (a.folder + ' ' + a.name).toLowerCase().includes(q.toLowerCase()),
-  )
   function assign(next: Leaf) {
     write(patch(t, zone.id, () => next))
   }
@@ -213,29 +207,7 @@ export function Composer({ aspect }: { aspect: string }) {
           />
         </div>
         {zone.kind === 'asset' && (
-          <>
-            <input
-              type="search"
-              placeholder="Имя или папка"
-              value={q}
-              onChange={(e) => search(e.target.value)}
-            />
-            <div className="gallery">
-              {!media.length && <small>Нет доступных изображений или видео</small>}
-              {media.map((x) => (
-                <button
-                  className="sourceChip"
-                  key={x.id}
-                  aria-pressed={zone.asset === x.id}
-                  onClick={() => assign({ ...zone, asset: x.id })}
-                >
-                  {x.kind === 'image' ? <img src={x.src} /> : <span>Видео</span>}
-                  <small>{x.folder}</small>
-                  {x.name}
-                </button>
-              ))}
-            </div>
-          </>
+          <ChooseAsset label={world.assets.find(a=>a.id===zone.asset)?.name||'Выбрать файл зоны'} accept={['image','video']} pick={a=>assign({...zone,asset:a.id})}/>
         )}
       </div>
       <div className="row wrap">

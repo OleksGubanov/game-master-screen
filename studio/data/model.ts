@@ -1,3 +1,4 @@
+import type { Catalog, Shelf } from './catalog'
 export const uid = () => crypto.randomUUID()
 export const clamp = (n: number, min = 0, max = 1) => Math.min(max, Math.max(min, n))
 export type Area =
@@ -52,6 +53,7 @@ export type Point = Pos & {
   name: string
   note: string
   collection?: string
+  collectionId?: string
   tags: string[]
   actor?: string
   to?: string
@@ -85,6 +87,7 @@ export type Block = {
   title: string
   point?: string
   collection?: string
+  collectionId?: string
   dc?: number
 }
 export type Scene = {
@@ -114,6 +117,9 @@ export type Asset = {
   src: string
   kind: 'image' | 'video' | 'audio'
   folder: string
+  folderId?: string
+  parents?: string[]
+  tags?: string[]
   binary?: Blob
   private?: boolean
 }
@@ -122,6 +128,7 @@ export type World = {
   name: string
   scenes: Scene[]
   actors: Actor[]
+  catalog: Catalog
   assets: Asset[]
   tags: string[]
 }
@@ -154,6 +161,7 @@ export type Run = {
   fog: Record<string, (Pos & { w: number; h: number })[]>
 }
 export type Desk = {
+  shelves?: Shelf[]
   active: string
   layouts: Layout[]
   view: Record<string, string>
@@ -254,9 +262,9 @@ export const makeScene = (name: string): Scene => ({
 })
 export function channel(m: Mixer, a: Asset) {
   if (m.routing[a.id]) return m.routing[a.id]
-  const path = a.folder.split(' / ')
+  const path = a.parents ? [...a.parents] : a.folder.split(' / ')
   while (path.length) {
-    const k = path.join(' / ')
+    const k = a.parents ? path.at(-1)! : path.join(' / ')
     if (Object.hasOwn(m.folders, k)) return m.folders[k]
     path.pop()
   }

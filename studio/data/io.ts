@@ -1,3 +1,4 @@
+import { fields, groups, modes, orders, newCatalog } from './catalog'
 import { checkLinks, InvalidBook } from './integrity'
 import { log } from '../engine/diagnostics'
 import { Zip, ZipPassThrough, unzipSync, strFromU8, strToU8 } from 'fflate'
@@ -39,7 +40,7 @@ const tree: z.ZodType<Tree> = z.lazy(() =>
 const asset = base.extend({
   private: bool.optional(),
   kind: z.enum(['audio', 'video', 'image']),
-  folder: s,
+  folder: s, folderId: z.union([id,z.literal('')]).optional(), parents:id.array().optional(), tags:id.array().optional(),
   src: s.regex(
     /^(?:data:(?:image\/(?:png|jpeg|gif|webp)|audio\/[\w.+-]+|video\/[\w.+-]+);base64,[A-Za-z0-9+/=]+)?$/,
   ),
@@ -80,6 +81,11 @@ const file = z.object({
   world: base.extend({
     actors: base.extend({ role: s, photo: s, hp: n, ac: n, bonus: n, bio: s }).array(),
     assets: asset.array(),
+    catalog:z.object({
+      folders:base.extend({parent:z.union([id,z.literal('')])}).array(),
+      categories:base.extend({color:s.regex(/^#[a-f0-9]{6}$/i)}).array(),
+      tags:base.extend({category:id}).array(),
+    }).default(newCatalog),
     tags: s.array(),
     scenes: base
       .extend({
@@ -95,7 +101,7 @@ const file = z.object({
             text: s,
             title: s,
             point: id.optional(),
-            collection: s.optional(),
+            collection: s.optional(), collectionId:id.optional(),
             dc: n.optional(),
           })
           .array(),
@@ -109,7 +115,7 @@ const file = z.object({
                 id,
                 name: s,
                 note: s,
-                collection: s.optional(),
+                collection: s.optional(), collectionId:id.optional(),
                 tags: s.array(),
                 actor: id.optional(),
                 to: id.optional(),
@@ -146,6 +152,8 @@ const file = z.object({
   current: id,
   desk: z.object({
     active: id,
+    shelves:base.extend({rules:z.object({field:z.enum(fields),value:s}).array().min(1).array(),
+      group:z.enum(groups),mode:z.enum(modes),sort:z.enum(orders),size:n.min(108).max(320),closed:bool}).array().optional(),
     layouts: base
       .extend({
         tree,
@@ -275,7 +283,7 @@ export async function unpack(f: File): Promise<Book> {
   }
   checkLinks(b)
   b.world.id = uid()
-  return upgrade(b)
+  return upgrade(b,!result.world.catalog)
 }
 
 let connection: Promise<IDBDatabase> | undefined

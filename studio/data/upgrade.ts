@@ -1,7 +1,15 @@
+import { migrateCatalog } from './catalog'
 import { uid, clamp, type Book } from './model'
 import { layouts } from './demo'
 // 26.18 saved rectangles in the current run, in normalized image coordinates.
-export function upgrade(book: Book) {
+export function upgrade(book: Book,legacy=!book.world.catalog) {
+  // Collapse only the untouched three-pane factory layout. Keep custom splits.
+  const prep=book.desk.layouts.find(x=>x.id==='prep'&&x.name==='Материалы')
+  const tree=prep?.tree
+  if(legacy&&prep&&tree&&'axis'in tree&&tree.axis==='x'&&tree.ratio===.34&&
+    'type'in tree.a&&tree.a.type==='files'&&'axis'in tree.b&&tree.b.axis==='x'&&tree.b.ratio===.51&&
+    'type'in tree.b.a&&tree.b.a.type==='card'&&'type'in tree.b.b&&tree.b.b.type==='audio')
+    prep.tree=tree.a
   for (const a of book.world.assets) if (a.binary) a.src = URL.createObjectURL(a.binary)
   for (const run of book.runs) {
     for (const [map, regions] of Object.entries(run.fog)) {
@@ -26,5 +34,5 @@ export function upgrade(book: Book) {
     book.desk.layouts.push(layouts().find((x) => x.id === 'music')!)
   }
   book.mix.lists ??= []
-  return book
+  return migrateCatalog(book,legacy)
 }

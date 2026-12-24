@@ -52,6 +52,13 @@ export const playhead = () => ({ elapsed: audio?.currentTime || 0, duration: aud
 export function seek(t: number) {
   if (audio && isFinite(audio.duration)) audio.currentTime = clamp(t, 0, audio.duration)
 }
+export function syncRoutes(assets:Asset[],mix:Mixer){
+  if(!voices.size&&!current.list.length)return
+  const live=new Map(assets.map(a=>[a.id,a]))
+  for(const v of voices.values())v.asset=live.get(v.asset.id)??v.asset
+  if(current.list.length)emit({list:current.list.map(a=>live.get(a.id)??a)})
+  mixAudio(mix)
+}
 export function mixAudio(m: Mixer) {
   mixer = m
   if (!ctx) return
@@ -213,3 +220,4 @@ export async function play(a: Asset, m: Mixer, notify: (ids: string[]) => void) 
     throw e
   }
 }
+export const queued = (id:string) => current.list.some(a=>a.id===id)

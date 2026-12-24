@@ -1,4 +1,4 @@
-import { execute, locationOf, sendFrame, visibilityCommand } from '../engine/commands'
+import { organize, execute, locationOf, sendFrame, visibilityCommand } from '../engine/commands'
 import { registerMap } from '../shortcuts'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
@@ -694,7 +694,7 @@ export function PointEditor() {
               : 'изменения для следующего показа'}
           </small>
           {p.collection && (
-            <Btn icon={Layers} onClick={() => open('collection', p.collection)}>
+            <Btn icon={Layers} onClick={() => open('collection', p.collectionId||p.collection)}>
               Карточки · {p.collection.split(' / ').at(-1)}
             </Btn>
           )}
@@ -867,7 +867,7 @@ export function PointEditor() {
   )
 }
 export function ViewEditor() {
-  const { v } = useDesk()
+  const { b, v } = useDesk()
   return (
     <Modal title="Вид сцены">
       <Field label="Название">
@@ -883,11 +883,7 @@ export function ViewEditor() {
       <Field label="Карта или иллюстрация">
         <PicSelect
           value={v.image}
-          set={(id) =>
-            change((b) => {
-              active(b).v.image = id
-            })
-          }
+          set={file=>void organize(b,{id:'asset.link',file,target:'map'})}
         />
       </Field>
       <small>Добавить свои изображения можно в «Материалах».</small>

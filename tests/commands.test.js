@@ -11,6 +11,9 @@ const bundle = build({
     export * from './studio/engine/game'
     export * from './studio/engine/diagnostics'
     export * from './studio/data/integrity'
+    export * from './studio/data/catalog'
+    export * from './studio/engine/resources'
+    export {channel} from './studio/data/model'
     export {createBook} from './studio/data/demo'
     export { active, makeScene } from './studio/data/model'
     export { project, compose } from './studio/engine/frame'
@@ -540,4 +543,127 @@ test('04.1 · во время замены проекта сохранение �
   assert.equal(e.get().curtain, true)
   assert.equal((await pending).status, 'ok')
   assert.equal(e.writes.length, 2)
+})
+
+const file05 = (id, folder = '') => ({
+  id, folder, name: id+'.png', kind:'image', src:'data:image/png;base64,AQ=='
+})
+const import05 = (...files) => ({id:'asset.import',files,paths:[],parent:''})
+
+test('05 · папки и маршруты сохраняют ID, пустой проект не содержит демофайлов', async()=>{
+  const e=await setup()
+  const b=e.createBook('Новая')
+  assert.deepEqual(b.world.assets,[])
+  assert.deepEqual(b.world.catalog.folders,[])
+  const initial=e.get().b
+  const song=initial.world.assets.find(a=>a.id==='score0')
+  const [root,child]=song.parents
+  const folder={id:root,parent:'',name:'Море'}
+  assert.equal((await e.organize(initial,{id:'folder.save',folder,create:false})).status,'ok')
+  const after=e.get().b
+  const track=after.world.assets.find(a=>a.id===song.id)
+  assert.equal(track.folder,'Море / Последний фонарь')
+  assert.equal(track.folderId,child)
+  assert.equal(e.channel(after.mix,track),'music')
+  assert.equal((await e.organize(after,{id:'folder.save',folder:{...folder,parent:child},create:false})).status,'unavailable')
+  assert.equal((await e.organize(after,{id:'definition.delete',kind:'folder',key:root})).status,'unavailable')
+  assert.deepEqual(e.checkLinks(after),[])
+  const bad=structuredClone(after)
+  bad.world.catalog.folders.find(x=>x.id===root).parent=child
+  assert.throws(()=>e.checkLinks(bad),/folder-tree/)
+})
+
+test('05 · массовый импорт, перенос, удаление и независимые имена при Undo/Redo', async()=>{
+  const e=await setup()
+  const run=cmd=>e.organize(e.get().b,cmd)
+  const read=id=>e.get().b.world.assets.find(x=>x.id===id)
+  const initial=e.get().revision
+  await run(import05(file05('a','A'),file05('b','B'),{...file05('c','A'),name:'a.png'}))
+  assert.equal(read('c').name,'a (2).png')
+  await run({id:'asset.rename',file:'a',name:'Карта'})
+  await e.execute(undo)
+  assert.equal(read('a'),undefined)
+  await e.execute({id:'history.redo'})
+  assert.equal(read('a').name,'Карта')
+  await run({id:'asset.move',ids:['a','b'],parent:''})
+  await run({id:'asset.rename',file:'b',name:'Порт'})
+  await e.execute(undo)
+  assert.deepEqual([read('a').folder,read('b').folder,read('b').name],['A','B','Порт'])
+  await e.execute({id:'history.redo'})
+  assert.equal(read('b').name,'Порт')
+  await run({id:'asset.delete',ids:['a','c']})
+  await run({id:'asset.rename',file:'b',name:'Маяк'})
+  await e.execute(undo)
+  assert.equal(read('a').name,'Карта')
+  assert.equal(read('b').name,'Маяк')
+  await e.execute({id:'history.redo'})
+  assert.equal(read('b').name,'Маяк')
+  assert.equal(e.get().revision,initial)
+})
+
+test('05 · И внутри ИЛИ, одинаковые имена тегов, удаление категории и возврат фильтра',async()=>{
+  const e=await setup()
+  const run=cmd=>e.organize(e.get().b,cmd)
+  const cat={id:'people',name:'Люди',color:'#817251'}
+  const tag={id:'prince',category:cat.id,name:'Принц'}
+  const ids=['inn','hall']
+  const revision=e.get().revision
+  await run({id:'asset.tag',ids,tag,create:true,category:cat})
+  const other={...tag,id:'other',category:e.get().b.world.catalog.categories[0].id}
+  await run({id:'tag.save',tag:other,create:true})
+  const shelf={...e.newShelf('Подборка'),rules:[
+    [{field:'category',value:cat.id},{field:'tag',value:tag.id},{field:'format',value:'webp'}],
+    [{field:'name',value:'Лютня'}]]}
+  await run({id:'shelf.save',shelf})
+  const matches=()=>{
+    const {assets,catalog}=e.get().b.world
+    return assets.filter(a=>e.included(catalog,a,shelf.rules)).map(a=>a.id)
+  }
+  assert.deepEqual(matches(),['lute','inn','hall'])
+  assert.equal(e.consequences(e.get().b,'category',cat.id).views.length,1)
+  await run({id:'definition.delete',kind:'category',key:cat.id})
+  assert.deepEqual(matches(),['lute'])
+  assert.deepEqual(e.checkLinks(e.get().b),['missing-filter'])
+  await run({id:'shelf.save',shelf:{...shelf,size:200,closed:true}})
+  await e.execute(undo)
+  assert.deepEqual(matches(),['lute','inn','hall'])
+  assert.equal(e.get().b.desk.shelves[0].closed,true)
+  await e.execute(undo)
+  assert.equal(e.get().b.world.catalog.tags.length,1)
+  assert.equal(e.get().revision,revision)
+})
+
+test('05 · все зависимости блокируют удаление, включая очередь показа и поздний черновик', async()=>{
+  const e=await setup()
+  const run=cmd=>e.organize(e.get().b,cmd)
+  const remove=id=>run({id:'asset.delete',ids:[id]})
+  const {world}=e.get().b
+  for(const id of ['hall','inn','score0',world.actors[0].photo,'rain'])
+    assert.equal((await remove(id)).status,'unavailable')
+  await run(import05(file05('held')))
+  const stage={id:'slot',kind:'asset',asset:'held'}
+  e.change(b=>{e.active(b).s.stage=stage},false)
+  assert.equal((await remove('held')).status,'unavailable')
+  assert.equal((await e.execute(undo)).status,'unavailable')
+  e.change(b=>{delete e.active(b).s.stage},false)
+  const frame=e.compose(e.get().b,stage)
+  for(const patch of [{air:frame},{reserve:frame},{history:[frame]},{playing:['held']}]){
+    e.update({air:undefined,reserve:undefined,history:[],playing:[],...patch})
+    assert.equal((await remove('held')).status,'unavailable')
+  }
+  e.update({playing:[]})
+  assert.equal((await remove('held')).status,'ok')
+})
+
+test('05 · новый портрет на опубликованной карте требует явного возврата',async()=>{
+  const e=await setup()
+  e.change(b=>{e.active(b).v.layers=[]})
+  await e.sendFrame(e.get().b,'map')
+  const {b,air}=e.get()
+  const point=e.active(b).v.points.find(p=>p.id===air.tokens[0].point)
+  e.change(b=>{b.world.actors.find(a=>a.id===point.actor).photo='inn'})
+  assert.equal(e.get().curtain,true)
+  await e.execute(undo)
+  await e.execute({id:'history.redo'})
+  assert.equal(e.get().curtain,true)
 })

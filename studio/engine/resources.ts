@@ -1,0 +1,291 @@
+import { active, asset, type Asset, type Book, type Composition } from '../data/model'
+import {
+  byId,
+  collectionLinks,
+  ensurePath,
+  fold,
+  pathOf,
+  place,
+  trail,
+  type Category,
+  type Folder,
+  type Shelf,
+  type Tag,
+} from '../data/catalog'
+import { zones, type Frame } from './frame'
+import { queued } from './audio'
+import type { get } from './session'
+
+type Context = ReturnType<typeof get>
+export type ResourceEdit =
+  | { id: 'asset.import'; files: Asset[]; paths: string[]; parent: string; music?: string }
+  | { id: 'asset.move'; ids: string[]; parent: string }
+  | { id: 'asset.delete'; ids: string[] }
+  | { id: 'asset.rename'; file: string; name: string }
+  | { id: 'asset.tag'; ids: string[]; tag: Tag; create?: boolean; category?: Category; remove?: boolean }
+  | { id: 'folder.save'; folder: Folder; create: boolean }
+  | { id: 'category.save'; category: Category; create: boolean }
+  | { id: 'tag.save'; tag: Tag; create: boolean }
+  | { id: 'definition.delete'; kind: 'tag' | 'category' | 'folder'; key: string }
+  | { id: 'shelf.save'; shelf: Shelf; before?: string }
+  | { id: 'asset.link'; file: string; target: 'playlist' | 'sound' | 'cover' | 'map'; list?: string }
+
+function contains(plan: Composition | undefined, id: string) {
+  return !!plan && zones(plan).some((z) => z.asset === id)
+}
+function inFrame(f: Frame | undefined, a: Asset) {
+  if (!f) return false
+  return (
+    f.source === a.id ||
+    f.background === a.id ||
+    contains(f.plan, a.id) ||
+    (!!a.src && [...f.tokens, ...f.roster, ...(f.cast || [])].some((x) => x.photo === a.src))
+  )
+}
+export function usage(ctx: Context, a: Asset, transientOnly = false) {
+  const { b, air, reserve, history, playing } = ctx,
+    { world: w, mix } = b,
+    id = a.id,
+    result: string[] = []
+  if (!transientOnly) for (const x of w.actors) if (x.photo === id) result.push('Портрет · ' + x.name)
+  for (const s of w.scenes) {
+    if (contains(s.stage, id)) result.push('Макет · ' + s.name)
+    if (transientOnly) continue
+    if (s.art === id) result.push('Обложка · ' + s.name)
+    if (s.sounds.includes(id)) result.push('Пульт · ' + s.name)
+    for (const v of s.views) if (v.image === id) result.push('Карта · ' + s.name + ' / ' + v.name)
+    if (
+      a.folderId &&
+      [...s.blocks, ...s.views.flatMap((v) => v.points)].some((x) => x.collectionId === a.folderId)
+    )
+      result.push('Коллекция сценария · ' + s.name)
+  }
+  if (!transientOnly)
+    for (const l of mix.lists ?? []) if (l.tracks.includes(id)) result.push('Плейлист · ' + l.name)
+  if (!transientOnly && mix.routing[id])
+    result.push('Канал · ' + (byId(mix.channels, mix.routing[id])?.name || mix.routing[id]))
+  if (playing.includes(id) || queued(id)) result.push('Воспроизведение или очередь')
+  if (inFrame(air, a)) result.push('Публичный кадр')
+  if (inFrame(reserve, a)) result.push('Запас')
+  if (history.some((f) => inFrame(f, a))) result.push('История показа')
+  return result
+}
+export function consequences(b: Book, kind: 'folder' | 'category' | 'tag', key: string) {
+  const c = b.world.catalog,
+    ids = c.tags
+      .filter((x) => (kind === 'category' ? x.category === key : kind === 'tag' && x.id === key))
+      .map((x) => x.id)
+  const files = b.world.assets.filter((a) =>
+    kind === 'folder' ? a.parents?.includes(key) : a.tags?.some((t) => ids.includes(t)),
+  )
+  const views =
+    b.desk.shelves?.filter((s) =>
+      s.rules
+        .flat()
+        .some(
+          (r) => (r.field === kind && r.value === key) || (r.field === 'tag' && ids.includes(r.value)),
+        ),
+    ) ?? []
+  return { ids, files, views }
+}
+function uniqueName(names: Set<string>, a: Asset) {
+  const original = a.name
+  let n = 1
+  const key = () => a.folderId + '/' + fold(a.name)
+  while (names.has(key())) a.name = original.replace(/(\.[^.]+)?$/, ' (' + ++n + ')$1')
+  names.add(key())
+}
+type Mutation = (b: Book) => void
+export function prepareResource(ctx: Context, cmd: ResourceEdit): Mutation | string {
+  const { b } = ctx,
+    w = b.world,
+    c = w.catalog
+  const valid = (id: string) => !id || !!byId(c.folders, id)
+  const stale = 'Цель изменилась. Обновите выбор'
+  if ('ids' in cmd && (!cmd.ids.length || cmd.ids.some((id) => !asset(w, id)))) return stale
+  if ('parent' in cmd && !valid(cmd.parent)) return stale
+  switch (cmd.id) {
+    case 'asset.import': {
+      if (cmd.music && !byId(b.mix.lists || [], cmd.music)) return stale
+      const all = [...w.assets, ...cmd.files]
+      if (new Set(all.map((a) => a.id)).size !== all.length) return stale
+      if (
+        all.filter((a) => a.binary).length > 2496 ||
+        all.reduce((n, a) => n + (a.binary?.size || a.src.length) + 1024, 0) > 760 * 1024 ** 2
+      )
+        return 'Превышен объём проекта для переноса'
+      return (b) => {
+        const w = b.world
+        const names = new Set(w.assets.map((a) => a.folderId + '/' + fold(a.name)))
+        for (const path of cmd.paths) ensurePath(w.catalog, path, cmd.parent)
+        for (const source of cmd.files) {
+          const a = { ...source }
+          place(w, a, ensurePath(w.catalog, a.folder, cmd.parent))
+          uniqueName(names, a)
+          w.assets.push(a)
+          if (cmd.music !== undefined) {
+            const root = a.parents?.[0]
+            if (root && !b.mix.folders[root]) b.mix.folders[root] = 'music'
+            byId(b.mix.lists || [], cmd.music)?.tracks.push(a.id)
+          }
+        }
+      }
+    }
+    case 'asset.move':
+      if (new Set(cmd.ids.map((id) => fold(asset(w, id)!.name))).size !== cmd.ids.length)
+        return 'В выделении есть одинаковые имена. Переименуйте файлы'
+      if (
+        cmd.ids.some((id) =>
+          w.assets.some(
+            (a) =>
+              a.folderId === cmd.parent &&
+              !cmd.ids.includes(a.id) &&
+              fold(a.name) === fold(asset(w, id)!.name),
+          ),
+        )
+      )
+        return 'В папке уже есть такое имя. Переименуйте файл'
+      return (b) => {
+        for (const id of cmd.ids) place(b.world, asset(b.world, id)!, cmd.parent)
+      }
+    case 'asset.rename':
+      if (!asset(w, cmd.file)) return stale
+      return (b) => {
+        asset(b.world, cmd.file)!.name = cmd.name
+      }
+    case 'asset.delete': {
+      const selected = new Set(cmd.ids)
+      const used = w.assets.filter((a) => selected.has(a.id)).flatMap((a) => usage(ctx, a))
+      if (used.length) return 'Сначала снимите привязки · ' + used.join(', ')
+      return (b) => {
+        b.world.assets = b.world.assets.filter((a) => !selected.has(a.id))
+      }
+    }
+    case 'folder.save': {
+      const f = cmd.folder
+      if (
+        !valid(f.parent) ||
+        !!byId(c.folders, f.id) === cmd.create ||
+        trail(c, f.parent).some((x) => x.id === f.id)
+      )
+        return 'Недопустимая вложенность'
+      if (
+        !fold(f.name) ||
+        /[\\/]/.test(f.name) ||
+        ['.', '..'].includes(f.name) ||
+        c.folders.some((x) => x.id !== f.id && x.parent === f.parent && fold(x.name) === fold(f.name))
+      )
+        return 'Введите уникальное имя папки без разделителей'
+      return (b) => {
+        const w = b.world
+        if (cmd.create) w.catalog.folders.push(f)
+        else {
+          Object.assign(byId(w.catalog.folders, f.id)!, f)
+          for (const a of w.assets) if (a.parents?.includes(f.id)) place(w, a, a.folderId!)
+          for (const link of collectionLinks(w)) link.collection = pathOf(w.catalog, link.collectionId!)
+        }
+      }
+    }
+    case 'category.save': {
+      const cat = cmd.category
+      if (
+        !fold(cat.name) ||
+        !!byId(c.categories, cat.id) === cmd.create ||
+        c.categories.some((x) => x.id !== cat.id && fold(x.name) === fold(cat.name))
+      )
+        return 'Проверьте имя категории'
+      return (b) => {
+        const list = b.world.catalog.categories
+        if (cmd.create) list.push(cat)
+        else Object.assign(byId(list, cat.id)!, cat)
+      }
+    }
+    case 'tag.save':
+    case 'asset.tag': {
+      const cat = 'category' in cmd ? cmd.category : undefined,
+        tag = cmd.tag
+      if (
+        cat &&
+        (!fold(cat.name) || c.categories.some((x) => x.id === cat.id || fold(x.name) === fold(cat.name)))
+      )
+        return 'Категория уже существует или не заполнена'
+      if (!byId(c.categories, tag.category) && cat?.id !== tag.category) return 'Выберите категорию'
+      if (
+        !fold(tag.name) ||
+        !!byId(c.tags, tag.id) === !!cmd.create ||
+        c.tags.some(
+          (x) => x.id !== tag.id && x.category === tag.category && fold(x.name) === fold(tag.name),
+        )
+      )
+        return 'Проверьте имя тега в категории'
+      return (b) => {
+        const c = b.world.catalog
+        if (cat) c.categories.push(cat)
+        if (cmd.create) c.tags.push(tag)
+        else if (cmd.id === 'tag.save') Object.assign(byId(c.tags, tag.id)!, tag)
+        if (cmd.id === 'asset.tag')
+          for (const id of cmd.ids) {
+            const a = asset(b.world, id)!
+            if (cmd.remove) a.tags = a.tags?.filter((t) => t !== tag.id)
+            else if (!a.tags?.includes(tag.id)) (a.tags ??= []).push(tag.id)
+          }
+      }
+    }
+    case 'definition.delete': {
+      const { key, kind } = cmd
+      const { ids, files } = consequences(b, kind, key)
+      if (kind === 'folder') {
+        if (
+          !byId(c.folders, key) ||
+          files.length ||
+          c.folders.some((f) => f.parent === key) ||
+          collectionLinks(w).some((x) => x.collectionId === key) ||
+          b.mix.folders[key]
+        )
+          return 'Удаляется только пустая папка без дочерних папок и связей со сценарием или каналом'
+        return (b) => {
+          b.world.catalog.folders = b.world.catalog.folders.filter((x) => x.id !== key)
+        }
+      }
+      if (kind === 'category' ? !byId(c.categories, key) : !byId(c.tags, key)) return stale
+      return (b) => {
+        const c = b.world.catalog
+        if (kind === 'category') c.categories = c.categories.filter((x) => x.id !== key)
+        c.tags = c.tags.filter((x) => !ids.includes(x.id))
+        for (const a of b.world.assets)
+          if (a.tags?.some((id) => ids.includes(id))) a.tags = a.tags.filter((id) => !ids.includes(id))
+      }
+    }
+    case 'shelf.save':
+      if (!fold(cmd.shelf.name) || ['all', 'tags', 'types', 'folders'].includes(cmd.shelf.id))
+        return 'Проверьте вкладку'
+      return (b) => {
+        const list = (b.desk.shelves ??= [])
+        const i = list.findIndex((x) => x.id === cmd.shelf.id)
+        if (i !== -1) list.splice(i, 1)
+        const at = cmd.before !== undefined ? list.findIndex((x) => x.id === cmd.before) : i
+        list.splice(at === -1 ? list.length : at, 0, cmd.shelf)
+      }
+    case 'asset.link': {
+      const a = asset(w, cmd.file)
+      const audio = cmd.target === 'playlist' || cmd.target === 'sound'
+      if (!cmd.file && !audio && ctx.edit)
+        return (b) => {
+          if (cmd.target === 'map') active(b).v.image = ''
+          else active(b).s.art = ''
+        }
+      if (!a || a.private || a.kind !== (audio ? 'audio' : 'image') || (!audio && !ctx.edit))
+        return stale
+      if (cmd.target === 'playlist' && (!a.src || !byId(b.mix.lists || [], cmd.list || ''))) return stale
+      return (b) => {
+        const { v, s } = active(b)
+        if (cmd.target === 'map') v.image = a.id
+        else if (cmd.target === 'cover') s.art = a.id
+        else {
+          const ids = cmd.target === 'sound' ? s.sounds : byId(b.mix.lists!, cmd.list!)!.tracks
+          if (!ids.includes(a.id)) ids.push(a.id)
+        }
+      }
+    }
+  }
+}

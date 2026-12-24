@@ -150,8 +150,9 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     click("С отрядом")
     button("Разделить снизу")
     p.get_by_label("Источник зоны").select_option("asset")
-    p.get_by_placeholder("Имя или папка").fill("Места")
-    p.locator(".sourceChip").filter(has_text="Под дождём").click()
+    click("Выбрать файл зоны")
+    p.locator("dialog.amSheet input[type=search]").fill("Места")
+    p.locator("dialog.amSheet .amTile").filter(has_text="Под дождём").dblclick()
     divider = p.locator(".mosaic [role=separator]").last
     x = divider.bounding_box()["x"]
     drag(divider, -58, 0)
@@ -176,8 +177,9 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     expect(public.locator(".castZone")).to_have_count(0)
     expect(tokens).to_have_count(3)
     click("Подготовить запас")
-    p.get_by_placeholder("Изображение, видео или папка").fill("Эйра")
-    p.locator(".deskOutput .gallery .sourceChip").click()
+    click("Выбрать файл в запас")
+    p.locator("dialog.amSheet input[type=search]").fill("Эйра")
+    p.locator("dialog.amSheet .amTile").dblclick()
     expect(tokens).to_have_count(3)
     print("OK three regions, image, drag separator, explicit publish, blackout, restore, swap")
     tab("Музыка")

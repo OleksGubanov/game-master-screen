@@ -74,6 +74,7 @@ function keepIndependent(book: Book, expected: Book, draft: Book) {
         if (list) keepNames(layers, list)
       }
     })
+  if (book.world !== expected.world) keepNames(book.world.assets, draft.world.assets)
   if (book.world !== expected.world)
     book.world.scenes.forEach((scene, i) => {
       const current = draft.world.scenes[i]
@@ -108,4 +109,15 @@ export function replay(book: Book, redo: boolean) {
   from.pop()
   ;(redo ? past : future).push(step)
   return next
+}
+
+// Only structural edits can remove files. Independent stage drafts and audio
+// queues can start using one of them after the original step was recorded.
+export function removing(redo:boolean) {
+  const step=(redo?future:past).at(-1)
+  if(!step)return []
+  const from=redo?step.before:step.after, to=redo?step.after:step.before
+  if(from.world.assets.length<=to.world.assets.length)return []
+  const keep=new Set(to.world.assets.map(a=>a.id))
+  return from.world.assets.filter(a=>!keep.has(a.id))
 }

@@ -1,3 +1,4 @@
+import { migrateCatalog, newCatalog } from './catalog'
 import lute from '../assets/music0.ogg'
 import mist from '../assets/music1.ogg'
 import lantern from '../assets/music2.ogg'
@@ -52,7 +53,7 @@ export function layouts(): Layout[] {
     {
       id: 'prep',
       name: 'Материалы',
-      tree: split(pane('files'), split(pane('card'), pane('audio'), 0.51), 0.34),
+      tree: pane('files'),
       tools: ['display', 'roll'],
       height: 150,
     },
@@ -82,7 +83,7 @@ export function createBook(blank = ''): Book {
       name: blank || 'Последний фонарь',
       actors: [],
       scenes: [s],
-      assets: [],
+      assets: [], catalog:newCatalog(),
       tags: ['Улика', 'Опасность', 'Переход', 'Сокровище'],
     },
     runs: [r],
@@ -110,6 +111,10 @@ export function createBook(blank = ''): Book {
     },
     output: { follow: false, roster: false, fill: false },
   }
+  if(blank){
+    b.mix.routing={}
+    return migrateCatalog(b,true)
+  }
   b.world.assets = ['Дождь', 'Лютня', 'Стук', 'Гром'].map((name, i) => ({
     name,
     id: ['rain', 'lute', 'knock', 'thunder'][i],
@@ -118,7 +123,6 @@ export function createBook(blank = ''): Book {
     folder: 'Звуки ширмы',
   }))
   s.sounds = ['rain', 'lute', 'knock', 'thunder']
-  if (blank) return b
   const scores = [lute, mist, lantern].map((src, i) => ({
     id: 'score' + i,
     kind: 'audio' as const,
@@ -273,5 +277,5 @@ export function createBook(blank = ''): Book {
     ),
   ]
   b.world.scenes.push(second)
-  return b
+  return migrateCatalog(b,true)
 }

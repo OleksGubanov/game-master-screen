@@ -1,4 +1,4 @@
-import { sendFrame } from '../engine/commands'
+import { organize, sendFrame } from '../engine/commands'
 import { useEffect, useRef, useState } from 'react'
 import {
   Bookmark,
@@ -111,7 +111,7 @@ export function Story() {
               )}
               <p>{x.text}</p>
               {x.collection && (
-                <Btn icon={BookOpen} onClick={() => open('collection', x.collection)}>
+                <Btn icon={BookOpen} onClick={() => open('collection', x.collectionId||x.collection)}>
                   Карточки · {x.collection.split(' / ').at(-1)}
                 </Btn>
               )}
@@ -190,7 +190,7 @@ export function Story() {
   )
 }
 export function Scenes() {
-  const { s, world, edit } = useDesk()
+  const { b, s, world, edit } = useDesk()
   return (
     <Modal title="Сцены">
       {world.scenes.map((x, i) => (
@@ -213,11 +213,7 @@ export function Scenes() {
           <Field label="Обложка">
             <PicSelect
               value={s.art}
-              set={(v) =>
-                change((b) => {
-                  active(b).s.art = v
-                })
-              }
+              set={file=>void organize(b,{id:'asset.link',file,target:'cover'})}
             />
           </Field>
           <Btn

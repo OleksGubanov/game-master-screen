@@ -1,3 +1,5 @@
+import { ChooseAsset } from './assets'
+import { organize } from '../engine/commands'
 import { active } from '../data/model'
 import { useEffect, useState } from 'react'
 import {
@@ -217,6 +219,7 @@ export function Sound({ compact = false }: { compact?: boolean }) {
     mix = b.mix
   return (
     <div className={'stack ' + (compact ? '' : 'pad')}>
+      {!compact&&<ChooseAsset accept={['audio']} label="Добавить звук на пульт" pick={a=>void organize(b,{id:'asset.link',file:a.id,target:'sound'})}/>}
       {compact && (
         <div
           className="row wrap soundPad"

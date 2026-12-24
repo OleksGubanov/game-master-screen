@@ -1,3 +1,7 @@
+import { ChooseAsset } from './assets'
+import { organize } from '../engine/commands'
+import { pathOf } from '../data/catalog'
+import { importFiles } from '../engine/importFiles'
 import { useState, useRef, useEffect } from 'react'
 import {
   Pause,
@@ -24,7 +28,6 @@ import {
   VolumeX,
 } from 'lucide-react'
 import { active, asset, channel, uid, type Asset } from '../data/model'
-import { media } from '../data/io'
 import { change, get, update, layout, say, sound, useDesk } from '../engine/session'
 import { pauseMusic, peak, queue, playhead, seek, skip, stopMusic, useSong } from '../engine/audio'
 import { Btn, Delete } from './parts'
@@ -224,43 +227,15 @@ export function Music() {
     input('')
     go(id)
   }
-  async function readFiles(el: HTMLInputElement) {
-    const files = Array.from(el.files || []).filter((f) => f.type.startsWith('audio/'))
-    el.value = ''
-    if (!files.length) return say('Нет поддерживаемых аудиофайлов')
-    const imported: Asset[] = []
-    const id = world.id
-    const total = [...world.assets.map((a) => a.binary?.size || 0), ...files.map((f) => f.size)].reduce(
-      (sum, n) => sum + n,
-      0,
-    )
-    if (total >= 768 * 1024 ** 2 || world.assets.filter((a) => a.binary).length + files.length > 2496)
-      return say('Папка не поместится в архив проекта. Выберите меньше файлов')
-    try {
-      for (const f of files) {
-        if (get().b.world.id !== id) return
-        progress('Импорт · ' + (imported.length + 1) + ' / ' + files.length)
-        const relative = f.webkitRelativePath.split('/').slice(0, -1).join(' / ')
-        imported.push(await media(f, relative || path || 'Музыка'))
-      }
-      if (get().b.world.id !== id) return
-      change((b) => {
-        b.world.assets.push(...imported)
-        for (const a of imported) {
-          const root = a.folder.split(' / ')[0]
-          if (!Object.hasOwn(b.mix.folders, root) && !(root in Object.prototype))
-            b.mix.folders[root] = 'music'
-        }
-        const to = b.mix.lists?.find((x) => x.id === listId)
-        to?.tracks.push(...imported.map((a) => a.id))
-      })
-      go(listId)
-      say('Добавлено файлов · ' + imported.length)
-    } catch {
-      say('Не удалось прочитать аудиофайлы')
-    } finally {
-      progress('')
-    }
+  const folderId=world.catalog.folders.find(f=>pathOf(world.catalog,f.id)===path)?.id
+  async function readFiles(el:HTMLInputElement){
+    const files=Array.from(el.files||[],file=>({file}))
+    el.value=''
+    if(!files.length)return
+    progress('Импорт…')
+    try{
+      if(await importFiles(b,files,['audio'],folderId||'',listId))go(listId)
+    }finally{progress('')}
   }
   function send(to: string) {
     if (!to) return
@@ -285,6 +260,7 @@ export function Music() {
     <div className="column musicArea">
       <Transport fallback={visible} />
       <div className="row wrap musicBar">
+        <ChooseAsset accept={['audio']} binary={!!list} label={list?'В плейлист':'На пульт'} pick={a=>void organize(b,{id:'asset.link',target:list?'playlist':'sound',file:a.id,list:list?.id})}/>
         <Btn icon={FilePlus} onClick={() => addFiles.current?.click()} disabled={!!loading}>
           Файлы
         </Btn>
@@ -386,16 +362,16 @@ export function Music() {
               />
             </div>
           )}
-          {path && (
+          {folderId && (
             <label className="row opt">
               Канал папки
               <select
                 className="grow"
-                value={mix.folders[path] || ''}
+                value={mix.folders[folderId] || ''}
                 onChange={(e) =>
                   change((b) => {
-                    if (e.target.value) b.mix.folders[path] = e.target.value
-                    else delete b.mix.folders[path]
+                    if (e.target.value) b.mix.folders[folderId] = e.target.value
+                    else delete b.mix.folders[folderId]
                   })
                 }
               >

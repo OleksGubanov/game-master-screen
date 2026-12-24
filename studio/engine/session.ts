@@ -19,7 +19,7 @@ import {
 } from '../data/model'
 import { createBook } from '../data/demo'
 import { load, save } from '../data/io'
-import { mixAudio, play, silence } from './audio'
+import { mixAudio, play, silence, syncRoutes } from './audio'
 import { inside } from './layers'
 import { affected, permitted, hasMap, project, refresh, still, type Frame } from './frame'
 export type Modal =
@@ -143,7 +143,12 @@ export const busy = () => !!switching || closing
 export const locked = () => committing || closing
 
 function install(b: Book, replaying = false) {
-  if (b.mix !== state.b.mix) mixAudio(b.mix)
+  const old=state.b.world.assets
+  const current=b.world.assets
+  const reroute=current!==old && current.length===old.length &&
+    current.some((a,i)=>a.parents!==old[i]?.parents)
+  if(reroute)syncRoutes(current,b.mix)
+  else if(b.mix!==state.b.mix)mixAudio(b.mix)
   const screen = projection(b, replaying)
   update({ b, saving: 'Сохранение…', ...screen }, screen.curtain === true)
   clearTimeout(persistTimer)
@@ -433,6 +438,11 @@ function projection(b: Book, replaying: boolean): Partial<Session> {
       next.camera = project(b).camera
     }
   }
+  // A new portrait, restored file or permission must never open a new
+  // source on air through editor actions.
+  const sourceChange=old.world.assets!==b.world.assets || old.world.actors.some(
+    actor=>actor.photo!==b.world.actors.find(a=>a.id===actor.id)?.photo)
+  if(sourceChange && !permitted(next,air))return {...blackout,air:next}
   if (paused) return permitted(air, next) ? {} : blackout
   if (replaying && !permitted(next, air)) return { ...blackout, air: next }
   return { air: next, pulse: [] }

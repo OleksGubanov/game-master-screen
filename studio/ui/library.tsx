@@ -1,4 +1,4 @@
-import { execute, sendFrame } from '../engine/commands'
+import { execute, sendFrame, organize } from '../engine/commands'
 import { useRef, useState } from 'react'
 import {
   LockKeyhole,
@@ -8,21 +8,17 @@ import {
   Map,
   Play,
   Image,
-  FileMusic,
   MonitorUp,
-  UserPlus,
   Plus,
   BookOpen,
   Copy,
-  FolderOpen,
   Square,
 } from 'lucide-react'
 import { active, asset, channel, makeView, type Asset } from '../data/model'
 import { createBook } from '../data/demo'
-import { warningsFor, library, load, media, pack } from '../data/io'
+import { warningsFor, library, load, pack } from '../data/io'
 import {
   change,
-  get,
   open,
   party,
   say,
@@ -34,7 +30,7 @@ import {
   useDesk,
 } from '../engine/session'
 import { ActorCard } from './party'
-import { Btn, Avatar, Modal, Field } from './parts'
+import { Btn, Modal, Field } from './parts'
 
 export function Projects() {
   const { b, r, world, saving } = useDesk(),
@@ -148,7 +144,7 @@ export function Projects() {
     </Modal>
   )
 }
-function Routing({ file, folder }: { file?: Asset; folder?: string }) {
+export function Routing({ file, folder }: { file?: Asset; folder?: string }) {
   const { b } = useDesk(),
     m = b.mix
   return (
@@ -176,14 +172,15 @@ function Routing({ file, folder }: { file?: Asset; folder?: string }) {
 }
 export function Collection() {
   const { world, detail } = useDesk()
+  const folder=world.catalog.folders.find(x=>x.id===detail)
   return (
-    <Modal title={detail}>
+    <Modal title={folder?.name||detail}>
       <div className="cards">
         {world.assets
-          .filter((x) => x.folder === detail)
+          .filter((x) => folder?x.folderId===folder.id:x.folder===detail)
           .map((x) => (
             <button key={x.id} onClick={() => update({ focus: x.id, modal: 'file' })}>
-              <img src={x.src} />
+              {x.kind==='image'?<img loading="lazy" src={x.src}/>:x.kind==='audio'?'Аудио':'Видео'}
               {x.name}
               {x.private && <small>Только мастеру</small>}
             </button>
@@ -192,158 +189,7 @@ export function Collection() {
     </Modal>
   )
 }
-export function Files() {
-  const { world, focus, s } = useDesk(),
-    [q, query] = useState(''),
-    [tab, set] = useState('Все'),
-    [folder, filter] = useState(''),
-    [target, write] = useState('Мои файлы'),
-    input = useRef<HTMLInputElement>(null)
-  const folders = [...new Set(world.assets.map((x) => x.folder))]
-  function pick(id: string) {
-    update({ focus: id })
-    if (!document.querySelector('[data-area="card"]')) open('file', id)
-  }
-  return (
-    <div className="stack pad">
-      <input
-        type="search"
-        placeholder="Найти материал или героя"
-        value={q}
-        onChange={(e) => query(e.target.value)}
-      />
-      <div className="row wrap">
-        {['Все', 'Сцена', 'Герои', 'Изображения', 'Звук', 'Видео'].map((t) => (
-          <Btn
-            key={t}
-            aria-pressed={t === tab}
-            onClick={() => {
-              set(t)
-              filter('')
-            }}
-          >
-            {t}
-          </Btn>
-        ))}
-      </div>
-      {tab !== 'Герои' && (
-        <>
-          <select value={folder} aria-label="Папки проекта" onChange={(e) => filter(e.target.value)}>
-            <option value="">Все папки</option>
-            {folders.map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </select>
-          {folder && <Routing folder={folder} />}
-          <div className="row">
-            <input
-              title="Папка для новых файлов"
-              value={target}
-              onChange={(e) => write(e.target.value)}
-            />
-            <Btn icon={Upload} onClick={() => input.current?.click()}>
-              Добавить
-            </Btn>
-            <input
-              type="file"
-              multiple
-              hidden
-              ref={input}
-              accept="audio/*,video/*,image/png,image/jpeg,image/gif,image/webp"
-              onChange={async (e) => {
-                try {
-                  const files = await Promise.all(
-                    Array.from(e.target.files || []).map((f) => media(f, target.trim() || 'Мои файлы')),
-                  )
-                  if (get().b.world.id !== world.id) return
-                  change((b) => {
-                    b.world.assets.push(...files)
-                  })
-                  set('Все')
-                  filter(target.trim() || 'Мои файлы')
-                  query('')
-                  if (files[0]) update({ focus: files[0].id })
-                } catch {
-                  say('Выберите поддерживаемые фото, звук или видео')
-                } finally {
-                  if (input.current) input.current.value = ''
-                }
-              }}
-            />
-          </div>
-        </>
-      )}
-      {['Герои', 'Все', 'Сцена'].includes(tab) && !folder && (
-        <>
-          <div className="row">
-            <h4 className="grow">Персонажи</h4>
-            <Btn
-              icon={UserPlus}
-              onClick={() => {
-                update({ edit: true })
-                open('actor', 'new')
-              }}
-            >
-              Создать
-            </Btn>
-          </div>
-          <div className="cards">
-            {world.actors
-              .filter(
-                (a) =>
-                  (tab !== 'Сцена' || s.actors.includes(a.id)) &&
-                  a.name.toLowerCase().includes(q.toLowerCase()),
-              )
-              .map((a) => (
-                <button key={a.id} aria-pressed={a.id === focus} onClick={() => pick(a.id)}>
-                  <Avatar a={a} />
-                  {a.name}
-                </button>
-              ))}
-          </div>
-        </>
-      )}
-      {folders
-        .filter((f) => !folder || folder === f)
-        .map((f) => {
-          const assets = world.assets.filter(
-            (a) =>
-              a.folder === f &&
-              (tab === 'Все' ||
-                (tab === 'Сцена' &&
-                  [s.art, ...s.sounds, ...s.views.map((v) => v.image)].includes(a.id)) ||
-                tab === { image: 'Изображения', video: 'Видео', audio: 'Звук' }[a.kind]) &&
-              a.name.toLowerCase().includes(q.toLowerCase()),
-          )
-          return (
-            assets.length > 0 && (
-              <div key={f} className="stack">
-                <Btn icon={FolderOpen} className="start" onClick={() => filter(folder ? '' : f)}>
-                  {f} · {assets.length}
-                </Btn>
-                <div className="cards">
-                  {assets.map((a) => (
-                    <button key={a.id} aria-pressed={a.id === focus} onClick={() => pick(a.id)}>
-                      {a.kind === 'image' ? (
-                        <img src={a.src} />
-                      ) : a.kind === 'audio' ? (
-                        <FileMusic />
-                      ) : (
-                        <Play />
-                      )}
-                      <span>{a.name}</span>
-                      {a.private && <small>Личное</small>}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )
-          )
-        })}
-    </div>
-  )
-}
-export function Card() {
+export function Card({done}:{done?:()=>void}={}) {
   const { focus, world, s, b, playing, edit, air, reserve, curtain, connected, confirmed, revision } = useDesk(),
     a = asset(world, focus)
   const shown = !!a && air?.source === a.id && !curtain,
@@ -416,28 +262,12 @@ export function Card() {
           <small>Сейчас · {b.mix.channels.find((x) => x.id === channel(b.mix, a))?.name}</small>
         </>
       )}
+      <Field label="Название">
+        <input value={a.name} onChange={e=>void organize(b,{id:'asset.rename',file:a.id,name:e.target.value})}/>
+      </Field>
+      <small>{a.folder||'Корень проекта'}</small>
       {edit ? (
         <>
-          <Field label="Название">
-            <input
-              value={a.name}
-              onChange={(e) =>
-                change((b) => {
-                  asset(b.world, a.id)!.name = e.target.value
-                }, false)
-              }
-            />
-          </Field>
-          <Field label="Папка">
-            <input
-              value={a.folder}
-              onChange={(e) =>
-                change((b) => {
-                  asset(b.world, a.id)!.folder = e.target.value
-                }, false)
-              }
-            />
-          </Field>
           {a.kind !== 'audio' && (
             <Btn
               icon={LockKeyhole}
@@ -467,6 +297,8 @@ export function Card() {
                     active(b).s.views.push(v)
                     b.desk.view[s.id] = v.id
                   })
+                  if(done)done()
+                  else open()
                   say('Вид добавлен в сцену')
                 }}
               >
@@ -475,10 +307,7 @@ export function Card() {
               <Btn
                 icon={Image}
                 onClick={() => {
-                  change((b) => {
-                    active(b).s.art = a.id
-                  })
-                  say('Обложка обновлена')
+                  void organize(b,{id:'asset.link',file:a.id,target:'cover'})
                 }}
               >
                 Обложка сцены
@@ -487,7 +316,7 @@ export function Card() {
           )}
         </>
       ) : (
-        <small>Включите правку, чтобы изменить материал и его связи со сценой.</small>
+        <small>Включите правку, чтобы изменить доступ и связи со сценой.</small>
       )}
     </div>
   )

@@ -1,3 +1,4 @@
+import { ChooseAsset } from './assets'
 import { log } from '../engine/diagnostics'
 import { execute, sendFrame, bindOutput } from '../engine/commands'
 import { installShortcuts } from '../shortcuts'
@@ -291,13 +292,6 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
     detail,
     modal,
   } = useDesk()
-  const [query, search] = useState('')
-  const files = world.assets.filter(
-    (a) =>
-      a.kind !== 'audio' &&
-      !a.private &&
-      (a.name + ' ' + a.folder).toLowerCase().includes(query.trim().toLowerCase()),
-  )
   const [size, setSize] = useState('16 / 9'),
     [tab, set] = useState(modal === 'stage' && detail === 'reserve' ? 'reserve' : 'live')
   const [monitors, outputs] = useState<{ id: number; name: string }[]>([]),
@@ -564,30 +558,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
               </div>
             </>
           )}
-          <input
-            type="search"
-            placeholder="Изображение, видео или папка"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-          <div className="gallery">
-            {files.map((a) => (
-              <button
-                className="sourceChip"
-                key={a.id}
-                aria-pressed={standby?.source === a.id}
-                onClick={() => {
-                  prepareFile(a.id)
-                  set('live')
-                }}
-              >
-                {a.kind === 'image' ? <img loading="lazy" src={a.src} /> : <span>Видео</span>}
-                <small>{a.folder}</small>
-                {a.name}
-              </button>
-            ))}
-            {!files.length && <small>Нет подходящих общедоступных файлов</small>}
-          </div>
+          <ChooseAsset label="Выбрать файл в запас" accept={['image','video']} pick={a=>{prepareFile(a.id);set('live')}}/>
         </>
       ) : (
         <>

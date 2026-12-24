@@ -1,3 +1,5 @@
+import { removing } from './history'
+import { usage, prepareResource, type ResourceEdit } from './resources'
 import { active, allowed, type Book, type Composition } from '../data/model'
 import { layerList } from './layers'
 import { compose, hasMap, project, refresh, still, type Frame } from './frame'
@@ -41,7 +43,10 @@ export const locationOf = (b: Book): Location => ({
 export const sendFrame = (b: Book, source: Source) =>
   execute({ id: 'screen.publish', ...locationOf(b), source })
 
+type ResourceId = ResourceEdit['id']
 type ParametersById = {
+  [K in ResourceId]: Location & Omit<Extract<ResourceEdit,{id:K}>,'id'>
+} & {
   'actor.adjustHP': Location & { actor: string; delta: number }
   'scene.setMember': Location & { actor: string; include: boolean; author: boolean }
   'map.moveToken': Location & { point: string; x: number; y: number; author: boolean }
@@ -115,7 +120,40 @@ function visibility({ b }: Context, target: Command<'map.toggleVisibility'>): st
   }
 }
 
+function historyAction(ctx:Context,forward:boolean):string|Action{
+  if(ctx.modal)return 'Закройте диалог'
+  if(!(forward?canRedo():canUndo()))return forward?'Нет изменений для повтора':'Нет изменений для отмены'
+  for(const a of removing(forward)){
+    const blocked=usage(ctx,a,true)[0]
+    if(blocked)return 'Сначала освободите ресурс · '+blocked
+  }
+  return forward?redo:undo
+}
+
+function resource<K extends ResourceId>(title:string,history:'push'|'none'='push'):Definition<K>{
+  return {title,hint:title+' в текущем проекте',scope:'master',save:'auto',history,screen:'none',
+    prepare:(ctx,cmd)=>{
+      const mutation=prepareResource(ctx,cmd as ResourceEdit)
+      if(typeof mutation==='string')return mutation
+      return ()=>change(mutation,history==='push')
+    }}
+}
+export function organize(b:Book,edit:ResourceEdit){
+  return execute({...locationOf(b),...edit})
+}
+
 export const commands: { readonly [K in Id]: Definition<K> } = {
+  'asset.import':resource('Импортировать ресурсы'),
+  'asset.move':resource('Переместить ресурсы'),
+  'asset.rename':resource('Изменить название файла','none'),
+  'asset.tag':resource('Изменить теги выделения'),
+  'asset.delete':resource('Удалить свободные ресурсы'),
+  'asset.link':resource('Назначить ресурс'),
+  'category.save':resource('Сохранить категорию'),
+  'folder.save':resource('Сохранить папку'),
+  'tag.save':resource('Сохранить тег'),
+  'definition.delete':resource('Удалить определение или пустую папку'),
+  'shelf.save':resource('Настроить представление','none'),
   'actor.adjustHP': {
     title: 'Изменить здоровье',
     hint: 'Изменить хиты персонажа в партии',
@@ -255,7 +293,7 @@ export const commands: { readonly [K in Id]: Definition<K> } = {
     save: 'auto',
     history: 'redo',
     screen: 'reconcile',
-    prepare: ({ modal }) => (modal ? 'Закройте диалог' : canRedo() ? redo : 'Нет изменений для повтора'),
+    prepare: ctx=>historyAction(ctx,true),
   },
   'project.save': {
     title: 'Сохранить',
@@ -273,7 +311,7 @@ export const commands: { readonly [K in Id]: Definition<K> } = {
     save: 'auto',
     history: 'pop',
     screen: 'reconcile',
-    prepare: ({ modal }) => (modal ? 'Закройте диалог' : canUndo() ? undo : 'Нет изменений для отмены'),
+    prepare: ctx=>historyAction(ctx,false),
   },
   'screen.hide': {
     title: 'Скрыть экран игроков',

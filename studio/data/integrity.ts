@@ -1,3 +1,4 @@
+import { collectionLinks, missing, trail } from './catalog'
 import type { Book, Tree, Composition } from './model'
 import { log } from '../engine/diagnostics'
 
@@ -27,6 +28,32 @@ export function checkLinks({ world, desk, runs, current, mix }: Book) {
   const pointIds = ids(points)
   const objects = ids([...points, ...views.flatMap((v) => v.layers ?? [])])
   ids(world.assets)
+  ids(desk.shelves??[])
+  if(desk.shelves?.some(x=>['all','tags','types','folders'].includes(x.id)))reject('reserved-shelf')
+  const c=world.catalog
+  if(c){
+    const folders=ids(c.folders),categories=ids(c.categories),tags=ids(c.tags)
+    const parents=new Map(c.folders.map(f=>[f.id,f.parent]))
+    const done=new Set<string>()
+    for(const f of c.folders){
+      let key=f.id
+      const chain=new Set<string>()
+      while(key&&!done.has(key)){
+        if(!folders.has(key)||chain.has(key))reject('folder-tree')
+        chain.add(key)
+        key=parents.get(key)!
+      }
+      for(const k of chain)done.add(k)
+    }
+    for(const t of c.tags)if(!categories.has(t.category))reject('tag-category')
+    for(const a of world.assets){
+      if(a.folderId&&!folders.has(a.folderId))reject('asset-folder')
+      for(const t of unique(a.tags??[]))if(!tags.has(t))reject('asset-tag')
+      if(a.folderId && a.folder!==trail(c,a.folderId).map(x=>x.name).join(' / '))reject('folder-path')
+    }
+    for(const x of collectionLinks(world))if(x.collectionId&&!folders.has(x.collectionId))reject('collection-folder')
+    if(desk.shelves?.some(s=>s.rules.flat().some(r=>missing(c,r))))warnings.add('missing-filter')
+  }
   ids(mix.channels)
   ids(mix.lists ?? [])
   if (!ids(runs).has(current) || !ids(desk.layouts).has(desk.active)) reject('current')

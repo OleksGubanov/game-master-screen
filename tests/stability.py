@@ -181,8 +181,10 @@ with sync_playwright() as pw:
     p.keyboard.press("F2")
     p.locator('[data-area="files"] input[type=file]').set_input_files(
         app.parents[2] / "studio/assets/inn.webp")
+    p.get_by_title("Свойства ресурса").click()
     p.get_by_text("Доступно для показа", exact=True).click()
-    expect(p.locator('[data-area="card"]')).to_contain_text("Только мастеру")
+    expect(p.locator('dialog.amSheet')).to_contain_text("Только мастеру")
+    p.keyboard.press('Escape')
     expect(live).to_have_text("Эфир")
     expect(cast).to_have_count(3)
     p.keyboard.press("F2")

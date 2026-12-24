@@ -1,3 +1,4 @@
+import { ChooseAsset } from './assets'
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { X, type LucideIcon, Eye, EyeOff, Trash2 } from 'lucide-react'
 import { asset, type Actor } from '../data/model'
@@ -79,18 +80,10 @@ export function Avatar({ a }: { a: Actor }) {
 }
 export function PicSelect({ value, set }: { value: string; set: (v: string) => void }) {
   const { world } = useDesk()
-  return (
-    <select value={value} onChange={(e) => set(e.target.value)}>
-      <option value="">Без изображения</option>
-      {world.assets
-        .filter((a) => a.kind === 'image' && !a.private)
-        .map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ))}
-    </select>
-  )
+  return <span className="row wrap">
+    <ChooseAsset label={asset(world,value)?.name||'Выбрать изображение'} accept={['image']} pick={a=>set(a.id)}/>
+    {value&&<Btn title="Без изображения" icon={X} onClick={()=>set('')}/>}
+  </span>
 }
 export function Delete({ run }: { run: () => void }) {
   const [armed, set] = useState(false)
