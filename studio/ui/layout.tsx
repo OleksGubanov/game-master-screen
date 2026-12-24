@@ -270,6 +270,7 @@ function Node({ n }: { n: Tree }) {
       <section
         className="pane"
         data-area={n.type}
+        data-id={n.id}
         onDragOver={over}
         onDragLeave={leave}
         onDrop={(e) => {
@@ -299,7 +300,7 @@ function Node({ n }: { n: Tree }) {
             {label}
             <ChevronDown size={13} />
           </Btn>
-          <div className="grow" />
+          <div className="editorHeader grow" onDoubleClick={e=>e.stopPropagation()}/>
           <Btn
             icon={max ? Minimize2 : Maximize2}
             title={max ? 'Вернуть раскладку' : 'Развернуть область'}

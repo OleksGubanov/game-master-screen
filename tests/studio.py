@@ -131,7 +131,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     assert public.locator(".surface").bounding_box()["height"] >= 720
     shot("stage")
     close()
-    click("Моя камера")
+    click("Мой вид")
     button("Приблизить")
     assert public.locator(".surface").bounding_box()["height"] > 900
     shot("camera")
@@ -313,7 +313,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     press("Точка")
     p.locator(".canvas").click()
     p.locator("input[placeholder=Название]").fill("Огонёк")
-    p.locator("dialog").get_by_text("Сохранить", exact=True).click()
+    p.locator(".editorSide").get_by_text("Сохранить", exact=True).click()
     p.locator(".token").wait_for()
     p.wait_for_timeout(500)
     p.reload()

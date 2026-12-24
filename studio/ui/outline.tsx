@@ -1,4 +1,5 @@
-import { execute, visibilityCommand } from '../engine/commands'
+import { onBoard, execute, visibilityCommand } from '../engine/commands'
+import {gridOf} from '../engine/grid'
 import { hasMap } from '../engine/frame'
 import { useState } from 'react'
 import {
@@ -21,11 +22,11 @@ import {
   Move,
   Grid2x2,
 } from 'lucide-react'
-import { active, locate, visible, uid, type Layer, type Point } from '../data/model'
-import { bounds, layerList, revealed, writable, masks, inside } from '../engine/layers'
+import { locate, visible, uid, type Layer, type Point } from '../data/model'
+import { bounds, layerList, revealed, masks, inside } from '../engine/layers'
 import {
   useDesk,
-  change,
+  get,
   open,
   update,
   flash,
@@ -112,14 +113,13 @@ export function LayerEye({ l, label = false }: { l: Layer; label?: boolean }) {
     </Btn>
   )
 }
-export function mutateLayer(l: Layer, edit: (l: Layer) => void, record: boolean | symbol = true) {
-  change((b) => {
-    const item = writable(b, l).find((x) => x.id === l.id)
-    if (item) edit(item)
-  }, record)
+export function mutateLayer(l: Layer, edit: (l: Layer) => void, record=true) {
+ const layer={...l,path:record?[...l.path]:l.path}
+ edit(layer)
+ void onBoard(get().b,{id:'map.saveLayer',layer,create:false})
 }
 export function LayerFields({ l }: { l: Layer }) {
-  const { v, r, edit } = useDesk(),
+  const { b, v, r, edit } = useDesk(),
     fixed = v.layers?.some((x) => x.id === l.id) && !edit
   const [armed, arm] = useState(false)
   const center = bounds(l.path)
@@ -212,9 +212,7 @@ export function LayerFields({ l }: { l: Layer }) {
                   name: l.name + ' · 2',
                   visible: false,
                 }
-                change((b) => {
-                  writable(b, l).push(next)
-                })
+                void onBoard(b,{id:'map.saveLayer',layer:next,create:true})
                 update({ focus: next.id })
               }}
             >
@@ -228,13 +226,7 @@ export function LayerFields({ l }: { l: Layer }) {
                   arm(true)
                   return
                 }
-                change((b) => {
-                  const a = writable(b, l)
-                  const index = a.findIndex(x => x.id === l.id)
-                  if (index < 0) return
-                  a.splice(index, 1)
-                  for (const run of b.runs) delete run.visible[l.id]
-                })
+                void onBoard(b,{id:'map.removeLayer',key:l.id})
                 update({ focus: '' })
               }}
             >
@@ -246,7 +238,7 @@ export function LayerFields({ l }: { l: Layer }) {
     </div>
   )
 }
-export function Index() {
+export function Index({inspectPoint,context,add}:{inspectPoint?:(id:string)=>void;context?:(e:React.MouseEvent,id:string)=>void;add?:()=>void}={}) {
   const { b, s, v, world, edit, r, focus, air, curtain, modal, connected, paused, confirmed, revision } = useDesk(),
     [q, set] = useState('')
   const layers = layerList(v, r),
@@ -256,8 +248,8 @@ export function Index() {
   const all: [string, (Point | Layer)[]][] = [
     ['Туман войны', layers.filter((l) => l.kind === 'fog')],
     ['Рисунки', layers.filter((l) => l.kind === 'ink')],
-    ['Фигуры', v.points.filter((p) => !!p.actor)],
-    ['Точки и переходы', v.points.filter((p) => !p.actor)],
+    ['Фигуры', v.points.filter((p) => p.actor||p.token)],
+    ['Точки', v.points.filter((p) => !p.actor&&!p.to&&!p.token)],['Переходы',v.points.filter(p=>p.to)],
   ]
   return (
     <div className="outliner stack pad">
@@ -269,8 +261,8 @@ export function Index() {
             </option>
           ))}
         </select>
-        {edit && (
-          <Btn icon={Plus} onClick={() => open('point')}>
+        {(edit||add) && (
+          <Btn icon={Plus} onClick={add??(()=>open('point'))}>
             Точка
           </Btn>
         )}
@@ -287,9 +279,7 @@ export function Index() {
           icon={Grid2x2}
           title="Сетка"
           onClick={() => {
-            change((b) => {
-              active(b).v.grid = !v.grid
-            })
+            void onBoard(b,{id:'map.grid',mesh:gridOf(v),enabled:!v.grid})
           }}
         />
       </div>
@@ -331,14 +321,14 @@ export function Index() {
                   : x.to
                     ? ArrowRight
                     : MapPin
-              const inspect = () => (isLayer ? update({ focus: x.id }) : open('point', x.id))
+              const inspect = () => inspectPoint?inspectPoint(x.id):(isLayer ? update({ focus: x.id }) : open('point', x.id))
               return (
                 <div
                   key={x.id}
                   className={'branch ' + (selected ? 'selected' : '')}
                   onContextMenu={(e) => {
                     e.preventDefault()
-                    inspect()
+                    if(context)context(e,x.id);else inspect()
                   }}
                 >
                   <div className="row">

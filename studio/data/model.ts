@@ -55,6 +55,8 @@ export type Point = Pos & {
   collection?: string
   collectionId?: string
   tags: string[]
+  token?: boolean
+  image?: string
   actor?: string
   to?: string
   visible: boolean
@@ -72,7 +74,11 @@ export type Layer = Geometry & {
 export type Composition =
   | { id: string; kind: 'map' | 'cast' | 'asset' | 'blank'; asset?: string; fill?: boolean }
   | { id: string; axis: 'x' | 'y'; ratio: number; a: Composition; b: Composition }
+export type Grid = { type:'square'|'flat'|'pointy'; size:number; x:number; y:number; color:string; opacity:number; width:number; snap:boolean; players:boolean }
+export type Labels = { name:boolean; hp:boolean; bar:boolean; states:boolean }
 export type View = {
+  mesh?:Grid
+  labels?:{master:Labels; players:Labels}
   layers?: Layer[]
   id: string
   name: string
@@ -120,6 +126,7 @@ export type Asset = {
   folderId?: string
   parents?: string[]
   tags?: string[]
+  revision?:string
   binary?: Blob
   private?: boolean
 }
@@ -146,6 +153,7 @@ export type Run = {
   name: string
   scene: string
   marks: Record<string, string>
+  conditions?: Record<string,string>
   hp: Record<string, number>
   positions: Record<string, Pos>
   visible: Record<string, boolean>

@@ -6,6 +6,7 @@ declare module '*.ogg' {
   const url: string
   export default url
 }
+declare const __ZIP_WORKER__:string
 declare const __VERSION__: string
 interface Window {
   studioOutput?: {

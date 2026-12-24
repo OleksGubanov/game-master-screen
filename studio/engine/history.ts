@@ -117,7 +117,7 @@ export function removing(redo:boolean) {
   const step=(redo?future:past).at(-1)
   if(!step)return []
   const from=redo?step.before:step.after, to=redo?step.after:step.before
-  if(from.world.assets.length<=to.world.assets.length)return []
-  const keep=new Set(to.world.assets.map(a=>a.id))
-  return from.world.assets.filter(a=>!keep.has(a.id))
+  if(from.world.assets===to.world.assets)return []
+  const keep=new Map(to.world.assets.map(a=>[a.id,a.src]))
+  return from.world.assets.filter(a=>keep.get(a.id)!==a.src)
 }

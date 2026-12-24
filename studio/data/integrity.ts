@@ -67,7 +67,7 @@ export function checkLinks({ world, desk, runs, current, mix }: Book) {
   for (const a of world.assets) {
     if (
       a.binary !== undefined &&
-      (!(a.binary instanceof Blob) || a.kind !== 'audio' || !/^audio\/[\w.+-]+$/i.test(a.binary.type))
+      (!(a.binary instanceof Blob) || a.kind === 'image' || !a.binary.type.startsWith(a.kind+'/') || !/^(audio|video)\/[\w.+-]+$/i.test(a.binary.type))
     )
       reject('binary')
     if (!a.binary && a.src && !a.src.startsWith('data:' + a.kind + '/')) reject('media-type')
@@ -110,6 +110,7 @@ export function checkLinks({ world, desk, runs, current, mix }: Book) {
     for (const v of scene.views) {
       resource(v.image, 'image')
       for (const p of v.points) {
+        resource(p.image || "", "image")
         if (p.actor && !actors.has(p.actor)) warnings.add('missing-actor')
         if (p.to && !scene.views.some((view) => view.id === p.to)) warnings.add('missing-view')
       }

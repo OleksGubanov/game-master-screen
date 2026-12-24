@@ -51,5 +51,5 @@ export function moveToken(book: Book, id: string, pos: Pos, author: boolean) {
     point.x = pos.x
     point.y = pos.y
     delete r.positions[id]
-  } else if (point.actor) r.positions[id] = pos
+  } else r.positions[id] = pos
 }

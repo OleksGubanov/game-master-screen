@@ -1,3 +1,18 @@
+import {defaults} from './board'
+import type {Grid, View, Point, Run, Actor} from '../data/model'
+export type Badge={name?:string;hp?:string;bar?:number;states?:string}
+export function badge(v:View,r:Run,p:Point,a:Actor|undefined,side:'master'|'players'){
+ const flags=(v.labels??defaults)[side]
+ const result:Badge={}
+ if(flags.name) result.name=a?.name||p.name
+ if(a){
+ const hp=r.hp[a.id]??a.hp
+ if(flags.hp)result.hp=hp+' / '+a.hp
+ if(flags.bar)result.bar=hp/a.hp
+ if(flags.states&&r.conditions?.[a.id])result.states=r.conditions[a.id]
+ }
+ return Object.keys(result).length?result:undefined
+}
 import { inside, masks, layerList, geometry, revealed } from './layers'
 import {
   active,
@@ -18,7 +33,7 @@ export type Frame = {
   title: string
   src: string
   roster: PublicActor[]
-  tokens: (Pos & { photo: string; point: string })[]
+  tokens: (Pos & { photo: string; point: string; badge?:Badge })[]
   fog: Geometry[]
   ink: (Geometry & { color: string })[]
   plan?: Composition
@@ -29,6 +44,7 @@ export type Frame = {
   follow: boolean
   fill: boolean
   grid: boolean
+  mesh?:Grid
 }
 export function still(kind: Frame['kind'], title: string, src = '', source = ''): Frame {
   return {
@@ -59,7 +75,8 @@ export function project(b: Book): Frame {
     .filter((x) => x.kind === 'ink' && revealed(x, r))
     .map((x) => ({ ...geometry(x), color: x.color }))
   f.fill = b.output.fill
-  f.grid = v.grid
+  f.grid = v.mesh?.players ?? v.grid
+  if(f.grid && v.mesh) f.mesh={...v.mesh,snap:false}
   f.follow = b.output.follow
   f.camera = f.follow ? cam : home
   for (const p of v.points) {
@@ -67,7 +84,8 @@ export function project(b: Book): Frame {
     if (!visible(p, r) || (p.actor && !a)) continue
     const { x, y } = locate(p, r)
     if (f.fog.some((zone) => inside({ x, y }, zone))) continue
-    f.tokens.push({ x, y, point: p.id, photo: a ? url(a.photo) : '' })
+    const label=badge(v,r,p,a,'players')
+    f.tokens.push({ x, y, point: p.id, photo: url(a?.photo || p.image || ''), ...(label?{badge:label}:{}) })
     if (a && b.output.roster) f.roster.push({ name: a.name, photo: url(a.photo) })
   }
 
@@ -139,14 +157,14 @@ export function permitted(picture: Frame, permissions: Frame) {
   const includes = (items: PublicActor[], allowed: PublicActor[]) =>
     items.every((a) => allowed.some((x) => a.name === x.name && a.photo === x.photo))
   return (
-    picture.src === permissions.src &&
+    picture.src === permissions.src && (!picture.grid||permissions.grid) &&
     permissions.fog.every((mask) =>
       picture.fog.some(
         (old) => mask.shape === old.shape && JSON.stringify(mask.path) === JSON.stringify(old.path),
       ),
     ) &&
     picture.tokens.every((t) =>
-      permissions.tokens.some((x) => x.point === t.point && x.photo === t.photo),
+      permissions.tokens.some((x) => x.point === t.point && x.photo === t.photo && JSON.stringify(x.badge)===JSON.stringify(t.badge)),
     ) &&
     picture.ink.every((line) =>
       permissions.ink.some((x) => x.shape === line.shape && x.path === line.path),
@@ -168,6 +186,7 @@ export function affected(old: Book, b: Book, frame: Frame) {
     const before=allowedFiles(old), after=allowedFiles(b)
     const referenced=new Set([frame.source,frame.background,...(frame.plan?zones(frame.plan).map(z=>z.asset):[])])
     if(frame.kind==='map')for(const a of b.world.actors)referenced.add(a.photo)
+    if(frame.kind==='map')for(const s of b.world.scenes)for(const v of s.views)if(v.id===frame.source)for(const p of v.points)referenced.add(p.image)
     for(const id of referenced)if(id && before.get(id)!==after.get(id))return true
   }
   if (frame.kind !== 'map') return false
@@ -185,6 +204,7 @@ export function affected(old: Book, b: Book, frame: Frame) {
     return true
   const view = scene.views.find((x) => x.id === frame.source)!
   if (
+    (view.labels && (prior.hp!==r.hp || prior.conditions!==r.conditions) && (view.labels.players.hp || view.labels.players.bar || view.labels.players.states)) ||
     view !== was?.views.find((x) => x.id === frame.source) ||
     prior.layers?.[view.id] !== r.layers?.[view.id]
   )

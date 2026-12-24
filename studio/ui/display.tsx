@@ -22,7 +22,9 @@ import {
   PanelsTopLeft,
   History,
 } from 'lucide-react'
-import { allowed, channel, clamp, type Camera, type Pos } from '../data/model'
+import {Net,TokenLabel} from './grid'
+import type {Grid} from '../data/model'
+import { allowed, channel, type Camera, type Pos } from '../data/model'
 import { project, refresh, hasMap, type Frame } from '../engine/frame'
 import { change, hide, get, open, say, update, useDesk, prepareFile } from '../engine/session'
 import { Mosaic, Composer } from './composer'
@@ -81,13 +83,13 @@ export function Plane({
   src,
   cam,
   fill,
-  grid,
+  grid, mesh,
   children,
 }: {
   src: string
   cam: Camera
   fill: boolean
-  grid: boolean
+  grid: boolean; mesh?:Grid
   children?: ReactNode
 }) {
   const { ref, w, h } = useSize(),
@@ -96,7 +98,7 @@ export function Plane({
     W = base * aspect,
     H = base
   const offset = (a: number, b: number, c: number) =>
-    b <= a ? (a - b) / 2 : clamp(a / 2 - c * b, a - b, 0)
+    a/2-c*b
   return (
     <div className="plane" ref={ref}>
       <div
@@ -111,7 +113,7 @@ export function Plane({
             src={src}
           />
         )}
-        {grid && <div className="net" />}
+        {grid && (mesh?<Net g={mesh} aspect={aspect}/>:<div className="net"/>)}
         {children}
       </div>
     </div>
@@ -156,11 +158,11 @@ export function Picture({
                   }}
                 />
               ) : (
-                <Plane src={f.src} cam={f.camera} fill={f.fill} grid={f.grid}>
+                <Plane src={f.src} cam={f.camera} fill={f.fill} grid={f.grid} mesh={f.mesh}>
                   <Drawings lines={f.ink} />
                   {f.tokens.map((t, i) => (
                     <div key={i} className={'publicToken ' + (!t.photo ? 'ring' : '')} style={place(t)}>
-                      {t.photo && <img src={t.photo} />}
+                      {t.photo && <img src={t.photo} />}<TokenLabel data={t.badge}/>
                     </div>
                   ))}
                   {pulse.map((p, i) => (

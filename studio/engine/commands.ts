@@ -1,3 +1,4 @@
+import {prepareBoard,type BoardEdit} from './board'
 import { removing } from './history'
 import { usage, prepareResource, type ResourceEdit } from './resources'
 import { active, allowed, type Book, type Composition } from '../data/model'
@@ -44,7 +45,10 @@ export const sendFrame = (b: Book, source: Source) =>
   execute({ id: 'screen.publish', ...locationOf(b), source })
 
 type ResourceId = ResourceEdit['id']
+type BoardId=BoardEdit['id']
 type ParametersById = {
+ [K in BoardId]: Location & Omit<Extract<BoardEdit,{id:K}>,'id'>
+} & {
   [K in ResourceId]: Location & Omit<Extract<ResourceEdit,{id:K}>,'id'>
 } & {
   'actor.adjustHP': Location & { actor: string; delta: number }
@@ -142,7 +146,30 @@ export function organize(b:Book,edit:ResourceEdit){
   return execute({...locationOf(b),...edit})
 }
 
+function board<K extends BoardId>(title:string,history:'push'|'none'='push'):Definition<K>{
+ return {title,hint:title+' на текущей карте',scope:'master',save:'auto',history,screen:'sync',
+ prepare:({b,edit},cmd)=>{
+ const editCmd=cmd as BoardEdit
+ const mutation=prepareBoard(b,edit,editCmd)
+ if(typeof mutation==='string')return mutation
+ const previous=editCmd.id==='map.saveLayer' && layerList(active(b).v,active(b).r).find(l=>l.id===editCmd.layer.id)
+ const rename=previous && editCmd.id==='map.saveLayer' && previous.name!==editCmd.layer.name && previous.path===editCmd.layer.path
+ return ()=>change(mutation,history==='push'&&!rename)
+ }}
+}
+export const onBoard=(b:Book,cmd:BoardEdit)=>execute({...locationOf(b),...cmd})
 export const commands: { readonly [K in Id]: Definition<K> } = {
+  'map.savePoint':board('Сохранить объект'),
+  'map.removePoint':board('Убрать с карты'),
+  'map.saveLayer':board('Сохранить контур'),
+  'map.removeLayer':board('Удалить контур'),
+  'map.grid':board('Настроить сетку'),
+  'map.labels':board('Подписи фигур'),
+  'map.follow':board('Передавать мой вид'),
+  'map.rename':board('Название карты','none'),
+  'map.newView':board('Создать вид'),
+  'map.addTag':board('Тег карты'),
+  'actor.conditions':board('Состояние персонажа'),
   'asset.import':resource('Импортировать ресурсы'),
   'asset.move':resource('Переместить ресурсы'),
   'asset.rename':resource('Изменить название файла','none'),
@@ -150,6 +177,7 @@ export const commands: { readonly [K in Id]: Definition<K> } = {
   'asset.delete':resource('Удалить свободные ресурсы'),
   'asset.link':resource('Назначить ресурс'),
   'category.save':resource('Сохранить категорию'),
+  'folder.remove':resource('Удалить дерево или перенести содержимое'),
   'folder.save':resource('Сохранить папку'),
   'tag.save':resource('Сохранить тег'),
   'definition.delete':resource('Удалить определение или пустую папку'),
@@ -194,7 +222,7 @@ export const commands: { readonly [K in Id]: Definition<K> } = {
     prepare: ({ b, edit }, cmd) => {
       const { v, party } = active(b)
       const point = v.points.find((p) => p.id === cmd.point)
-      if (!point || cmd.author !== edit || (!edit && !party.some((a) => a.id === point.actor)))
+      if (!point || cmd.author !== edit || (!edit && point.actor && !party.some((a) => a.id === point.actor)))
         return 'Цель или режим изменились'
       if (![cmd.x, cmd.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) return 'Точка вне карты'
       return () => change((book) => moveToken(book, cmd.point, { x: cmd.x, y: cmd.y }, edit))

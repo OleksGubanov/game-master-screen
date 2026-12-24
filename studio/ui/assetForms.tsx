@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { X, Plus, Check, Trash2, ChevronRight, Pencil } from 'lucide-react'
 import { uid, type Book } from '../data/model'
 import {
-  byId,
+  included,trail,byId,
   fold,
   format,
   kinds,
@@ -18,7 +18,7 @@ import {
   type Category,
 } from '../data/catalog'
 import { organize } from '../engine/commands'
-import { consequences, type ResourceEdit } from '../engine/resources'
+import { folderImpact,consequences, type ResourceEdit } from '../engine/resources'
 import { useDesk } from '../engine/session'
 import { Btn } from './parts'
 import { Routing } from './library'
@@ -28,15 +28,17 @@ export function Sheet({
   title,
   close,
   children,
-  wide = false,
-}: Close & { title: string; children: ReactNode; wide?: boolean }) {
+  wide = false, inline=false,
+}: Close & { title: string; children: ReactNode; wide?: boolean;inline?:boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { toast } = useDesk()
   useEffect(() => {
+    if(inline)return
     const el = ref.current!
     el.showModal()
     return () => el.close()
-  }, [])
+  }, [inline])
+  if(inline)return <div className="stack"><b>{title}</b>{children}</div>
   return createPortal(
     <dialog
       className={'amSheet ' + (wide ? 'amWide' : '')}
@@ -83,7 +85,7 @@ export function FolderSelect({
     <select aria-label="Папка назначения" value={value} onChange={(e) => set(e.target.value)}>
       <option value="">Корень проекта</option>
       {c.folders
-        .filter((f) => f.id !== exclude)
+        .filter((f) => !trail(c,f.id).some(x=>x.id===exclude))
         .map((f) => (
           <option key={f.id} value={f.id}>
             {pathOf(c, f.id)}
@@ -93,22 +95,38 @@ export function FolderSelect({
   )
 }
 function Remove({ kind, id, close }: Close & { kind: 'folder' | 'category' | 'tag'; id: string }) {
-  const { b } = useDesk(),
-    [armed, arm] = useState(false)
+  const ctx=useDesk(),{b}=ctx
+  const [dest,choose]=useState(byId(b.world.catalog.folders,id)?.parent??'')
+  const [armed, arm] = useState(false)
   if (!armed)
     return (
       <Btn icon={Trash2} className="danger" onClick={() => arm(true)}>
         Удалить
       </Btn>
     )
+  if(kind==='folder'){
+    const impact=folderImpact(ctx,id),keep=folderImpact(ctx,id,true)
+    async function remove(destination?:string){
+      if((await organize(b,{id:'folder.remove',key:id,destination})).status==='ok')close()
+    }
+    return <div className="stack">
+    <b>Подпапок · {impact.folders.length-1} · ресурсов · {impact.files.length}</b>
+    <small>При удалении дерева исчезнут все вложенные файлы и папки. Можно отменить одним шагом.</small>
+    {!!impact.views.length&&<small>Проверьте фильтры · {impact.views.map(x=>x.name).join(', ')}</small>}
+    {impact.blocked.length>0&&<small>Удаление заблокировано · {impact.blocked.join(', ')}</small>}
+    <Btn className="danger" disabled={!!impact.blocked.length} onClick={()=>remove()}>Удалить с содержимым</Btn>
+    {keep.blocked.length?<small>Для переноса снимите связи папки · {keep.blocked.join(', ')}</small>:<>
+    <small>Сохранить вложенные папки и файлы, перенести их в</small>
+    <FolderSelect value={dest} set={choose} exclude={id}/>
+    <Btn onClick={()=>remove(dest)}>Перенести и удалить папку</Btn></>}
+    <Btn onClick={()=>arm(false)}>Отмена</Btn></div>
+  }
   const { files, views, ids } = consequences(b, kind, id)
   return (
     <div className="stack">
       <div>
         Затронуто ресурсов · {files.length}.{' '}
-        {kind === 'folder'
-          ? 'Можно удалить только свободную пустую папку.'
-          : 'Будут сняты теги (' + ids.length + '). Файлы останутся.'}
+        Будут сняты теги ({ids.length}). Файлы останутся.
       </div>
       {!!views.length && <small>Потребуют замены условия · {views.map((x) => x.name).join(', ')}</small>}
       <Btn
@@ -249,7 +267,7 @@ export function TagPicker({
     </>
   )
 }
-export function Definitions({ ids, close }: Close & { ids: string[] }) {
+export function Definitions({ ids, close,inline=false }: Close & { ids: string[];inline?:boolean }) {
   const {
     b,
     world: { catalog: c, assets },
@@ -266,7 +284,7 @@ export function Definitions({ ids, close }: Close & { ids: string[] }) {
   if (edit) {
     const tag = 'category' in edit
     return (
-      <Sheet title={tag ? 'Тег' : 'Категория'} close={() => set(undefined)}>
+      <Sheet inline={inline} title={tag ? 'Тег' : 'Категория'} close={() => set(undefined)}>
         <input
           autoFocus
           aria-label="Название"
@@ -313,12 +331,13 @@ export function Definitions({ ids, close }: Close & { ids: string[] }) {
         >
           Сохранить
         </Btn>
+        {inline&&<Btn onClick={()=>set(undefined)}>Назад</Btn>}
         {!create && <Remove kind={tag ? 'tag' : 'category'} id={edit.id} close={() => set(undefined)} />}
       </Sheet>
     )
   }
   return (
-    <Sheet title={ids.length ? 'Теги выделения · ' + ids.length : 'Категории и теги'} close={close}>
+    <Sheet inline={inline} title={ids.length ? 'Теги выделения · ' + ids.length : 'Категории и теги'} close={close}>
       {!!ids.length && (
         <>
           <TagPicker
@@ -480,7 +499,9 @@ export function ShelfForm({
       <Btn icon={Plus} className="subtle" onClick={() => set({ ...s, rules: [...s.rules, [fresh()]] })}>
         {s.rules.length ? 'ИЛИ' : 'Добавить условие'}
       </Btn>
-      <h4>Как группировать</h4>
+      <b>Найдено · {b.world.assets.filter(a=>included(b.world.catalog,a,s.rules)).length}</b>
+      <h4>Как организовать результаты</h4>
+      {s.rules.length>0&&s.group!=='flat'&&s.group!=='rules'&&<label><input type="checkbox" checked={!!s.byRule} onChange={()=>set({...s,byRule:!s.byRule})}/> Раздел для каждой группы условий</label>}
       <select
         aria-label="Группировка"
         value={s.group}

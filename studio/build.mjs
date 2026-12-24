@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
 const pkg = JSON.parse(readFileSync('package.json'))
 const dir = 'dist/studio/'
 mkdirSync(dir, { recursive: true })
+const worker=await build({entryPoints:['studio/data/worker.ts'],write:false,bundle:true,minify:true})
 const { outputFiles } = await build({
   entryPoints: ['studio/main.tsx'],
   outdir: 'dist',
@@ -15,7 +16,7 @@ const { outputFiles } = await build({
   target: 'chrome120',
   jsx: 'automatic',
   loader: { '.ogg': 'dataurl', '.webp': 'dataurl', '.woff2': 'dataurl' },
-  define: { 'process.env.NODE_ENV': '"production"', __VERSION__: JSON.stringify(pkg.version) },
+  define: { __ZIP_WORKER__:JSON.stringify(worker.outputFiles[0].text), 'process.env.NODE_ENV': '"production"', __VERSION__: JSON.stringify(pkg.version) },
 })
 const content = (ext) => outputFiles.find((f) => f.path.endsWith(ext)).text
 const licenses = [
@@ -33,7 +34,7 @@ const licenses = [
   .join('\n\n')
 writeFileSync(
   dir + 'index.html',
-  `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data: blob:; object-src 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма · Студия ${pkg.version}</title><style>${content('.css')}</style></head><body><div id="root"></div><script>${content('.js').replace(/<\/script/gi, '<\\/script')}</script><!--${licenses.replaceAll('--', '—')}--></body></html>`,
+  `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; worker-src blob:; connect-src https: data:; font-src data:; media-src data: blob:; object-src 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ширма · Студия ${pkg.version}</title><style>${content('.css')}</style></head><body><div id="root"></div><script>${content('.js').replace(/<\/script/gi, '<\\/script')}</script><!--${licenses.replaceAll('--', '—')}--></body></html>`,
 )
 writeFileSync(
   dir + 'package.json',

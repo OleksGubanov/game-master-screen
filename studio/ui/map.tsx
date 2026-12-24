@@ -1,5 +1,13 @@
+import {useMenu,usePanels,type Item} from './editor'
+import {gridOf,snap} from '../engine/grid'
+import {TokenLabel,GridFields} from './grid'
+import {badge} from '../engine/frame'
+import {Health,placementOptions,PlacementFields,ViewSettings,kinds,type Placement,copyPoint} from './tokenFields'
+import {ActorCard} from './party'
+import {onBoard} from '../engine/commands'
+import {Users,CirclePlus} from 'lucide-react'
 import { organize, execute, locationOf, sendFrame, visibilityCommand } from '../engine/commands'
-import { registerMap } from '../shortcuts'
+import { registerEditor } from '../shortcuts'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   MapPin,
@@ -29,7 +37,7 @@ import {
   clamp,
   locate,
   visible,
-  makeView,
+
   uid,
   home,
   type Pos,
@@ -38,7 +46,7 @@ import {
   type Shape,
 } from '../data/model'
 import {
-  change,
+
   journal,
   flash,
   open,
@@ -53,7 +61,7 @@ import { Plane, place } from './display'
 import { hasMap } from '../engine/frame'
 import { masks, bounds, layerList, revealed, movePath, inside } from '../engine/layers'
 import { ShapePath } from './shapes'
-import { Group, LayerEye, mutateLayer, tones } from './outline'
+import { Index,LayerFields, Group, LayerEye, mutateLayer, tones } from './outline'
 export { Actions, Index } from './outline'
 const shapes = {
   rect: 'Рамка',
@@ -64,7 +72,7 @@ const shapes = {
   arrow: 'Стрелка',
 }
 const picks = { box: 'Рамка', lasso: 'Лассо', circle: 'Круг' }
-type Tool = 'hand' | 'point' | 'ink' | 'fog' | keyof typeof picks
+type Tool = Placement | 'pan'|'hand' | 'point' | 'ink' | 'fog' | keyof typeof picks
 type Drag = {
   start: Pos
   last: Pos
@@ -73,9 +81,10 @@ type Drag = {
   base: Pos
   trail: Pos[]
   layer?: Layer
+  pan:boolean
   vertex: number
 }
-const pointAt = (e: PointerEvent, d: DOMRect) => ({
+const pointAt = (e: React.MouseEvent, d: DOMRect) => ({
   x: clamp((e.clientX - d.left) / d.width),
   y: clamp((e.clientY - d.top) / d.height),
 })
@@ -99,7 +108,7 @@ export function MapArea() {
   return <Board key={[world.id, r.id, v.id].join(':')} />
 }
 function Board() {
-  const { s, v, cam, world, r, focus, edit, air, curtain, b, connected, confirmed, revision } = useDesk(),
+  const { s, v, cam, world, r, focus, edit, paused, air, curtain, b, connected, confirmed, revision } = useDesk(),
     src = asset(world, v.image)?.src || ''
   const [tool, choose] = useState<Tool>('hand'),
     [drag, move] = useState<Drag>(),
@@ -116,10 +125,89 @@ function Board() {
     selected = layers.find((l) => l.id === focus),
     live = hasMap(air, v.id) && !curtain
   const canMove = (l: Layer) => edit || !v.layers?.some((x) => x.id === l.id)
+  const panels=usePanels(world.id,['Объекты','Свойства','Сетка','Вид'])
+  const menu=useMenu()
+  const [choice,pick]=useState('')
+  const [cursor,hover]=useState<Pos>()
+  const [sheet,showSheet]=useState('')
+  const grid=gridOf(v)
+  const placing=tool in kinds?tool as Placement:undefined
+  const options=placementOptions(v,active(b).party,s.views)
+  const value=choice||(placing==='actor'?options.actors[0]?.id:placing==='door'?options.views[0]?.id:'')||''
+  const selectedPoint=v.points.find(p=>p.id===focus||p.actor===focus)
+  const showTree=()=>panels.show('Объекты')
+  function inspect(id:string,actor=''){
+    update({focus:id})
+    showSheet(actor)
+    panels.show('Свойства')
+  }
+  function placeObject(kind:Placement,position:Pos,ref:string){
+    if((kind==='actor'||kind==='door')&&!ref)return say('Сначала выберите цель')
+    const id=uid()
+    const name=(kind==='actor'?world.actors.find(x=>x.id===ref):kind==='door'?s.views.find(x=>x.id===ref):asset(world,ref))?.name||kinds[kind]
+    const point:Point={id,name,...position,tags:[],note:'',visible:false,
+      token:kind==='token',actor:kind==='actor'?ref:undefined,image:kind==='token'&&ref?ref:undefined,to:kind==='door'?ref:undefined}
+    void onBoard(b,{id:'map.savePoint',create:true,point}).then(result=>{
+      if(result.status==='ok'){set('hand');inspect(id)}
+    })
+  }
+  function center(key:string){
+    const p=v.points.find(p=>p.id===key)
+    const l=layers.find(l=>l.id===key)
+    if(p){const {x,y}=locate(p,r);setCamera({x,y,zoom:Math.max(cam.zoom,1.6)})}
+    else if(l){const {cx:x,cy:y}=bounds(l.path);setCamera({x,y,zoom:Math.max(cam.zoom,1.45)})}
+  }
+  function addItems(pos?:Pos):Item[]{
+   return (Object.keys(kinds) as Placement[]).map((k,i)=>({label:kinds[k],key:['P','K','I','J'][i],run:()=>{
+    if(pos&&k==='point')placeObject(k,pos,'')
+    else set(k)
+   }}))
+  }
+  function objectItems(key:string):Item[]{
+   const p=v.points.find(x=>x.id===key)
+   const l=layers.find(x=>x.id===key)
+   if(!p&&!l)return addItems()
+   const items:Item[]=[{label:'Свойства',run:()=>inspect(key)},{label:'К объекту',key:'F',run:()=>center(key)}]
+   const actor=p?.actor
+   if(actor)items.push({label:'Лист персонажа',run:()=>inspect(key,actor)},{label:'Здоровье и состояния',run:()=>inspect(key)})
+   if(p?.to)items.push({label:'Открыть переход',run:()=>view(p.to!)})
+   const on=p?visible(p,r):revealed(l!,r)
+   items.push({label:l?.kind==='fog'?(on?'Закрыть туманом':'Открыть участок'):on?'Скрыть у игроков':'Показать игрокам',key:'H',run:()=>execute(visibilityCommand(b,[key]))})
+   if(p){
+    items.push({label:'Мигнуть игрокам',disabled:!live||paused||!air?.tokens.some(t=>t.point===key),run:()=>flash([key])})
+    if(!actor)items.push({label:'Дублировать',run:()=>onBoard(b,{id:'map.savePoint',point:copyPoint(p,locate(p,r),uid()),create:true})})
+    items.push({label:actor?'Убрать с карты':'Удалить объект',run:()=>onBoard(b,{id:'map.removePoint',key})})
+   }else if(l&&canMove(l)){
+    items.push({label:'Дублировать',run:()=>onBoard(b,{id:'map.saveLayer',create:true,layer:{...l,id:uid(),shortcut:undefined,name:l.name+' · 2',visible:false}})},
+    {label:'Удалить контур',run:()=>onBoard(b,{id:'map.removeLayer',key})})
+   }
+   return items
+  }
+  function context(e:React.MouseEvent,key:string){
+    update({focus:key})
+    menu.show(e,objectItems(key))
+  }
+  const target=selectedPoint?.id||selected?.id||''
+  const shortcuts:Record<string,Tool>={KeyP:'actor',KeyK:'token',KeyI:'point',KeyJ:'door',KeyD:'ink',KeyG:'fog',KeyV:'hand',KeyM:'pan'}
+  function zoom(z:number,e?:React.WheelEvent){
+   const zoom=clamp(z,.01,8)
+   const box=map.current?.querySelector('.surface')?.getBoundingClientRect()
+   if(!e||!box)return setCamera({...cam,zoom})
+   const x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height
+   setCamera({x:x-(x-cam.x)*cam.zoom/zoom,y:y-(y-cam.y)*cam.zoom/zoom,zoom})
+  }
+  const viewItems:Item[]=[
+   {label:'Вписать карту',key:'Home',run:()=>setCamera(home)},
+   {label:'Масштаб 100%',run:()=>zoom(1)},
+   {label:'Центр карты',run:()=>setCamera({...home,zoom:cam.zoom})},
+   {label:'К выделению',key:'F',disabled:!target,run:()=>center(target)},
+   {label:'Объекты',key:'Alt+T',run:showTree},
+   {label:'Сетка',run:()=>panels.show('Сетка')},
+   {label:'Вид игроков',run:()=>panels.show('Вид')}]
   function set(t: Tool) {
     move(undefined)
     add([])
-    choose(t)
+    pick("");hover(undefined);choose(t)
   }
   function create(path: Pos[]) {
     if (!valid(shape, path, tool === 'fog')) return say('Добавьте точки для контура')
@@ -135,11 +223,7 @@ function Board() {
       visible: tool === 'ink' && !edit,
       color,
     }
-    change((b) => {
-      const { v, r } = active(b)
-      const list = edit ? (v.layers ??= []) : ((r.layers ??= {})[v.id] ??= [])
-      list.push(l)
-    })
+    void onBoard(b,{id:'map.saveLayer',layer:l,create:true})
     update({ focus: l.id })
     set('hand')
   }
@@ -148,7 +232,7 @@ function Board() {
       select([])
       update({ focus: '' })
     }
-    return registerMap(map.current!, (code) => {
+    return registerEditor(map.current!, (code) => {
       if (code === 'Escape' && (tool !== 'hand' || drag || group.length || focus))
         return () => {
           set('hand')
@@ -157,6 +241,13 @@ function Board() {
       if (code === 'Enter' && poly.length) return () => create(poly)
       if (code === 'Backspace' && poly.length) return () => add(poly.slice(0, -1))
       if (drag || poly.length) return
+      if(code==='KeyN')return panels.toggle
+      if(code==='KeyT')return panels.tools
+      if(code==='Tree')return showTree
+      if(code==='Home')return ()=>setCamera(home)
+      if(code==='KeyF'&&target)return ()=>center(target)
+      if(code==='KeyH'&&target)return ()=>execute(visibilityCommand(b,[target]))
+      if(shortcuts[code])return ()=>set(shortcuts[code])
       if (code === 'KeyA') return clearSelection
       if (code === 'KeyW')
         return () => set(tool === 'box' ? 'lasso' : tool === 'lasso' ? 'circle' : 'box')
@@ -169,13 +260,25 @@ function Board() {
     set('hand')
   }, [edit])
   function down(e: PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0 || drag) return
+    if (e.button>1 || drag) return
+    e.currentTarget.focus({preventScroll:true})
     const target = e.target as Element
     if (target.closest('.zoneButton,.addNode')) return
     const box = map.current!.querySelector('.surface')!.getBoundingClientRect()
+    if(e.button===1||tool==='pan'){
+     e.preventDefault()
+     const start={x:e.clientX,y:e.clientY}
+     e.currentTarget.setPointerCapture(e.pointerId)
+     move({start,last:start,box,id:'',trail:[],base:cam,vertex:-1,pan:true})
+     return
+    }
     if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)
       return
     const start = pointAt(e, box)
+    if(placing){
+      placeObject(placing,snap(grid,start,box.width/box.height),value)
+      return
+    }
     if (draw && shape === 'polygon') {
       if (
         poly.length >= 3 &&
@@ -192,7 +295,7 @@ function Board() {
         : undefined
     const vertex = Number(target.closest('[data-node]')?.getAttribute('data-node') ?? -1)
     e.currentTarget.setPointerCapture(e.pointerId)
-    move({ start, last: start, id, box, base: cam, trail: [start], layer, vertex })
+    move({ start, last: start, id, box, pan:false,base: cam, trail: [start], layer, vertex })
   }
   function sample(e: PointerEvent, d: Drag) {
     const p = pointAt(e, d.box)
@@ -208,15 +311,15 @@ function Board() {
     return { ...d, last: p, trail: trace ? [...d.trail, p] : d.trail }
   }
   function slide(e: PointerEvent) {
-    if (!drag) return
-    const d = sample(e, drag)
-    move(d)
-    if (!d.id && !d.layer && tool === 'hand' && cam.zoom > 1)
-      setCamera({
-        ...cam,
-        x: clamp(d.base.x + d.start.x - d.last.x),
-        y: clamp(d.base.y + d.start.y - d.last.y),
-      })
+    if(!drag){
+      if(poly.length)hover(pointAt(e,map.current!.querySelector('.surface')!.getBoundingClientRect()))
+      return
+    }
+    if(drag.pan){
+      setCamera({...cam,x:drag.base.x+(drag.start.x-e.clientX)/drag.box.width,y:drag.base.y+(drag.start.y-e.clientY)/drag.box.height})
+      return
+    }
+    move(sample(e,drag))
   }
   function trace(d: Drag) {
     if (tool === 'circle') {
@@ -231,6 +334,7 @@ function Board() {
   const picking = tool === 'circle' ? 'ellipse' : tool === 'lasso' ? 'polygon' : 'rect'
   function up(e: PointerEvent) {
     if (!drag) return
+    if(drag.pan){move(undefined);return}
     const d = sample(e, drag),
       { start, last: p, id, layer } = d
     const changed =
@@ -274,66 +378,46 @@ function Board() {
       )
       return
     }
-    if (tool === 'point' && edit) {
-      open('point', p.x + ',' + p.y)
-      set('hand')
-      return
-    }
     if (id) {
       const point = v.points.find((p) => p.id === id)
       if (!point) return say('Объект больше не существует')
       if (changed) {
-        if (!edit && !point.actor) return say('Для переноса улики включите правку')
-        void execute({ id: 'map.moveToken', ...locationOf(b), point: id, x: p.x, y: p.y, author: edit })
+        void execute({id:'map.moveToken',...locationOf(b),point:id,...snap(grid,p,d.box.width/d.box.height),author:edit})
         return
       }
-      update({ focus: point.actor || id })
-      if (point.actor) open('actor', point.actor)
-      else open('point', id)
+      update({focus:id})
+      showSheet('')
       return
     }
     select([])
     update({ focus: '' })
   }
-  const zoom = (z: number) => setCamera(z <= 1 ? home : { ...cam, zoom: clamp(z, 1, 8) })
   const ids = group.filter((id) => v.points.some((p) => p.id === id))
-  const showTree = () => {
-    const el = document.querySelector<HTMLInputElement>('[data-area=index] input[type=search]')
-    if (el) {
-      el.focus()
-      el.select()
-    } else open('outline')
-  }
   const mask = tool === 'fog'
   return (
-    <div className="column maparea">
-      <div className="row wrap toolbar">
-        <select
-          className="grow"
-          aria-label="Вид карты"
-          value={v.id}
-          onChange={(e) => view(e.target.value)}
-        >
-          {s.views.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
+    <div className="column maparea" ref={panels.root}>
+      {menu.menu}
+      {panels.title(<>
+       <Btn onClick={e=>menu.show(e,viewItems)}>Вид</Btn>
+       <Btn onClick={e=>menu.show(e,[...Object.entries(picks).map(([k,label],i)=>({label,key:['B','L','C'][i],run:()=>set(k as Tool)})),{label:'Снять выбор',key:'A',run:()=>{select([]);update({focus:''})}}])}>Выбор</Btn>
+       <Btn onClick={e=>menu.show(e,addItems())}>Добавить</Btn>
+       <Btn disabled={!target} onClick={e=>menu.show(e,objectItems(target))}>Объект</Btn>
+      </>,true)}
+      <div className="row toolbar">
+        <select title={v.name} aria-label="Вид карты" value={v.id} onChange={e=>view(e.target.value)}>
+         {s.views.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
-        {edit && <Btn icon={PenLine} title="Виды и фон карты" onClick={() => open('view')} />}
-        <Btn icon={ListTree} title="Дерево карты · Alt+T" onClick={showTree}>
-          Объекты
-        </Btn>
-        <Btn
-          icon={Grid2x2}
-          title="Сетка"
-          aria-pressed={v.grid}
-          onClick={() => {
-            change((b) => {
-              active(b).v.grid = !v.grid
-            })
-          }}
-        />
+        <Btn icon={PenLine} title="Виды и фон карты" onClick={()=>inspect('')}/>
+        <Btn icon={ListTree} title="Дерево карты · Alt+T" onClick={showTree}/>
+        <Btn icon={Grid2x2} title="Параметры сетки" aria-pressed={v.grid} onClick={()=>panels.show('Сетка')}/>
+        <div className="grow"/>
+        <div className="row zoomBar">
+          <Btn icon={Minus} title="Отдалить" onClick={() => zoom(cam.zoom / 1.25)} />
+          <Btn title="Вся карта" onClick={() => setCamera(home)}>{Math.round(cam.zoom * 100)}%</Btn>
+          <Btn icon={Plus} title="Приблизить" onClick={() => zoom(cam.zoom * 1.25)} />
+        </div>
+        <Btn title="Передавать мой масштаб и центр игрокам" icon={Focus} aria-pressed={b.output.follow}
+         onClick={()=>onBoard(b,{id:'map.follow',value:!b.output.follow})}>Мой вид</Btn>
         <Btn
           icon={live ? Eye : EyeOff}
           aria-pressed={live}
@@ -397,7 +481,7 @@ function Board() {
           <Btn icon={X} title="Отмена" onClick={() => set('hand')} />
           <small>
             {shape === 'polygon'
-              ? 'Отметьте вершины и щёлкните первую или Enter'
+              ? 'Щелчок · вершина, Enter · замкнуть, Backspace · назад, Esc · отмена'
               : mask
                 ? 'Протяните контур для затемнения'
                 : edit
@@ -417,7 +501,20 @@ function Board() {
           <small>Shift + · Ctrl − · A сброс</small>
         </div>
       )}
-      <div
+      {placing&&<PlacementFields kind={placing} value={value} set={pick}/>}
+      <div className="editorRow">
+       <div className="toolRail" hidden={!panels.left}>
+        <Btn icon={MousePointer2} title="Курсор · V" aria-pressed={tool==='hand'} onClick={()=>set('hand')}>Курсор</Btn>
+        <Btn icon={Hand} title="Перемещать карту" aria-pressed={tool==='pan'} onClick={()=>set('pan')}>Вид</Btn>
+        <Btn icon={Focus} title="Выделение · W" aria-pressed={picker} onClick={()=>set(picker?'hand':'box')}>Группа</Btn>
+        <Btn icon={Users} title="Персонаж · P" aria-pressed={tool==='actor'} onClick={()=>set('actor')}>Герой</Btn>
+        <Btn icon={CirclePlus} title="Токен · K" aria-pressed={tool==='token'} onClick={()=>set('token')}>Токен</Btn>
+        <Btn icon={MapPin} title="Точка · I" aria-pressed={tool==='point'} onClick={()=>set('point')}>Точка</Btn>
+        <Btn icon={ArrowRight} title="Переход · J" aria-pressed={tool==='door'} onClick={()=>set('door')}>Переход</Btn>
+        <Btn icon={CloudFog} title="Туман войны · G" aria-pressed={mask} onClick={()=>set(mask?'hand':'fog')}>Туман</Btn>
+        <Btn icon={Pencil} title="Рисовать · D" aria-pressed={tool==='ink'} onClick={()=>set('ink')}>Рисовать</Btn>
+       </div>
+      <div tabIndex={0}
         className={'canvas ' + (tool === 'hand' ? '' : 'plot')}
         data-gesture={drag || poly.length ? true : undefined}
         ref={map}
@@ -425,7 +522,7 @@ function Board() {
         onPointerMove={slide}
         onPointerUp={up}
         onPointerCancel={() => move(undefined)}
-        onWheel={(e) => zoom(cam.zoom * Math.exp(-e.deltaY * 0.0018))}
+        onWheel={e=>{if(!drag)zoom(cam.zoom*Math.exp(-e.deltaY*.0018),e)}}
         onContextMenu={(e) => {
           e.preventDefault()
           const target = e.target as Element,
@@ -449,12 +546,15 @@ function Board() {
               })
             return
           }
-          if (id) open('point', id)
-          else if (l) update({ focus: l, modal: 'outline' })
-          else set('hand')
+          if(id||l)context(e,(id||l)!)
+          else {
+            const rect=map.current!.querySelector('.surface')!.getBoundingClientRect()
+            const pos=snap(grid,pointAt(e,rect),rect.width/rect.height)
+            menu.show(e,addItems(pos))
+          }
         }}
       >
-        <Plane src={src} cam={cam} fill={false} grid={v.grid}>
+        <Plane src={src} cam={cam} fill={false} grid={v.grid} mesh={grid}>
           <svg className="traces local" viewBox="0 0 1000 1000" preserveAspectRatio="none">
             {layers.map((l) => {
               const on = revealed(l, r),
@@ -481,14 +581,14 @@ function Board() {
                 </g>
               )
             })}
-            {drag && (draw || picker) && (
+            {drag && !drag.pan && (draw || picker) && (
               <g className="draftPath">
                 <ShapePath g={{ shape: draw ? shape : picking, path: trace(drag) }} closed={mask} />
               </g>
             )}
             {poly.length > 0 && (
               <g className="draftPath">
-                <ShapePath g={{ shape: 'polygon', path: poly }} />
+                <ShapePath g={{ shape: 'polygon', path: cursor?[...poly,cursor]:poly }} />
                 {poly.map((p, i) => (
                   <circle key={i} cx={p.x * 1000} cy={p.y * 1000} r={i ? 5 : 11} />
                 ))}
@@ -551,7 +651,7 @@ function Board() {
 
           {v.points.map((p, i) => {
             const a = world.actors.find((a) => a.id === p.actor),
-              photo = asset(world, a?.photo || '')?.src
+              photo = asset(world, a?.photo || p.image || '')?.src
             if (a && !(r.cast?.[s.id] ?? s.actors).includes(a.id)) return null
             const on = visible(p, r)
             return (
@@ -564,13 +664,14 @@ function Board() {
                   (focus === p.id || focus === a?.id || ids.includes(p.id) ? 'selected ' : '') +
                   (on ? 'shown' : 'hidden')
                 }
-                style={place(drag?.id === p.id && (edit || a) ? drag.last : locate(p, r))}
+                style={place(drag?.id === p.id ? drag.last : locate(p, r))}
                 title={(a?.name || p.name) + ' · ' + (on ? 'виден' : 'скрыт') + ' · ПКМ для свойств'}
-                onClick={(e) => {
-                  if (!e.detail) open('point', p.id)
+                onDoubleClick={()=>inspect(p.id)} onClick={(e) => {
+                  if (!e.detail) inspect(p.id)
                 }}
               >
                 {photo ? <img src={photo} draggable={false} /> : p.to ? <ArrowRight size={18} /> : i + 1}
+                {(a||p.token)&&<TokenLabel data={badge(v,r,p,a,"master")}/>}
                 {!on && <EyeOff size={12} />}
               </button>
             )
@@ -583,63 +684,21 @@ function Board() {
             icon={Plus}
             onClick={() => {
               update({ edit: true })
-              open('view')
+              inspect('')
             }}
           >
             Выбрать карту
           </Btn>
         </div>
       )}
-      <div className="row foot wrap mapControls">
-        <Btn
-          icon={Hand}
-          title="Перемещать карту"
-          aria-pressed={tool === 'hand'}
-          onClick={() => set('hand')}
-        />
-        <Btn
-          icon={MousePointer2}
-          title="Выделение · W"
-          aria-pressed={picker}
-          onClick={() => set(picker ? 'hand' : 'box')}
-        >
-          Выбор
-        </Btn>
-        {edit && (
-          <Btn icon={MapPin} aria-pressed={tool === 'point'} onClick={() => set('point')}>
-            Точка
-          </Btn>
-        )}
-        <Btn icon={CloudFog} aria-pressed={mask} onClick={() => set(mask ? 'hand' : 'fog')}>
-          Туман
-        </Btn>
-        <Btn
-          icon={Pencil}
-          aria-pressed={tool === 'ink'}
-          onClick={() => set(tool === 'ink' ? 'hand' : 'ink')}
-        >
-          Рисовать
-        </Btn>
-        <div className="grow" />
-        <Btn
-          title="Передавать масштаб и центр вида игрокам"
-          icon={Focus}
-          aria-pressed={b.output.follow}
-          onClick={() => {
-            change((b) => {
-              b.output.follow = !b.output.follow
-            })
-          }}
-        >
-          Моя камера
-        </Btn>
-        <div className="row zoomBar">
-          <Btn icon={Minus} title="Отдалить" onClick={() => zoom(cam.zoom / 1.25)} />
-          <Btn title="Вся карта" onClick={() => zoom(1)}>
-            {Math.round(cam.zoom * 100)}%
-          </Btn>
-          <Btn icon={Plus} title="Приблизить" onClick={() => zoom(cam.zoom * 1.25)} />
-        </div>
+      {panels.sidebar(panels.tab==='Объекты'?<Index inspectPoint={inspect} context={context} add={()=>set('point')}/>:
+       panels.tab==='Сетка'?<GridFields/>:panels.tab==='Вид'?<ViewSettings/>:
+       selected?<LayerFields key={selected.id} l={selected}/>:selectedPoint?
+        <div className="stack">
+        {sheet&&sheet===selectedPoint.actor?<ActorCard key={sheet} id={sheet}/>:<>
+        <PointEditor key={[selectedPoint.id,locate(selectedPoint,r).x,locate(selectedPoint,r).y,selectedPoint.image].join('/')} point={selectedPoint}/>
+        </>}
+        </div>:<ViewEditor inline/>)}
       </div>
       {ids.length > 0 && (
         <div className="row foot">
@@ -653,16 +712,16 @@ function Board() {
           <LayerEye l={selected} label />
           <small>{canMove(selected) ? 'Тяните узлы или контур' : 'F2 · правка'}</small>
           <div className="grow" />
-          <Btn icon={PenLine} title="Свойства объекта" onClick={() => open('outline')} />
+          <Btn icon={PenLine} title="Свойства объекта" onClick={() => inspect(selected.id)} />
           <Btn icon={X} title="Снять выбор" onClick={() => update({ focus: '' })} />
         </div>
       )}
     </div>
   )
 }
-export function PointEditor() {
+export function PointEditor({point}:{point?:Point}={}) {
   const { b, detail, r, v, s, edit, world, air, paused, curtain, connected, confirmed, revision } = useDesk(),
-    p = v.points.find((p) => p.id === detail),
+    p = point??v.points.find((p) => p.id === detail),
     [x, y] = detail.includes(',') ? detail.split(',').map(Number) : [0.5, 0.5]
   const [a, set] = useState<Point>(
       p ? { ...p, ...locate(p, r) } : { id: uid(), x, y, name: '', tags: [], visible: false, note: '' },
@@ -671,20 +730,16 @@ export function PointEditor() {
   const showing = connected && confirmed === revision && hasMap(air, v.id) && !paused && !curtain
   const link = s.views.find((w) => w.id === a.to),
     owner = world.actors.find((t) => t.id === r.items[a.id])
+  const actor=world.actors.find(x=>x.id===p?.actor)
   function save() {
-    change((b) => {
-      const { v, r } = active(b)
-      const next = { ...a, name: a.name || world.actors.find((x) => x.id === a.actor)?.name || 'Точка' }
-      if (p) {
-        const i = v.points.findIndex(x => x.id === p.id)
-        if (i >= 0) v.points[i] = next
-      } else v.points.push(next)
-      delete r.positions[a.id]
+    const next={...a,name:a.name||actor?.name||'Точка'}
+    void onBoard(b,{id:'map.savePoint',create:!p,point:next}).then(result=>{
+     if(result.status==='ok'){update({modal:undefined,focus:a.id});say('Объект сохранён')}
     })
-    update({ modal: undefined, focus: a.id })
   }
-  return (
-    <Modal title={p?.name || 'Новая точка'}>
+  const fields=<>
+      {actor&&<Health a={actor}/>}
+      {a.token&&<PicSelect value={a.image||''} set={id=>set({...a,image:id||undefined})}/>}
       {p && (
         <>
           <small>
@@ -747,7 +802,7 @@ export function PointEditor() {
           )}
         </>
       )}
-      {edit && (
+      {(edit||point) && (
         <>
           <input
             placeholder="Название"
@@ -828,9 +883,7 @@ export function PointEditor() {
               icon={Plus}
               disabled={!tag.trim() || world.tags.includes(tag.trim())}
               onClick={() => {
-                change((b) => {
-                  b.world.tags.push(tag.trim())
-                })
+                void onBoard(b,{id:'map.addTag',name:tag.trim()})
                 set({ ...a, tags: [...a.tags, tag.trim()] })
                 input('')
               }}
@@ -842,16 +895,7 @@ export function PointEditor() {
             {p && (
               <Delete
                 run={() => {
-                  change((b) => {
-                    const { s, v } = active(b)
-                    v.points = v.points.filter((x) => x.id !== p.id)
-                    for (const run of b.runs) {
-                      delete run.positions[p.id]
-                      delete run.visible[p.id]
-                      delete run.items[p.id]
-                    }
-                    for (const block of s.blocks) if (block.point === p.id) delete block.point
-                  })
+                  void onBoard(b,{id:'map.removePoint',key:p.id})
                   update({ focus: '', modal: undefined })
                 }}
               />
@@ -863,20 +907,18 @@ export function PointEditor() {
           </div>
         </>
       )}
-    </Modal>
-  )
+    </>
+ return point?<div className="stack">{fields}</div>:<Modal title={p?.name||'Новая точка'}>{fields}</Modal>
 }
-export function ViewEditor() {
-  const { b, v } = useDesk()
-  return (
-    <Modal title="Вид сцены">
+export function ViewEditor({inline=false}:{inline?:boolean}={}) {
+  const { b, v,edit } = useDesk()
+  if(!edit)return <div className="stack"><b>{v.name}</b><Btn onClick={()=>update({edit:true})}>Правка карты · F2</Btn></div>
+  const fields=<>
       <Field label="Название">
         <input
           value={v.name}
           onChange={(e) =>
-            change((b) => {
-              active(b).v.name = e.target.value
-            }, false)
+            void onBoard(b,{id:'map.rename',name:e.target.value})
           }
         />
       </Field>
@@ -890,19 +932,11 @@ export function ViewEditor() {
       <Btn
         icon={Plus}
         onClick={() =>
-          change((b) => {
-            const { s } = active(b),
-              v = makeView('Новый вид')
-            s.views.push(v)
-            b.desk.view[s.id] = v.id
-          })
+          void onBoard(b,{id:'map.newView'})
         }
       >
         Создать ещё один вид
       </Btn>
-      <Btn className="accent" onClick={() => open()}>
-        Готово
-      </Btn>
-    </Modal>
-  )
+    </>
+ return inline?<div className="stack">{fields}</div>:<Modal title="Вид сцены">{fields}</Modal>
 }

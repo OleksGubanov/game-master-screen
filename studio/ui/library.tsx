@@ -189,12 +189,12 @@ export function Collection() {
     </Modal>
   )
 }
-export function Card({done}:{done?:()=>void}={}) {
+export function Card({done,file}:{done?:()=>void;file?:string}={}) {
   const { focus, world, s, b, playing, edit, air, reserve, curtain, connected, confirmed, revision } = useDesk(),
-    a = asset(world, focus)
+    a = asset(world, file??focus)
   const shown = !!a && air?.source === a.id && !curtain,
     ready = !!a && reserve?.source === a.id
-  if (world.actors.some((x) => x.id === focus))
+  if (!file&&world.actors.some((x) => x.id === focus))
     return (
       <div className="pad">
         <ActorCard id={focus} key={focus} />
@@ -239,7 +239,7 @@ export function Card({done}:{done?:()=>void}={}) {
       ) : (
         <div className="row wrap">
           <Btn icon={playing.includes(a.id) ? Square : Play} onClick={() => sound(a.id)}>
-            {playing.includes(a.id) ? 'Стоп' : 'Воспроизвести'}
+            {playing.includes(a.id) ? 'Стоп' : 'Играть в зале'}
           </Btn>
           <Btn
             icon={Plus}
@@ -276,7 +276,7 @@ export function Card({done}:{done?:()=>void}={}) {
                 if (
                   !a.private &&
                   (world.actors.some((x) => x.photo === a.id) ||
-                    world.scenes.some((x) => x.art === a.id || x.views.some((v) => v.image === a.id)))
+                    world.scenes.some((x) => x.art === a.id || x.views.some((v) => v.image === a.id||v.points.some(p=>p.image===a.id))))
                 )
                   return say('Сначала снимите привязку к сцене или портрету')
                 change((b) => {

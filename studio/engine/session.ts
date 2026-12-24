@@ -440,7 +440,8 @@ function projection(b: Book, replaying: boolean): Partial<Session> {
   }
   // A new portrait, restored file or permission must never open a new
   // source on air through editor actions.
-  const sourceChange=old.world.assets!==b.world.assets || old.world.actors.some(
+  const changedPhoto = next.tokens.some(t=>air.tokens.some(prev=>prev.point===t.point && prev.photo!==t.photo))
+  const sourceChange=changedPhoto || old.world.assets!==b.world.assets || old.world.actors.some(
     actor=>actor.photo!==b.world.actors.find(a=>a.id===actor.id)?.photo)
   if(sourceChange && !permitted(next,air))return {...blackout,air:next}
   if (paused) return permitted(air, next) ? {} : blackout
@@ -466,7 +467,7 @@ export function flash(ids: string[]) {
     return
   }
   const pulse = v.points
-    .filter((p) => ids.includes(p.id) && (!p.actor || air.tokens.some((t) => t.point === p.id)))
+    .filter((p) => ids.includes(p.id) && ((!p.actor&&!p.token) || air.tokens.some((t) => t.point === p.id)))
     .map((p) => {
       const { x, y } = locate(p, r)
       return { x, y }

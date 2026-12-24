@@ -12,6 +12,7 @@ export const orders = ['name', 'recent', 'format'] as const
 export type Rule = { field: (typeof fields)[number]; value: string }
 export type Shelf = Named & {
   rules: Rule[][]
+  byRule?:boolean
   group: (typeof groups)[number]
   mode: (typeof modes)[number]
   sort: (typeof orders)[number]
@@ -57,7 +58,7 @@ export const pathOf = (c: Catalog, id: string) =>
 export function ensurePath(c: Catalog, path: string, parent = '') {
   if (!path) return parent
   for (const name of path.split(' / ')) {
-    let folder = c.folders.find((x) => x.parent === parent && x.name === name)
+    let folder = c.folders.find((x) => x.parent === parent && fold(x.name) === fold(name))
     if (!folder) {
       folder = { id: uid(), name, parent }
       c.folders.push(folder)
@@ -139,7 +140,11 @@ export function ruleName(c: Catalog, r: Rule) {
   }
 }
 export type Album = { id: string; name: string; items: Asset[]; color?: string }
-export function sections(c: Catalog, files: Asset[], s: Shelf) {
+export function sections(c: Catalog, files: Asset[], s: Shelf):{name:string;albums:Album[]}[] {
+  if(s.byRule && s.rules.length && s.group!=='flat' && s.group!=='rules')return s.rules.map((row,i)=>({
+    name:row.map(r=>ruleName(c,r)).join(' + '),
+    albums:sections(c,files.filter(a=>included(c,a,[row])),{...s,byRule:false}).flatMap(group=>group.albums.filter(a=>a.items.length).map(a=>({...a,id:i+'/'+a.id})))
+  }))
   const result = new Map<string, { name: string; albums: Album[] }>()
   function add(key: string, name: string, album: Album) {
     if (!result.has(key)) result.set(key, { name, albums: [] })

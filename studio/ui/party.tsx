@@ -167,6 +167,7 @@ export function ActorCard({ id }: { id: string }) {
             </div>
             <HP a={a} />
           </div>
+          {r.conditions?.[a.id] && <b>Состояние · {r.conditions[a.id]}</b>}
           <p>{a.bio}</p>
           {!!items.length && <div>Предметы · {items.map((x) => x.name).join(', ')}</div>}
           <div className="row wrap">

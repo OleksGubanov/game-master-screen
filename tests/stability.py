@@ -183,7 +183,7 @@ with sync_playwright() as pw:
         app.parents[2] / "studio/assets/inn.webp")
     p.get_by_title("Свойства ресурса").click()
     p.get_by_text("Доступно для показа", exact=True).click()
-    expect(p.locator('dialog.amSheet')).to_contain_text("Только мастеру")
+    expect(p.locator('.editorSide')).to_contain_text("Только мастеру")
     p.keyboard.press('Escape')
     expect(live).to_have_text("Эфир")
     expect(cast).to_have_count(3)

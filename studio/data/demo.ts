@@ -39,7 +39,7 @@ export function layouts(): Layout[] {
     {
       id: 'field',
       name: 'Карта',
-      tree: split(pane('map'), pane('index'), 0.73),
+      tree: pane('map'),
       tools: ['display', 'actions', 'sound'],
       height: 150,
     },

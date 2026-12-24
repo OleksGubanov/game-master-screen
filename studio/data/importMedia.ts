@@ -1,4 +1,17 @@
-import { unzipSync } from 'fflate'
+import {readZip,ImportError,fail,parts} from './archive'
+export {ImportError,readZip} from './archive'
+export async function extract(file:File,budget:number){
+ if(typeof Worker==='undefined')return readZip(new Uint8Array(await file.arrayBuffer()),budget)
+ const url=URL.createObjectURL(new Blob([__ZIP_WORKER__],{type:'text/javascript'}))
+ const worker=new Worker(url)
+ try{
+  return await new Promise<ReturnType<typeof readZip>>((resolve,reject)=>{
+   worker.onmessage=({data})=>data.error?reject(new ImportError(data.error)):resolve(data)
+   worker.onerror=()=>reject(new ImportError('Не удалось распаковать ZIP'))
+   worker.postMessage({file,budget})
+  })
+ }finally{worker.terminate();URL.revokeObjectURL(url)}
+}
 import { media } from './io'
 import type { Asset } from './model'
 
@@ -21,71 +34,6 @@ const types: Record<string, string> = {
   ogv: 'video/ogg',
   mov: 'video/quicktime',
   m4v: 'video/mp4',
-}
-const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
-  for (let i = 0; i < 8; i++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1
-  return n
-})
-function crc(data: Uint8Array) {
-  let n = -1
-  for (const v of data) n = crcTable[(n ^ v) & 255] ^ (n >>> 8)
-  return ~n >>> 0
-}
-export class ImportError extends Error {}
-function fail(message = 'Повреждённый или неподдерживаемый ZIP'): never {
-  throw new ImportError(message)
-}
-function parts(path: string) {
-  const list = path.replaceAll('\\', '/').replace(/\/$/, '').split('/')
-  if (
-    list.length > 100 ||
-    list.some((p) => !p.trim() || p === '.' || p === '..' || /[:\x00-\x1f]/.test(p))
-  )
-    fail('Недопустимый путь в архиве')
-  return list
-}
-export function readZip(data: Uint8Array, budget = 256 * MB) {
-  // Standard single-volume ZIP only. fflate does not check entry CRCs.
-  const d = new DataView(data.buffer, data.byteOffset, data.byteLength)
-  const u32 = (i: number) => d.getUint32(i, true),
-    u16 = (i: number) => d.getUint16(i, true)
-  let end = data.length - 22
-  while (end >= 0 && end >= data.length - 65557 && u32(end) !== 0x06054b50) end--
-  if (
-    end < 0 ||
-    end < data.length - 65557 ||
-    end + 22 + u16(end + 20) !== data.length ||
-    u32(end + 4) !== 0 ||
-    u16(end + 10) > 2500
-  )
-    fail()
-  let offset = u32(end + 16),
-    size = 0
-  const checks = new Map<string, number>()
-  const result = unzipSync(data, {
-    filter(entry) {
-      if (
-        offset + 46 > end ||
-        u32(offset) !== 0x02014b50 ||
-        u16(offset + 8) & 1 ||
-        ![0, 8].includes(entry.compression)
-      )
-        fail()
-      if (!entry.compression && entry.size !== entry.originalSize) fail()
-      const name = entry.name
-      parts(name)
-      if (checks.has(name) || name in Object.prototype || name === 'format' || /\.gmsdesk$/i.test(name))
-        fail('Повтор имени или проект GMS. Для проекта используйте «Открыть копию»')
-      if ((size += entry.originalSize) > budget || entry.originalSize > 128 * MB || checks.size >= 2500)
-        fail('Превышен лимит распаковки')
-      checks.set(name, u32(offset + 16))
-      offset += 46 + u16(offset + 28) + u16(offset + 30) + u16(offset + 32)
-      return true
-    },
-  })
-  if (offset !== end || !checks.size) fail()
-  for (const [name, sum] of checks) if (!result[name] || crc(result[name]) !== sum) fail()
-  return { result, size }
 }
 export type InputFile = { file: File; path?: string }
 export async function fromDrop(dt: DataTransfer) {
@@ -135,23 +83,23 @@ export async function readBatch(input: InputFile[], accept: Asset['kind'][], fal
       skipped++
       return
     }
+    if(f.size>760*MB)fail('Файл не поместится в архив проекта · до 760 МиБ медиа')
+    if(type.startsWith('image/')&&f.size>382*MB)fail('Изображение превышает размер строки JSON Chromium после кодирования')
     pending.push({ file: new File([f], name, { type }), folder: route.join(' / ') || fallback })
   }
   if (input.length > 2500) fail('Не более 2500 файлов')
   for (const { file, path } of input) {
     const relative = path || file.webkitRelativePath || file.name
     if (/\.gmsdesk$/i.test(file.name)) fail('Откройте проект через «Проекты → Открыть копию»')
-    if (file.size > 256 * MB) fail('Слишком большой файл')
+
     if (/\.zip$/i.test(file.name)) {
-      const { result, size } = readZip(new Uint8Array(await file.arrayBuffer()), 256 * MB - total)
+      if(file.size>768*MB)fail('ZIP превышает предел архива проекта · 768 МиБ')
+      const {result,size}=await extract(file,760*MB-total)
       total += size
       const prefix = relative.slice(0, relative.lastIndexOf('/') + 1)
       for (const [name, bytes] of Object.entries(result))
         add(new File([new Uint8Array(bytes)], name), prefix + name)
     } else {
-      total += file.size
-      if (total > 256 * MB || file.size > 128 * MB)
-        fail('Лимит 128 МиБ на файл и 256 МиБ за один импорт')
       add(file, relative)
     }
   }

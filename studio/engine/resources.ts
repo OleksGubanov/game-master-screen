@@ -18,11 +18,12 @@ import type { get } from './session'
 
 type Context = ReturnType<typeof get>
 export type ResourceEdit =
-  | { id: 'asset.import'; files: Asset[]; paths: string[]; parent: string; music?: string }
+  | { id: 'asset.import'; files: Asset[]; paths: string[]; parent: string; music?: string; replacements?:Asset[]; reuse?:string[]; expected?:Asset[] }
   | { id: 'asset.move'; ids: string[]; parent: string }
   | { id: 'asset.delete'; ids: string[] }
   | { id: 'asset.rename'; file: string; name: string }
   | { id: 'asset.tag'; ids: string[]; tag: Tag; create?: boolean; category?: Category; remove?: boolean }
+  | {id:'folder.remove';key:string;destination?:string}
   | { id: 'folder.save'; folder: Folder; create: boolean }
   | { id: 'category.save'; category: Category; create: boolean }
   | { id: 'tag.save'; tag: Tag; create: boolean }
@@ -51,6 +52,7 @@ export function usage(ctx: Context, a: Asset, transientOnly = false) {
   for (const s of w.scenes) {
     if (contains(s.stage, id)) result.push('Макет · ' + s.name)
     if (transientOnly) continue
+    for(const v of s.views)for(const p of v.points)if(p.image===id)result.push('Токен · '+v.name+' / '+p.name)
     if (s.art === id) result.push('Обложка · ' + s.name)
     if (s.sounds.includes(id)) result.push('Пульт · ' + s.name)
     for (const v of s.views) if (v.image === id) result.push('Карта · ' + s.name + ' / ' + v.name)
@@ -95,6 +97,19 @@ function uniqueName(names: Set<string>, a: Asset) {
   while (names.has(key())) a.name = original.replace(/(\.[^.]+)?$/, ' (' + ++n + ')$1')
   names.add(key())
 }
+export function folderImpact(ctx:Context,key:string,keep=false){
+ const {b}=ctx,w=b.world,c=w.catalog
+ const folders=c.folders.filter(f=>trail(c,f.id).some(x=>x.id===key))
+ const ids=new Set(folders.map(f=>f.id))
+ const files=w.assets.filter(a=>a.folderId&&ids.has(a.folderId))
+ const links=collectionLinks(w)
+ const blocked=folders.filter(f=>!keep||f.id===key).flatMap(f=>[
+ ...(links.some(x=>x.collectionId===f.id)?['Сценарий · '+f.name]:[]),
+ ...(b.mix.folders[f.id]?['Канал · '+f.name]:[])])
+ if(!keep)for(const a of files)for(const label of usage(ctx,a))blocked.push(a.name+' · '+label)
+ const views=b.desk.shelves?.filter(s=>s.rules.flat().some(r=>r.field==='folder'&&ids.has(r.value)))??[]
+ return {folders,ids,files,blocked,views}
+}
 type Mutation = (b: Book) => void
 export function prepareResource(ctx: Context, cmd: ResourceEdit): Mutation | string {
   const { b } = ctx,
@@ -107,15 +122,30 @@ export function prepareResource(ctx: Context, cmd: ResourceEdit): Mutation | str
   switch (cmd.id) {
     case 'asset.import': {
       if (cmd.music && !byId(b.mix.lists || [], cmd.music)) return stale
-      const all = [...w.assets, ...cmd.files]
+      if(cmd.expected && cmd.expected!==w.assets)return 'Список файлов изменился. Повторите импорт'
+      const replacements=new Map((cmd.replacements??[]).map(a=>[a.id,a]))
+      const reuse=cmd.reuse??[]
+      for(const [id,a] of replacements){
+        const old=asset(w,id)
+        if(!old||!old.src||a.kind!==old.kind||!a.src||usage(ctx,old).length)return 'Замена недоступна · проверьте тип файла и привязки'
+      }
+      if(reuse.some(id=>!asset(w,id)))return stale
+      const all = [...w.assets.map(a=>replacements.get(a.id)??a), ...cmd.files]
       if (new Set(all.map((a) => a.id)).size !== all.length) return stale
       if (
         all.filter((a) => a.binary).length > 2496 ||
         all.reduce((n, a) => n + (a.binary?.size || a.src.length) + 1024, 0) > 760 * 1024 ** 2
       )
-        return 'Превышен объём проекта для переноса'
+        return 'Архив проекта · до 760 МиБ медиа и 2496 бинарных файлов. Уменьшите объём перед импортом'
+      if(all.reduce((n,a)=>n+(a.binary?0:a.src.length),0)>510*1024**2)return 'Изображения превышают размер строки JSON в Chromium'
       return (b) => {
         const w = b.world
+        for(const [id,source] of replacements){
+          const a=asset(w,id)!
+          a.src=source.src;a.binary=source.binary;a.revision=source.revision
+        }
+        const list=byId(b.mix.lists||[],cmd.music||'')
+        if(list)for(const id of [...reuse,...replacements.keys()])if(!list.tracks.includes(id))list.tracks.push(id)
         const names = new Set(w.assets.map((a) => a.folderId + '/' + fold(a.name)))
         for (const path of cmd.paths) ensurePath(w.catalog, path, cmd.parent)
         for (const source of cmd.files) {
@@ -159,6 +189,27 @@ export function prepareResource(ctx: Context, cmd: ResourceEdit): Mutation | str
       if (used.length) return 'Сначала снимите привязки · ' + used.join(', ')
       return (b) => {
         b.world.assets = b.world.assets.filter((a) => !selected.has(a.id))
+      }
+    }
+    case 'folder.remove':{
+      const {key,destination}=cmd
+      const keep=destination!==undefined
+      const {ids,blocked,folders,files}=folderImpact(ctx,key,keep)
+      if(!ids.has(key))return stale
+      if(blocked.length)return 'Сначала снимите привязки · '+blocked[0]
+      if(keep){
+       if(!valid(destination)||ids.has(destination))return 'Выберите папку вне удаляемого дерева'
+       const collision=folders.some(f=>f.parent===key&&c.folders.some(x=>x.id!==key&&x.parent===destination&&fold(x.name)===fold(f.name)))||
+        files.some(a=>a.folderId===key&&w.assets.some(x=>x.folderId===destination&&fold(x.name)===fold(a.name)))
+       if(collision)return 'Имена совпадают. Выберите другую папку или переименуйте содержимое'
+      }
+      return book=>{
+       const w=book.world
+       w.catalog.folders=w.catalog.folders.filter(f=>keep?f.id!==key:!ids.has(f.id))
+       if(!keep){w.assets=w.assets.filter(a=>!ids.has(a.folderId||''));return}
+       for(const f of w.catalog.folders)if(f.parent===key)f.parent=destination
+       for(const a of w.assets)if(a.folderId&&ids.has(a.folderId))place(w,a,a.folderId===key?destination:a.folderId)
+       for(const link of collectionLinks(w))link.collection=pathOf(w.catalog,link.collectionId!)
       }
     }
     case 'folder.save': {

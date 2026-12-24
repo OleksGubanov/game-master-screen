@@ -37,7 +37,9 @@ const tree: z.ZodType<Tree> = z.lazy(() =>
     z.object({ id, axis: z.enum(['x', 'y']), ratio: unit, a: tree, b: tree }),
   ]),
 )
+const labels=z.object({name:bool,hp:bool,bar:bool,states:bool})
 const asset = base.extend({
+  revision:id.optional(),
   private: bool.optional(),
   kind: z.enum(['audio', 'video', 'image']),
   folder: s, folderId: z.union([id,z.literal('')]).optional(), parents:id.array().optional(), tags:id.array().optional(),
@@ -109,6 +111,8 @@ const file = z.object({
           .extend({
             image: s,
             grid: bool,
+            mesh:z.object({type:z.enum(['square','flat','pointy']),size:n.min(.5).max(100),x:n.min(-100).max(100),y:n.min(-100).max(100),color:s.regex(/^#[a-f0-9]{6}$/i),opacity:unit,width:n.min(.25).max(10),snap:bool,players:bool}).optional(),
+            labels:z.object({master:labels,players:labels}).optional(),
             layers: layer.array().optional(),
             points: xy
               .extend({
@@ -117,7 +121,7 @@ const file = z.object({
                 note: s,
                 collection: s.optional(), collectionId:id.optional(),
                 tags: s.array(),
-                actor: id.optional(),
+                token:bool.optional(),image:id.optional(),actor: id.optional(),
                 to: id.optional(),
                 visible: bool,
               })
@@ -133,6 +137,7 @@ const file = z.object({
     .extend({
       scene: id,
       marks: z.record(id, s),
+      conditions:z.record(id,s).optional(),
       hp: z.record(id, n),
       positions: z.record(id, xy),
       visible: z.record(id, bool),
@@ -153,7 +158,7 @@ const file = z.object({
   desk: z.object({
     active: id,
     shelves:base.extend({rules:z.object({field:z.enum(fields),value:s}).array().min(1).array(),
-      group:z.enum(groups),mode:z.enum(modes),sort:z.enum(orders),size:n.min(108).max(320),closed:bool}).array().optional(),
+      byRule:bool.optional(),group:z.enum(groups),mode:z.enum(modes),sort:z.enum(orders),size:n.min(108).max(320),closed:bool}).array().optional(),
     layouts: base
       .extend({
         tree,
@@ -164,7 +169,7 @@ const file = z.object({
       .array()
       .min(1),
     view: z.record(id, s),
-    cameras: z.record(id, xy.extend({ zoom: n.min(1).max(8) })),
+    cameras: z.record(id, z.object({x:n,y:n, zoom: n.min(.01).max(8) })),
     reader: n.min(13).max(30),
     dice: z.object({
       count: n.int().min(1).max(40),
@@ -244,8 +249,8 @@ export const dataURL = (f: Blob) =>
     reader.readAsDataURL(f)
   })
 export async function media(f: File, folder: string): Promise<Asset> {
-  if (/^audio\/[a-z0-9.+-]+$/i.test(f.type)) {
-    const binary = new Blob([await f.arrayBuffer()], { type: f.type })
+  if (/^(audio|video)\/[a-z0-9.+-]+$/i.test(f.type)) {
+    const binary = new Blob([f], { type: f.type })
     return { id: uid(), name: f.name, kind: 'audio', folder, binary, src: URL.createObjectURL(binary) }
   }
   return asset.parse({
@@ -276,9 +281,9 @@ export async function unpack(f: File): Promise<Book> {
   const b: Book = file.parse(result)
   for (const a of b.world.assets) {
     const payload = files['audio/' + a.id]
-    if (!payload || a.kind !== 'audio') continue
+    if (!payload || a.kind === 'image') continue
     const type = strFromU8(files['audio/' + a.id + '.type'])
-    if (!/^audio\/[a-z0-9.+-]+$/i.test(type)) throw Error('Неизвестный формат аудио')
+    if (!type.startsWith(a.kind+'/') || !/^(audio|video)\/[a-z0-9.+-]+$/i.test(type)) throw Error('Неизвестный формат медиа')
     a.binary = new Blob([new Uint8Array(payload)], { type })
   }
   checkLinks(b)

@@ -1,3 +1,8 @@
+import {useMenu,usePanels,type Item} from './editor'
+import {audition,useAudition} from './audition'
+import {registerEditor} from '../shortcuts'
+import {downloadFile} from '../engine/importFiles'
+import {Link,Pause} from 'lucide-react'
 import {
   useRef,
   useState,
@@ -88,7 +93,7 @@ export function ChooseAsset(props: PickProps) {
   )
 }
 
-type Panel = 'tags' | 'move' | 'delete' | 'preview' | 'info' | 'folder' | 'restore' | 'shelf'
+type Panel = 'url'|'tags' | 'move' | 'delete' | 'preview' | 'info' | 'folder' | 'restore' | 'shelf'
 type Navigation = { q: string; folder: string; album?: string }
 const initial: Navigation = { q: '', folder: '' }
 export function Files(props: Partial<PickProps>) {
@@ -99,6 +104,10 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
   const ctx = useDesk(),
     { b, world, desk } = ctx,
     c = world.catalog
+  const panels=usePanels(world.id,['Свойства','Теги','Связи'])
+  const menu=useMenu(),playing=useAudition()
+  const [url,link]=useState('')
+  useLayoutEffect(()=>{if(!pick)return registerEditor(panels.root.current!,code=>code==='KeyN'?panels.toggle:undefined)})
   const [tab, go] = useState('all'),
     [custom, setCustom] = useState<Shelf>(),
     [defaults, settings] = useState<Shelf[]>(system)
@@ -200,6 +209,8 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
   function inspect(a: Asset, p: Panel) {
     select([a.id])
     if (!pick) update({ focus: a.id })
+    if(p==='preview'&&a.kind==='audio'){audition(a);return}
+    if(p==='info'&&!pick){panels.show('Свойства');return}
     show(p)
   }
   function newFolder(f?: Directory) {
@@ -238,6 +249,22 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
       })
     }
   }
+  function replaceFile(a:Asset){
+    const el=document.createElement('input')
+    el.type='file';el.accept=a.kind+'/*'
+    el.onchange=()=>{const file=el.files?.[0];if(file)void importFiles(b,[{file}],[a.kind],a.folderId,undefined,a)}
+    el.click()
+  }
+  function actions(a:Asset,multi=false):Item[]{
+    return [...(multi?[]:[
+      {label:a.kind==='audio'?'Прослушать':'Предпросмотр',key:'Space',run:()=>inspect(a,'preview')},
+      {label:'Свойства',key:'Enter',run:()=>inspect(a,'info')},
+      {label:'Переименовать',run:()=>{inspect(a,'info');requestAnimationFrame(()=>panels.root.current?.querySelector<HTMLInputElement>('.sideBody .field input')?.select())}},
+      {label:'Использование',run:()=>panels.show('Связи')},
+      {label:'Заменить содержимое',disabled:!!usage(ctx,a).length||!a.src,run:()=>replaceFile(a)}]),
+      {label:'Назначить теги',run:()=>panels.show('Теги')},{label:'Переместить',run:()=>show('move')},
+      {label:'Удалить',key:'Del',run:()=>show('delete')}]
+  }
   const deleted = view.rules.flat().some((r) => missing(c, r))
   const groupView = view.group !== 'flat' && !current
   const blocked =
@@ -248,6 +275,13 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
         })
       : []
   return (
+    <div ref={panels.root} className="editorRow">
+    {menu.menu}
+    {!pick&&panels.title(<>
+    <Btn onClick={e=>menu.show(e,[{label:'Импорт файлов',run:()=>input.current?.click()},{label:'Из ссылки HTTPS',run:()=>show('url')},{label:'Новая папка',run:()=>newFolder()}])}>Ресурсы</Btn>
+    <Btn disabled={!first} onClick={e=>menu.show(e,actions(first!,!single))}>Выделение</Btn>
+    <Btn onClick={e=>menu.show(e,[{label:'Сетка',run:()=>style({mode:'grid'})},{label:'Ряды',run:()=>style({mode:'rows'})},{label:'Список',run:()=>style({mode:'list'})}])}>Вид</Btn>
+    </>)}
     <div
       className="am"
       tabIndex={0}
@@ -286,7 +320,7 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
         if (e.key === 'Delete' && first && !pick) show('delete')
         if (e.code === 'Space' && first && (e.target as HTMLElement).closest('.amTile')) {
           e.preventDefault()
-          show('preview')
+          inspect(first,'preview')
         }
       }}
     >
@@ -322,7 +356,8 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
               }}
               onContextMenu={(e) => {
                 e.preventDefault()
-                configure(s)
+                if(pick)configure(s)
+                else menu.show(e,[{label:'Настроить',run:()=>configure(s)},{label:'Переименовать',run:()=>configure(s)},{label:'Закрыть',run:()=>{void save({...s,closed:true});if(tab===s.id)activate('all')}}])
               }}
             >
               <Btn title={s.name} onClick={() => activate(s.id)} onDoubleClick={() => configure(s)}>
@@ -380,6 +415,7 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
             el.click()
           }}
         />
+        <Btn title="Импорт по ссылке" icon={Link} onClick={()=>show('url')}/>
         {!pick && <Btn icon={Tags} title="Категории и теги" onClick={() => show('tags')} />}
         {user && (
           <Btn title="Настроить вкладку" icon={SlidersHorizontal} onClick={() => configure(view)} />
@@ -471,7 +507,7 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
             <Btn icon={X} title="Снять выделение" onClick={() => select([])}>
               {ids.length}
             </Btn>
-            {single && <Btn icon={Play} title="Предпросмотр" onClick={() => show('preview')} />}
+            {single && <Btn icon={Play} title="Предпросмотр" onClick={() => inspect(first,'preview')} />}
             {pick ? (
               <Btn className="accent" icon={Check} onClick={() => pick(first)}>
                 Выбрать
@@ -560,7 +596,7 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
                 <button
                   type="button"
                   key={a.id}
-                  className="amTile"
+                  className={'amTile'+(playing===a.id?' playing':'')}
                   title={a.name}
                   aria-pressed={selected.has(a.id)}
                   draggable={!pick}
@@ -570,8 +606,10 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault()
-                    if (!pick && selected.has(a.id) && ids.length > 1) show('tags')
-                    else inspect(a, pick ? 'preview' : 'info')
+                    if(pick)return inspect(a,'preview')
+                    const multi=selected.has(a.id)&&ids.length>1
+                    if(!multi)select([a.id])
+                    menu.show(e,actions(a,multi))
                   }}
                   onClick={(e) => {
                     if (pick) select([a.id])
@@ -587,6 +625,7 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
                   }}
                 >
                   <Thumb a={a} project={world.id} />
+                  {a.kind==='audio'&&a.src&&<span className="listen" title="Прослушать · Пробел" onDoubleClick={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();audition(a)}}>{playing===a.id?<Pause size={16}/>:<Play size={16}/>}</span>}
                   <span className="amCaption">
                     {a.private && <LockKeyhole size={15} />}
                     <b>{a.name}</b>
@@ -678,7 +717,7 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
           ) : first.kind === 'video' ? (
             <video src={first.src} controls autoPlay muted />
           ) : (
-            <audio src={first.src} controls autoPlay />
+            <Btn onClick={()=>audition(first)}>Прослушать</Btn>
           )}
           {pick && (
             <Btn className="accent" onClick={() => pick(first)}>
@@ -687,26 +726,23 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
           )}
         </Sheet>
       )}
-      {first && panel === 'info' && (
-        <Sheet title="Свойства ресурса" close={close}>
-          <div className="row">
-            <Btn icon={Play} onClick={() => show('preview')}>
-              Просмотр
-            </Btn>
-            <Btn icon={Tags} onClick={() => show('tags')}>
-              Теги
-            </Btn>
-            <Btn icon={FolderInput} onClick={() => show('move')}>
-              Переместить
-            </Btn>
-            <Btn icon={Trash2} className="danger" title="Удалить" onClick={() => show('delete')} />
-          </div>
-          <Card done={close} />
-          {first.folderId && <Routing folder={first.folderId} />}
-          <h4>Использование</h4>
-          {usage(ctx, first).join(' · ') || 'Свободный ресурс'}
-        </Sheet>
-      )}
+      {panel==='url'&&<Sheet title="Импорт по ссылке" close={close}>
+      <input type="url" value={url} placeholder="https://" onChange={e=>link(e.target.value)}/>
+      <small>Прямая ссылка HTTPS с разрешением CORS. В проект попадёт локальная копия.</small>
+      <Btn disabled={!url||pending} onClick={async()=>{
+        try{const file=await downloadFile(url,AbortSignal.timeout(60000));close();await read([{file}])}
+        catch(e){say(e instanceof TypeError?'Проверьте ссылку, сеть и разрешение CORS':(e as Error).message)}
+      }}>Загрузить</Btn></Sheet>}
+    </div>
+    {!pick&&panels.sidebar(panels.tab==='Теги'?<Definitions inline ids={ids} close={panels.toggle}/>:!first?<small>Выберите ресурс. Ctrl и Shift расширяют выделение.</small>:
+      panels.tab==='Связи'?<div className="stack">{ids.map(id=>{const a=asset(world,id)!;return <div key={id}><b>{a.name}</b> · {usage(ctx,a).join(', ')||'Свободный ресурс'}</div>})}</div>:
+      single?<div className="stack">
+       <small>{format(first)} · {first.folder||'Корень проекта'}</small>
+       {first.kind==='audio'&&<Btn icon={Play} onClick={()=>audition(first)}>Прослушать</Btn>}
+       <Card file={first.id} done={panels.toggle}/>
+       {first.folderId&&<Routing folder={first.folderId}/>}
+       {first.tags?.map(id=><Btn key={id} onClick={()=>{activate('tags');navigate({...nav,tags:{...initial,album:id}})}}>{byId(c.tags,id)?.name}</Btn>)}
+       </div>:<div className="stack"><b>Выбрано · {ids.length}</b><Btn onClick={()=>panels.show('Теги')}>Теги</Btn><Btn onClick={()=>show('move')}>Переместить</Btn></div>)}
     </div>
   )
 }
