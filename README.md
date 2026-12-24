@@ -1,8 +1,10 @@
 # Game Master Screen · Ширма мастера
 
 **26.24.5** · Windows x64 · Studio · GPL-3.0-only
-[Состояние 05.1](docs/GMS_05_1_CHECKPOINT.md) · [Матрица](docs/GMS_05_1_MATRIX.md) · [Ручная приёмка](docs/GMS_05_1_ACCEPTANCE.md) · [Интерфейс](docs/UI_ARCHITECTURE.md) · [План 05.2](docs/GMS_05_2.md)
+[Отчёт 05.1](docs/GMS_05_1_REPORT.md) · [Журнал](docs/GMS_05_1_CHECKPOINT.md) · [Матрица](docs/GMS_05_1_MATRIX.md) · [Ручная приёмка](docs/GMS_05_1_ACCEPTANCE.md) · [Интерфейс](docs/UI_ARCHITECTURE.md) · [План 05.2](docs/GMS_05_2.md)
 
+
+[Сборка Windows 26.24.5 для проверки](https://github.com/OleksGubanov/game-master-screen/actions/runs/51647429838/artifacts/17793039514) · хранение в Actions до 29 декабря 2026, 20:56 по Киеву.
 
 Локальное приложение для очных настольных игр. Мастер работает со сценарием, картами, персонажами и звуком. На необязательный второй экран можно отправить отдельный кадр для игроков.
 
