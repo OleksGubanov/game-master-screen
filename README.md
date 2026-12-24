@@ -1,6 +1,6 @@
 # Game Master Screen · Ширма мастера
 
-**26.24.4** · Windows x64 · Studio · GPL-3.0-only
+**26.24.5** · Windows x64 · Studio · GPL-3.0-only
 [Состояние 05.1](docs/GMS_05_1_CHECKPOINT.md) · [Матрица](docs/GMS_05_1_MATRIX.md) · [Ручная приёмка](docs/GMS_05_1_ACCEPTANCE.md) · [Интерфейс](docs/UI_ARCHITECTURE.md) · [План 05.2](docs/GMS_05_2.md)
 
 

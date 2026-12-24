@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Pause, Play, Square, Headphones } from 'lucide-react'
 import { asset, type Asset } from '../data/model'
 import { say, useDesk } from '../engine/session'
@@ -35,6 +35,16 @@ export function stopPreview() {
   output?.load()
   notify()
 }
+// Open the transport silently so headphones can be selected before the first play.
+export function preparePreview(a: Asset) {
+  if (!output || !a.src) return
+  output.pause()
+  if (current !== a.id || output.src !== a.src) {
+    current = a.id
+    output.src = a.src
+  }
+  notify()
+}
 export function audition(a: Asset) {
   if (blocked) return say('Выберите доступный выход пробы')
   if (!a.src || !output) return say('Встроенный эффект доступен с пульта сцены')
@@ -66,6 +76,15 @@ export function Audition() {
     [sink, set] = useState('')
   const ref = useRef<HTMLAudioElement>(null)
   const [switching, switchDevice] = useState(false)
+  const missing = !!sink && !devices.some((d) => d.deviceId === sink)
+  useLayoutEffect(() => {
+    // Derive the guard from the committed selection, never from a late enumeration.
+    blocked = switching || missing
+    if (missing && !switching) {
+      stopPreview()
+      say('Выход отключён. Предпрослушивание остановлено')
+    }
+  }, [missing, switching, sink])
   useEffect(() => {
     const el = ref.current!
     output = el
@@ -82,29 +101,24 @@ export function Audition() {
   useEffect(() => {
     const media = navigator.mediaDevices
     if (!media?.enumerateDevices || !ref.current?.setSinkId) return
-    let cancelled = false
+    let request = 0
     const refresh = async () => {
+      const ticket = ++request
       const options = (await media.enumerateDevices().catch(() => [])).filter(
         (d) => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default',
       )
-      if (cancelled) return
+      if (ticket !== request) return
       list(options)
-      if (sink && options.some((d) => d.deviceId === sink) && !switching) blocked = false
-      if (sink && !options.some((d) => d.deviceId === sink)) {
-        blocked = true
-        stopPreview()
-        say('Выход отключён. Предпрослушивание остановлено')
-      }
     }
     void refresh()
     media.addEventListener('devicechange', refresh)
     return () => {
-      cancelled = true
+      request++
       media.removeEventListener('devicechange', refresh)
     }
-  }, [sink, switching])
+  }, [])
   return (
-    <div hidden={!a && (!sink || devices.some((d) => d.deviceId === sink))} className="audition">
+    <div hidden={!a && !missing} className="audition">
       <audio
         ref={ref}
         onPlay={() => {
@@ -165,19 +179,16 @@ export function Audition() {
         onChange={async (e) => {
           const value = e.currentTarget.value
           const player = ref.current!
-          const previous = blocked
           blocked = true
           switchDevice(true)
           player.pause()
           try {
             await player.setSinkId(value)
             if (player === output) {
-              blocked = false
               set(value)
             }
           } catch {
             if (player === output) {
-              blocked = previous
               say('Не удалось переключить устройство')
             }
           } finally {

@@ -142,6 +142,8 @@ with sync_playwright() as pw:
     expect(tile.locator('.wave')).to_have_count(1)
     tile.click()
     title('Свойства ресурса · Enter').click()
+    click('Выбрать выход без звука')
+    expect(p.locator('.audition audio')).to_have_js_property('paused',True)
     tile.locator('.listen').click()
     expect(tile).to_have_class(__import__('re').compile('playing'))
     expect(p.locator('.audition')).to_be_visible()

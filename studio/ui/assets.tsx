@@ -1,5 +1,5 @@
 import { useMenu, usePanels, type Item } from './editor'
-import { audition, useAudition } from './audition'
+import { audition, preparePreview, useAudition } from './audition'
 import { registerEditor } from '../shortcuts'
 import { downloadFile } from '../engine/importFiles'
 import { Link, Pause } from 'lucide-react'
@@ -908,9 +908,12 @@ function Browser({ accept = media, pick, binary }: Partial<PickProps>) {
                 {format(first)} · {first.folder || 'Корень проекта'}
               </small>
               {first.kind === 'audio' && (
-                <Btn icon={Play} onClick={() => audition(first)}>
-                  Прослушать
-                </Btn>
+                <>
+                  <Btn icon={Play} onClick={() => audition(first)}>
+                    Прослушать
+                  </Btn>
+                  {first.src && <Btn onClick={() => preparePreview(first)}>Выбрать выход без звука</Btn>}
+                </>
               )}
               <Card key={first.id} file={first.id} done={panels.toggle} />
               {first.folderId && <Routing folder={first.folderId} />}
