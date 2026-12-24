@@ -9,6 +9,7 @@ const bundle = build({
     export * from './studio/engine/commands'
     export * from './studio/engine/session'
     export * from './studio/engine/game'
+    export * from './studio/engine/grid'
     export * from './studio/engine/diagnostics'
     export * from './studio/data/integrity'
     export * from './studio/data/catalog'
@@ -707,4 +708,57 @@ test('05.1 · замена сохраняет ID, доступ и историю
  assert.equal((await run({...replace,replacements:[a]})).status,'unavailable')
  assert.equal((await e.execute(undo)).status,'unavailable')
  assert.equal(e.get().air.src,replacement.src)
+})
+
+test('Карта · повторное размещение сохраняет ID и партию, скрывает фигуру, отменяется', async () => {
+  const { get, active, execute, onBoard, locationOf } = await setup()
+  const now = () => active(get().b)
+  const run = cmd => onBoard(get().b, cmd)
+  await execute(key)
+  const actor = now().party[0].id
+  const original = now().v.points.find(p => p.actor === actor)
+  const id = original.id
+  const token = () => get().air.tokens.find(t => t.point === id)
+  await execute({ id: 'actor.adjustHP', ...locationOf(get().b), actor, delta: -7 })
+  await run({ id: 'actor.conditions', actor, text: 'секрет' })
+  assert.equal(token().badge, undefined)
+  await run({ id: 'map.labels', audience: 'players', flags: { hp: true, name: false, bar: false, states: false } })
+  assert.deepEqual(token().badge, { hp: '17 / 24' })
+  await run({ id: 'map.removePoint', key: id })
+  assert.equal(token(), undefined)
+  assert.equal((await run({ id: 'map.savePoint', point: original, create: false })).status, 'unavailable')
+  await execute(undo)
+  assert.ok(token())
+  await execute(redo)
+  assert.equal(token(), undefined)
+  const place = { id: 'map.placeActor', actor, x: .1, y: .2 }
+  assert.equal((await run(place)).status, 'ok')
+  assert.equal((await run(place)).status, 'unavailable')
+  assert.equal(now().r.conditions[actor], 'секрет')
+  assert.equal(now().r.hp[actor], 17)
+  assert.equal(token(), undefined)
+  assert.equal(now().v.points.find(p => p.actor === actor).id, id)
+  await run({ id: 'map.savePoint', point: { ...original, name: 'Новое имя', x: .1, y: .2 }, create: false })
+  assert.equal(now().v.points.find(p => p.id === id).x, original.x)
+  assert.deepEqual(now().r.positions[id], { x: .1, y: .2 })
+  await execute(key)
+  await run({ id: 'map.labels', audience: 'players', flags: { hp: true, name: true, bar: true, states: true } })
+  assert.equal(get().air.tokens.length, 0)
+  assert.ok(!JSON.stringify(get().air).includes('секрет'))
+})
+
+test('Сетка · привязка к обоим центрам гексов и квадрату при смещении без привязки к видимости', async () => {
+  const { gridOf, lattice, snap } = await setup()
+  for (const type of ['flat', 'pointy', 'square']) {
+    const grid = { ...gridOf({ grid: false }), type, x: 1, y: -2, size: 8, snap: true }
+    const { w, h, centers } = lattice(grid)
+    for (const [cx, cy] of centers) {
+      const x = (10 + 2*w + cx) / 1000
+      const y = (-20 + 2*h + cy) / 500
+      const near = { x: x+.002, y: y-.004 }
+      const p = snap(grid, near, 2)
+      assert.ok(Math.hypot(p.x-x, p.y-y) < 1e-8)
+      assert.equal(snap({ ...grid, snap: false }, near, 2), near)
+    }
+  }
 })

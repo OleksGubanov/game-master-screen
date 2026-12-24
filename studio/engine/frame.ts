@@ -1,17 +1,18 @@
-import {defaults} from './board'
-import type {Grid, View, Point, Run, Actor} from '../data/model'
-export type Badge={name?:string;hp?:string;bar?:number;states?:string}
-export function badge(v:View,r:Run,p:Point,a:Actor|undefined,side:'master'|'players'){
- const flags=(v.labels??defaults)[side]
- const result:Badge={}
- if(flags.name) result.name=a?.name||p.name
- if(a){
- const hp=r.hp[a.id]??a.hp
- if(flags.hp)result.hp=hp+' / '+a.hp
- if(flags.bar)result.bar=hp/a.hp
- if(flags.states&&r.conditions?.[a.id])result.states=r.conditions[a.id]
- }
- return Object.keys(result).length?result:undefined
+import { gridOf } from './grid'
+import { defaults } from './board'
+import type { Grid, View, Point, Run, Actor } from '../data/model'
+export type Badge = { name?: string; hp?: string; bar?: number; states?: string }
+export function badge(v: View, r: Run, p: Point, a: Actor | undefined, side: 'master' | 'players') {
+  const flags = (v.labels ?? defaults)[side]
+  const result: Badge = {}
+  if (flags.name) result.name = a?.name || p.name
+  if (a) {
+    const hp = r.hp[a.id] ?? a.hp
+    if (flags.hp) result.hp = hp + ' / ' + a.hp
+    if (flags.bar) result.bar = hp / a.hp
+    if (flags.states && r.conditions?.[a.id]) result.states = r.conditions[a.id]
+  }
+  return Object.keys(result).length ? result : undefined
 }
 import { inside, masks, layerList, geometry, revealed } from './layers'
 import {
@@ -33,7 +34,7 @@ export type Frame = {
   title: string
   src: string
   roster: PublicActor[]
-  tokens: (Pos & { photo: string; point: string; badge?:Badge })[]
+  tokens: (Pos & { photo: string; point: string; badge?: Badge })[]
   fog: Geometry[]
   ink: (Geometry & { color: string })[]
   plan?: Composition
@@ -44,7 +45,7 @@ export type Frame = {
   follow: boolean
   fill: boolean
   grid: boolean
-  mesh?:Grid
+  mesh?: Grid
 }
 export function still(kind: Frame['kind'], title: string, src = '', source = ''): Frame {
   return {
@@ -76,7 +77,7 @@ export function project(b: Book): Frame {
     .map((x) => ({ ...geometry(x), color: x.color }))
   f.fill = b.output.fill
   f.grid = v.mesh?.players ?? v.grid
-  if(f.grid && v.mesh) f.mesh={...v.mesh,snap:false}
+  if (f.grid) f.mesh = { ...gridOf(v), snap: false }
   f.follow = b.output.follow
   f.camera = f.follow ? cam : home
   for (const p of v.points) {
@@ -84,8 +85,14 @@ export function project(b: Book): Frame {
     if (!visible(p, r) || (p.actor && !a)) continue
     const { x, y } = locate(p, r)
     if (f.fog.some((zone) => inside({ x, y }, zone))) continue
-    const label=badge(v,r,p,a,'players')
-    f.tokens.push({ x, y, point: p.id, photo: url(a?.photo || p.image || ''), ...(label?{badge:label}:{}) })
+    const label = badge(v, r, p, a, 'players')
+    f.tokens.push({
+      x,
+      y,
+      point: p.id,
+      photo: url(a?.photo || p.image || ''),
+      ...(label ? { badge: label } : {}),
+    })
     if (a && b.output.roster) f.roster.push({ name: a.name, photo: url(a.photo) })
   }
 
@@ -117,13 +124,13 @@ export function compose(b: Book, plan: Composition, base = project(b)): Frame {
   }
   // A file-only composition has no implicit map or roster. Otherwise changes
   // to invisible tokens could trip the history/paused-frame privacy guard.
-  if (!slots.some(z => z.kind === 'map')) {
+  if (!slots.some((z) => z.kind === 'map')) {
     frame.src = ''
     frame.background = undefined
     frame.tokens = []
     frame.fog = []
     frame.ink = []
-    if (!slots.some(z => z.kind === 'cast')) frame.cast = []
+    if (!slots.some((z) => z.kind === 'cast')) frame.cast = []
   }
   frame.roster = []
   return frame
@@ -157,14 +164,20 @@ export function permitted(picture: Frame, permissions: Frame) {
   const includes = (items: PublicActor[], allowed: PublicActor[]) =>
     items.every((a) => allowed.some((x) => a.name === x.name && a.photo === x.photo))
   return (
-    picture.src === permissions.src && (!picture.grid||permissions.grid) &&
+    picture.src === permissions.src &&
+    (!picture.grid || permissions.grid) &&
     permissions.fog.every((mask) =>
       picture.fog.some(
         (old) => mask.shape === old.shape && JSON.stringify(mask.path) === JSON.stringify(old.path),
       ),
     ) &&
     picture.tokens.every((t) =>
-      permissions.tokens.some((x) => x.point === t.point && x.photo === t.photo && JSON.stringify(x.badge)===JSON.stringify(t.badge)),
+      permissions.tokens.some(
+        (x) =>
+          x.point === t.point &&
+          x.photo === t.photo &&
+          JSON.stringify(x.badge) === JSON.stringify(t.badge),
+      ),
     ) &&
     picture.ink.every((line) =>
       permissions.ink.some((x) => x.shape === line.shape && x.path === line.path),
@@ -182,19 +195,28 @@ export function affected(old: Book, b: Book, frame: Frame) {
   if (old.world.assets !== b.world.assets) {
     // Metadata edits do not resend the public picture. Check permissions and
     // payloads separately, including sources that become available again.
-    const allowedFiles = (book:Book) => new Map(book.world.assets.filter(a=>!a.private).map(a=>[a.id,a.src]))
-    const before=allowedFiles(old), after=allowedFiles(b)
-    const referenced=new Set([frame.source,frame.background,...(frame.plan?zones(frame.plan).map(z=>z.asset):[])])
-    if(frame.kind==='map')for(const a of b.world.actors)referenced.add(a.photo)
-    if(frame.kind==='map')for(const s of b.world.scenes)for(const v of s.views)if(v.id===frame.source)for(const p of v.points)referenced.add(p.image)
-    for(const id of referenced)if(id && before.get(id)!==after.get(id))return true
+    const allowedFiles = (book: Book) =>
+      new Map(book.world.assets.filter((a) => !a.private).map((a) => [a.id, a.src]))
+    const before = allowedFiles(old),
+      after = allowedFiles(b)
+    const referenced = new Set([
+      frame.source,
+      frame.background,
+      ...(frame.plan ? zones(frame.plan).map((z) => z.asset) : []),
+    ])
+    if (frame.kind === 'map') for (const a of b.world.actors) referenced.add(a.photo)
+    if (frame.kind === 'map')
+      for (const s of b.world.scenes)
+        for (const v of s.views)
+          if (v.id === frame.source) for (const p of v.points) referenced.add(p.image)
+    for (const id of referenced) if (id && before.get(id) !== after.get(id)) return true
   }
   if (frame.kind !== 'map') return false
   const { r, v } = active(b),
     prior = active(old).r
   const scene = b.world.scenes.find((s) => s.views.some((x) => x.id === frame.source))
   if (!scene) return true
-  if (frame.plan && !zones(frame.plan).some(z => z.kind === 'cast' || z.kind === 'map')) return false
+  if (frame.plan && !zones(frame.plan).some((z) => z.kind === 'cast' || z.kind === 'map')) return false
   const was = old.world.scenes.find((s) => s.id === scene.id)
   if (
     old.world.actors !== b.world.actors ||
@@ -204,8 +226,11 @@ export function affected(old: Book, b: Book, frame: Frame) {
     return true
   const view = scene.views.find((x) => x.id === frame.source)!
   if (
-    (view.labels && (prior.hp!==r.hp || prior.conditions!==r.conditions) && (view.labels.players.hp || view.labels.players.bar || view.labels.players.states)) ||
+    (view.labels &&
+      (prior.hp !== r.hp || prior.conditions !== r.conditions) &&
+      (view.labels.players.hp || view.labels.players.bar || view.labels.players.states)) ||
     view !== was?.views.find((x) => x.id === frame.source) ||
+    prior.removed !== r.removed ||
     prior.layers?.[view.id] !== r.layers?.[view.id]
   )
     return true

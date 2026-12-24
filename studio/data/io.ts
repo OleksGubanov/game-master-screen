@@ -138,6 +138,7 @@ const file = z.object({
     .extend({
       scene: id,
       marks: z.record(id, s),
+      removed:z.record(id,bool).optional(),
       conditions:z.record(id,s).optional(),
       hp: z.record(id, n),
       positions: z.record(id, xy),

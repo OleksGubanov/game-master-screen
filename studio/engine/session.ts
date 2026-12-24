@@ -23,7 +23,6 @@ import { mixAudio, play, silence, syncRoutes } from './audio'
 import { inside } from './layers'
 import { affected, permitted, hasMap, project, refresh, still, type Frame } from './frame'
 export type Modal =
-  | 'outline'
   | 'collection'
   | 'journal'
   | 'projects'
@@ -32,9 +31,7 @@ export type Modal =
   | 'layout'
   | 'help'
   | 'actor'
-  | 'point'
   | 'block'
-  | 'view'
   | 'tools'
   | 'roll'
   | 'sound'
@@ -44,6 +41,7 @@ export type Modal =
   | 'roster'
 type Session = {
   b: Book
+  inspectPoint?: string
   modal?: Modal
   focus: string
   edit: boolean
@@ -368,7 +366,7 @@ export function followPoint(id: string, show = true) {
   if (!v) return
   view(v.id)
   update({ focus: id })
-  if (show) open('point', id)
+  if(show)update({inspectPoint:id})
 }
 export function roll(sides: number, opts?: Partial<Desk['dice']> & { name?: string }) {
   const d = { ...state.b.desk.dice, ...opts }

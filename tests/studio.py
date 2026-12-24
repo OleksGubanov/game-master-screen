@@ -115,8 +115,9 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     assert "ключ" not in public.content().lower().split("<body")[-1]
     button("Показать игрокам")
     assert public.locator(".publicToken").count() == 5
-    p.locator("dialog select").first.select_option(index=1)
-    close()
+    expect(p.locator("dialog")).to_have_count(0)
+    p.locator(".editorSide select").first.select_option(index=1)
+    button("Скрыть · N")
     button("Эфир, запас и история")
     p.keyboard.press("Control+z")
     p.keyboard.press("Alt+h")
@@ -175,10 +176,12 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     assert not p.locator("dialog").count()
     assert point.bounding_box()["x"] > box["x"] + 30
     click("Туман")
-    rect = p.locator(".canvas").bounding_box()
-    p.mouse.move(rect["x"] + 125, rect["y"] + 70)
+    p.locator(".canvas").focus()
+    p.keyboard.press("Home")
+    rect = p.locator(".canvas .surface").bounding_box()
+    p.mouse.move(rect["x"] + rect["width"] * .2, rect["y"] + rect["height"] * .2)
     p.mouse.down()
-    p.mouse.move(rect["x"] + 255, rect["y"] + 205, steps=5)
+    p.mouse.move(rect["x"] + rect["width"] * .45, rect["y"] + rect["height"] * .55, steps=5)
     p.mouse.up()
     assert p.locator(".canvas .veil").count() == 1
     p.keyboard.press("F2")

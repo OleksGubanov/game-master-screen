@@ -1,6 +1,6 @@
 # Game Master Screen · Ширма мастера
 
-**26.24.1** · Windows x64 · Studio · GPL-3.0-only
+**26.24.2** · Windows x64 · Studio · GPL-3.0-only
 [Контрольная точка 05.1 и оставшиеся проверки](docs/GMS_05_1_CHECKPOINT.md)
 
 

@@ -1,4 +1,4 @@
-import {prepareBoard,type BoardEdit} from './board'
+import { prepareBoard, type BoardEdit } from './board'
 import { removing } from './history'
 import { usage, prepareResource, type ResourceEdit } from './resources'
 import { active, allowed, type Book, type Composition } from '../data/model'
@@ -45,11 +45,11 @@ export const sendFrame = (b: Book, source: Source) =>
   execute({ id: 'screen.publish', ...locationOf(b), source })
 
 type ResourceId = ResourceEdit['id']
-type BoardId=BoardEdit['id']
+type BoardId = BoardEdit['id']
 type ParametersById = {
- [K in BoardId]: Location & Omit<Extract<BoardEdit,{id:K}>,'id'>
+  [K in BoardId]: Location & Omit<Extract<BoardEdit, { id: K }>, 'id'>
 } & {
-  [K in ResourceId]: Location & Omit<Extract<ResourceEdit,{id:K}>,'id'>
+  [K in ResourceId]: Location & Omit<Extract<ResourceEdit, { id: K }>, 'id'>
 } & {
   'actor.adjustHP': Location & { actor: string; delta: number }
   'scene.setMember': Location & { actor: string; include: boolean; author: boolean }
@@ -112,7 +112,9 @@ function visibility({ b }: Context, target: Command<'map.toggleVisibility'>): st
     ids = target.ids
   }
   const selected = new Set(ids)
-  const items = [...layers, ...v.points].filter((item) => selected.has(item.id))
+  const items = [...layers, ...v.points.filter((p) => !r.removed?.[p.id])].filter((item) =>
+    selected.has(item.id),
+  )
   if (!ids.length || items.length !== ids.length || new Set(items.map((x) => x.id)).size !== ids.length)
     return 'Объект карты отсутствует или выбран неоднозначно'
   const show = !items.every((item) => r.visible[item.id] ?? item.visible)
@@ -124,75 +126,100 @@ function visibility({ b }: Context, target: Command<'map.toggleVisibility'>): st
   }
 }
 
-function historyAction(ctx:Context,forward:boolean):string|Action{
-  if(ctx.modal)return 'Закройте диалог'
-  if(!(forward?canRedo():canUndo()))return forward?'Нет изменений для повтора':'Нет изменений для отмены'
-  for(const a of removing(forward)){
-    const blocked=usage(ctx,a,true)[0]
-    if(blocked)return 'Сначала освободите ресурс · '+blocked
+function historyAction(ctx: Context, forward: boolean): string | Action {
+  if (ctx.modal) return 'Закройте диалог'
+  if (!(forward ? canRedo() : canUndo()))
+    return forward ? 'Нет изменений для повтора' : 'Нет изменений для отмены'
+  for (const a of removing(forward)) {
+    const blocked = usage(ctx, a, true)[0]
+    if (blocked) return 'Сначала освободите ресурс · ' + blocked
   }
-  return forward?redo:undo
+  return forward ? redo : undo
 }
 
-function resource<K extends ResourceId>(title:string,history:'push'|'none'='push'):Definition<K>{
-  return {title,hint:title+' в текущем проекте',scope:'master',save:'auto',history,screen:'reconcile',
-    prepare:(ctx,cmd)=>{
-      const mutation=prepareResource(ctx,cmd as ResourceEdit)
-      if(typeof mutation==='string')return mutation
-      return ()=>change(mutation,history==='push')
-    }}
+function resource<K extends ResourceId>(
+  title: string,
+  history: 'push' | 'none' = 'push',
+): Definition<K> {
+  return {
+    title,
+    hint: title + ' в текущем проекте',
+    scope: 'master',
+    save: 'auto',
+    history,
+    screen: 'reconcile',
+    prepare: (ctx, cmd) => {
+      const mutation = prepareResource(ctx, cmd as ResourceEdit)
+      if (typeof mutation === 'string') return mutation
+      return () => change(mutation, history === 'push')
+    },
+  }
 }
-export function organize(b:Book,edit:ResourceEdit){
-  return execute({...locationOf(b),...edit})
+export function organize(b: Book, edit: ResourceEdit) {
+  return execute({ ...locationOf(b), ...edit })
 }
 
-function board<K extends BoardId>(title:string,history:'push'|'none'='push'):Definition<K>{
- return {title,hint:title+' на текущей карте',scope:'master',save:'auto',history,screen:'sync',
- prepare:({b,edit},cmd)=>{
- const editCmd=cmd as BoardEdit
- const mutation=prepareBoard(b,edit,editCmd)
- if(typeof mutation==='string')return mutation
- const previous=editCmd.id==='map.saveLayer' && layerList(active(b).v,active(b).r).find(l=>l.id===editCmd.layer.id)
- const rename=previous && editCmd.id==='map.saveLayer' && previous.name!==editCmd.layer.name && previous.path===editCmd.layer.path
- return ()=>change(mutation,history==='push'&&!rename)
- }}
+function board<K extends BoardId>(title: string, history: 'push' | 'none' = 'push'): Definition<K> {
+  return {
+    title,
+    hint: title + ' на текущей карте',
+    scope: 'master',
+    save: 'auto',
+    history,
+    screen: 'sync',
+    prepare: ({ b, edit }, cmd) => {
+      const editCmd = cmd as BoardEdit
+      const mutation = prepareBoard(b, edit, editCmd)
+      if (typeof mutation === 'string') return mutation
+      const previous =
+        editCmd.id === 'map.saveLayer' &&
+        layerList(active(b).v, active(b).r).find((l) => l.id === editCmd.layer.id)
+      const rename =
+        previous &&
+        editCmd.id === 'map.saveLayer' &&
+        previous.name !== editCmd.layer.name &&
+        previous.path === editCmd.layer.path
+      return () => change(mutation, history === 'push' && !rename)
+    },
+  }
 }
-export const onBoard=(b:Book,cmd:BoardEdit)=>execute({...locationOf(b),...cmd})
+export const onBoard = (b: Book, cmd: BoardEdit) => execute({ ...locationOf(b), ...cmd })
 export const commands: { readonly [K in Id]: Definition<K> } = {
-  'map.savePoint':board('Сохранить объект'),
-  'map.removePoint':board('Убрать с карты'),
-  'map.saveLayer':board('Сохранить контур'),
-  'map.removeLayer':board('Удалить контур'),
-  'map.grid':board('Настроить сетку'),
-  'map.labels':board('Подписи фигур'),
-  'map.follow':board('Передавать мой вид'),
-  'map.rename':board('Название карты','none'),
-  'map.newView':board('Создать вид'),
-  'map.addTag':board('Тег карты'),
-  'actor.conditions':board('Состояние персонажа'),
-  'asset.import':resource('Импортировать ресурсы'),
-  'asset.access':resource('Изменить доступ'),
-  'asset.newView':resource('Создать вид из изображения'),
-  'asset.toggleCue':resource('Назначить звук сцены'),
-  'asset.route':resource('Назначить канал'),
-  'asset.move':resource('Переместить ресурсы'),
-  'asset.rename':resource('Изменить название файла','none'),
-  'asset.tag':resource('Изменить теги выделения'),
-  'asset.delete':resource('Удалить свободные ресурсы'),
-  'asset.link':resource('Назначить ресурс'),
-  'category.save':resource('Сохранить категорию'),
-  'folder.remove':resource('Удалить дерево или перенести содержимое'),
-  'folder.save':resource('Сохранить папку'),
-  'tag.save':resource('Сохранить тег'),
-  'definition.delete':resource('Удалить определение или пустую папку'),
-  'shelf.save':resource('Настроить представление','none'),
+  'map.placeActor': board('Поставить персонажа'),
+  'map.savePoint': board('Сохранить объект'),
+  'map.removePoint': board('Убрать с карты'),
+  'map.saveLayer': board('Сохранить контур'),
+  'map.removeLayer': board('Удалить контур'),
+  'map.grid': board('Настроить сетку'),
+  'map.labels': board('Подписи фигур'),
+  'map.follow': board('Передавать мой вид'),
+  'map.rename': board('Название карты', 'none'),
+  'map.newView': board('Создать вид'),
+  'map.addTag': board('Тег карты'),
+  'actor.conditions': board('Состояние персонажа'),
+  'asset.import': resource('Импортировать ресурсы'),
+  'asset.access': resource('Изменить доступ'),
+  'asset.newView': resource('Создать вид из изображения'),
+  'asset.toggleCue': resource('Назначить звук сцены'),
+  'asset.route': resource('Назначить канал'),
+  'asset.move': resource('Переместить ресурсы'),
+  'asset.rename': resource('Изменить название файла', 'none'),
+  'asset.tag': resource('Изменить теги выделения'),
+  'asset.delete': resource('Удалить свободные ресурсы'),
+  'asset.link': resource('Назначить ресурс'),
+  'category.save': resource('Сохранить категорию'),
+  'folder.remove': resource('Удалить дерево или перенести содержимое'),
+  'folder.save': resource('Сохранить папку'),
+  'tag.save': resource('Сохранить тег'),
+  'definition.delete': resource('Удалить определение или пустую папку'),
+  'shelf.save': resource('Настроить представление', 'none'),
   'actor.adjustHP': {
     title: 'Изменить здоровье',
     hint: 'Изменить хиты персонажа в партии',
     scope: 'master',
     save: 'auto',
     history: 'push',
-    screen: 'none',
+    screen: 'sync',
     prepare: ({ b }, cmd) => {
       const actor = b.world.actors.find((a) => a.id === cmd.actor)
       if (!actor || !Number.isSafeInteger(cmd.delta) || !cmd.delta)
@@ -226,7 +253,12 @@ export const commands: { readonly [K in Id]: Definition<K> } = {
     prepare: ({ b, edit }, cmd) => {
       const { v, party } = active(b)
       const point = v.points.find((p) => p.id === cmd.point)
-      if (!point || cmd.author !== edit || (!edit && point.actor && !party.some((a) => a.id === point.actor)))
+      if (
+        !point ||
+        active(b).r.removed?.[cmd.point] ||
+        cmd.author !== edit ||
+        (!edit && point.actor && !party.some((a) => a.id === point.actor))
+      )
         return 'Цель или режим изменились'
       if (![cmd.x, cmd.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) return 'Точка вне карты'
       return () => change((book) => moveToken(book, cmd.point, { x: cmd.x, y: cmd.y }, edit))
@@ -325,7 +357,7 @@ export const commands: { readonly [K in Id]: Definition<K> } = {
     save: 'auto',
     history: 'redo',
     screen: 'reconcile',
-    prepare: ctx=>historyAction(ctx,true),
+    prepare: (ctx) => historyAction(ctx, true),
   },
   'project.save': {
     title: 'Сохранить',
@@ -334,7 +366,7 @@ export const commands: { readonly [K in Id]: Definition<K> } = {
     save: 'now',
     history: 'none',
     screen: 'none',
-    prepare: () => locked() ? 'Дождитесь окончания записи проекта' : flush,
+    prepare: () => (locked() ? 'Дождитесь окончания записи проекта' : flush),
   },
   'history.undo': {
     title: 'Отменить',
@@ -343,7 +375,7 @@ export const commands: { readonly [K in Id]: Definition<K> } = {
     save: 'auto',
     history: 'pop',
     screen: 'reconcile',
-    prepare: ctx=>historyAction(ctx,false),
+    prepare: (ctx) => historyAction(ctx, false),
   },
   'screen.hide': {
     title: 'Скрыть экран игроков',
@@ -403,8 +435,13 @@ export async function execute(
     // Synchronous commands own their revision. A later confirmation belongs
     // to the renderer. An async save or import must not claim an intervening frame.
     const revision = !pending && get().revision !== before ? get().revision : undefined
-    log('command', command.id, result.status === 'ok' ? 'applied' : result.status,
-      result.status === 'error' ? result.error : undefined, revision)
+    log(
+      'command',
+      command.id,
+      result.status === 'ok' ? 'applied' : result.status,
+      result.status === 'error' ? result.error : undefined,
+      revision,
+    )
     return result
   } catch (error) {
     const reason = 'Не удалось выполнить действие «' + (commands[command.id]?.title ?? command.id) + '»'

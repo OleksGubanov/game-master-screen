@@ -13,6 +13,7 @@ import {
   Check,
   MapPin,
 } from 'lucide-react'
+import {onBoard} from '../engine/commands'
 import { active, uid, type Actor } from '../data/model'
 import { change, open, roll, say, update, useDesk } from '../engine/session'
 import { Btn, Avatar, Field, Modal, PicSelect, Num } from './parts'
@@ -186,22 +187,11 @@ export function ActorCard({ id }: { id: string }) {
                 Показать портрет
               </Btn>
             )}
-            {edit && s.actors.includes(id) && !v.points.some((p) => p.actor === id) && (
+            {edit && s.actors.includes(id) && !v.points.some((p) => p.actor === id&&!r.removed?.[p.id]) && (
               <Btn
                 icon={MapPin}
                 onClick={() =>
-                  change((b) => {
-                    active(b).v.points.push({
-                      id: uid(),
-                      name: a.name,
-                      actor: id,
-                      x: 0.5,
-                      y: 0.5,
-                      tags: [],
-                      visible: false,
-                      note: '',
-                    })
-                  })
+                  void onBoard(b,{id:'map.placeActor',actor:a.id,x:.5,y:.5})
                 }
               >
                 Добавить фигуру

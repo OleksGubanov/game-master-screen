@@ -69,11 +69,12 @@ async function check() {
       await reopened.waitForTimeout(100)
     assert.equal(await app.evaluate(() => global.saved), 'completed')
     await reopened.evaluate(() => {
-      const read = File.prototype.arrayBuffer
-      File.prototype.arrayBuffer = async function () {
+      // ZIP reading runs inside the worker. Hold the actual import message in flight.
+      const post = Worker.prototype.postMessage
+      Worker.prototype.postMessage = function (message, ...rest) {
+        if (!message?.project) return post.call(this, message, ...rest)
         window.reading = true
-        await new Promise((ok) => setTimeout(ok, 600))
-        return read.call(this)
+        setTimeout(() => post.call(this, message, ...rest), 600)
       }
     })
     await reopened.locator('dialog input[type=file]').setInputFiles(path.join(profile, 'import.gmsdesk'))

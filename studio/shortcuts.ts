@@ -50,6 +50,7 @@ function route(e: KeyboardEvent, source: CommandWindow, fullscreen?: () => void)
   const { modal, edit, max } = get()
   if (modal || document.querySelector('dialog[open]')) return false
   if(document.querySelector('.quickMenu'))return false
+  if (plain && code==='Escape'&&get().inspectPoint)return once(()=>update({inspectPoint:undefined}))
   if (plain && code === 'F1') return once(() => open('help'))
   const focus = document.activeElement
   const fields = 'input,textarea,select,[contenteditable]'

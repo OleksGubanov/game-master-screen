@@ -1,5 +1,5 @@
 import { onBoard, execute, visibilityCommand } from '../engine/commands'
-import {gridOf} from '../engine/grid'
+import { gridOf } from '../engine/grid'
 import { hasMap } from '../engine/frame'
 import { useState } from 'react'
 import {
@@ -16,7 +16,6 @@ import {
   Plus,
   LocateFixed,
   Copy,
-  Check,
   Trash2,
   LockKeyhole,
   Move,
@@ -24,15 +23,7 @@ import {
 } from 'lucide-react'
 import { locate, visible, uid, type Layer, type Point } from '../data/model'
 import { bounds, layerList, revealed, masks, inside } from '../engine/layers'
-import {
-  useDesk,
-  get,
-  open,
-  update,
-  flash,
-  view,
-  setCamera,
-} from '../engine/session'
+import { useDesk, get, update, flash, view, setCamera } from '../engine/session'
 import { Btn, EyeBtn } from './parts'
 
 export const tones = ['#ffd187', '#f38879', '#7fd3ab', '#76bbff', '#cb97ee', '#ffffff']
@@ -62,7 +53,10 @@ export function Group({ ids }: { ids: string[] }) {
 export function Actions({ tagsOnly = false }: { tagsOnly?: boolean }) {
   const { v, r, world } = useDesk()
   const groups = world.tags
-    .map((t) => ({ t, ids: v.points.filter((p) => p.tags.includes(t)).map((p) => p.id) }))
+    .map((t) => ({
+      t,
+      ids: v.points.filter((p) => !r.removed?.[p.id] && p.tags.includes(t)).map((p) => p.id),
+    }))
     .filter((x) => x.ids.length)
   const fog = layerList(v, r).filter((l) => l.kind === 'fog')
   return (
@@ -113,10 +107,10 @@ export function LayerEye({ l, label = false }: { l: Layer; label?: boolean }) {
     </Btn>
   )
 }
-export function mutateLayer(l: Layer, edit: (l: Layer) => void, record=true) {
- const layer={...l,path:record?[...l.path]:l.path}
- edit(layer)
- void onBoard(get().b,{id:'map.saveLayer',layer,create:false})
+export function mutateLayer(l: Layer, edit: (l: Layer) => void, record = true) {
+  const layer = { ...l, path: record ? [...l.path] : l.path }
+  edit(layer)
+  void onBoard(get().b, { id: 'map.saveLayer', layer, create: false })
 }
 export function LayerFields({ l }: { l: Layer }) {
   const { b, v, r, edit } = useDesk(),
@@ -131,9 +125,13 @@ export function LayerFields({ l }: { l: Layer }) {
           disabled={fixed}
           value={l.name}
           onChange={(e) =>
-            mutateLayer(l, (x) => {
-              x.name = e.target.value
-            }, false)
+            mutateLayer(
+              l,
+              (x) => {
+                x.name = e.target.value
+              },
+              false,
+            )
           }
         />
         <Btn
@@ -212,7 +210,7 @@ export function LayerFields({ l }: { l: Layer }) {
                   name: l.name + ' · 2',
                   visible: false,
                 }
-                void onBoard(b,{id:'map.saveLayer',layer:next,create:true})
+                void onBoard(b, { id: 'map.saveLayer', layer: next, create: true })
                 update({ focus: next.id })
               }}
             >
@@ -226,7 +224,7 @@ export function LayerFields({ l }: { l: Layer }) {
                   arm(true)
                   return
                 }
-                void onBoard(b,{id:'map.removeLayer',key:l.id})
+                void onBoard(b, { id: 'map.removeLayer', key: l.id })
                 update({ focus: '' })
               }}
             >
@@ -238,8 +236,17 @@ export function LayerFields({ l }: { l: Layer }) {
     </div>
   )
 }
-export function Index({inspectPoint,context,add}:{inspectPoint?:(id:string)=>void;context?:(e:React.MouseEvent,id:string)=>void;add?:()=>void}={}) {
-  const { b, s, v, world, edit, r, focus, air, curtain, modal, connected, paused, confirmed, revision } = useDesk(),
+export function Index({
+  inspectPoint,
+  context,
+  add,
+}: {
+  inspectPoint?: (id: string) => void
+  context?: (e: React.MouseEvent, id: string) => void
+  add?: () => void
+} = {}) {
+  const { b, s, v, world, edit, r, focus, air, curtain, connected, paused, confirmed, revision } =
+      useDesk(),
     [q, set] = useState('')
   const layers = layerList(v, r),
     zones = masks(v, r)
@@ -248,8 +255,9 @@ export function Index({inspectPoint,context,add}:{inspectPoint?:(id:string)=>voi
   const all: [string, (Point | Layer)[]][] = [
     ['Туман войны', layers.filter((l) => l.kind === 'fog')],
     ['Рисунки', layers.filter((l) => l.kind === 'ink')],
-    ['Фигуры', v.points.filter((p) => p.actor||p.token)],
-    ['Точки', v.points.filter((p) => !p.actor&&!p.to&&!p.token)],['Переходы',v.points.filter(p=>p.to)],
+    ['Фигуры', v.points.filter((p) => p.actor || p.token)],
+    ['Точки', v.points.filter((p) => !p.actor && !p.to && !p.token)],
+    ['Переходы', v.points.filter((p) => p.to)],
   ]
   return (
     <div className="outliner stack pad">
@@ -261,8 +269,8 @@ export function Index({inspectPoint,context,add}:{inspectPoint?:(id:string)=>voi
             </option>
           ))}
         </select>
-        {(edit||add) && (
-          <Btn icon={Plus} onClick={add??(()=>open('point'))}>
+        {(edit || add) && (
+          <Btn icon={Plus} onClick={add ?? (() => update({ inspectPoint: 'new' }))}>
             Точка
           </Btn>
         )}
@@ -279,7 +287,7 @@ export function Index({inspectPoint,context,add}:{inspectPoint?:(id:string)=>voi
           icon={Grid2x2}
           title="Сетка"
           onClick={() => {
-            void onBoard(b,{id:'map.grid',mesh:gridOf(v),enabled:!v.grid})
+            void onBoard(b, { id: 'map.grid', mesh: gridOf(v), enabled: !v.grid })
           }}
         />
       </div>
@@ -294,11 +302,13 @@ export function Index({inspectPoint,context,add}:{inspectPoint?:(id:string)=>voi
         · глаз показывает видимость игрокам
       </small>
       {all.map(([label, objects]) => {
-        const rows = objects.filter((x) =>
-          (name(x) + ' ' + ('tags' in x ? x.tags.join(' ') : ''))
-            .toLowerCase()
-            .includes(q.toLowerCase()),
-        )
+        const rows = objects
+          .filter((x) => !r.removed?.[x.id])
+          .filter((x) =>
+            (name(x) + ' ' + ('tags' in x ? x.tags.join(' ') : ''))
+              .toLowerCase()
+              .includes(q.toLowerCase()),
+          )
         if (q && !rows.length) return null
         return (
           <details open key={label + q}>
@@ -321,14 +331,20 @@ export function Index({inspectPoint,context,add}:{inspectPoint?:(id:string)=>voi
                   : x.to
                     ? ArrowRight
                     : MapPin
-              const inspect = () => inspectPoint?inspectPoint(x.id):(isLayer ? update({ focus: x.id }) : open('point', x.id))
+              const inspect = () =>
+                inspectPoint
+                  ? inspectPoint(x.id)
+                  : isLayer
+                    ? update({ focus: x.id })
+                    : update({ inspectPoint: x.id, focus: x.id })
               return (
                 <div
                   key={x.id}
                   className={'branch ' + (selected ? 'selected' : '')}
                   onContextMenu={(e) => {
                     e.preventDefault()
-                    if(context)context(e,x.id);else inspect()
+                    if (context) context(e, x.id)
+                    else inspect()
                   }}
                 >
                   <div className="row">
@@ -363,7 +379,6 @@ export function Index({inspectPoint,context,add}:{inspectPoint?:(id:string)=>voi
                         onClick={() => {
                           const { x: cx, y } = locate(x, r)
                           setCamera({ x: cx, y, zoom: 1.6 })
-                          if (modal === 'outline') open()
                         }}
                       >
                         К объекту
@@ -386,11 +401,6 @@ export function Index({inspectPoint,context,add}:{inspectPoint?:(id:string)=>voi
         </summary>
         <Actions tagsOnly />
       </details>
-      {modal === 'outline' && (
-        <Btn icon={Check} onClick={() => open()}>
-          К карте
-        </Btn>
-      )}
     </div>
   )
 }

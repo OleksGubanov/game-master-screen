@@ -24,7 +24,7 @@ import { Btn, Modal } from './ui/parts'
 import { Tabs, Workspace, Shelf, ToolEditor, LayoutEditor, AreaEditor } from './ui/layout'
 import { ActorCard, Roster } from './ui/party'
 import { Clock, Dice, Result, Sound } from './ui/tools'
-import { Index, PointEditor, ViewEditor } from './ui/map'
+import { PointEditor } from './ui/map'
 import { BlockEditor, Scenes, Journal } from './ui/story'
 import { Collection, Projects, Card } from './ui/library'
 import { fullscreen, Projection, ScreenControl } from './ui/display'
@@ -34,15 +34,16 @@ import './style.css'
 import './fusion.css'
 import './assets.css'
 import './editor.css'
+function PointFallback(){
+ const {inspectPoint,v}=useDesk()
+ if(!inspectPoint||document.querySelector('.maparea'))return null
+ const point=v.points.find(p=>p.id===inspectPoint)
+ return <div className="pointFallback stack"><Btn onClick={()=>update({inspectPoint:undefined})}>Закрыть</Btn>
+ {point?<PointEditor point={point} key={point.id}/>:<PointEditor key="new"/>}</div>
+}
 function Dialog() {
   const { modal, detail, r } = useDesk()
   switch (modal) {
-    case 'outline':
-      return (
-        <Modal title="Дерево карты">
-          <Index />
-        </Modal>
-      )
     case 'journal':
       return (
         <Modal title="Журнал">
@@ -67,12 +68,8 @@ function Dialog() {
           <ActorCard id={detail} />
         </Modal>
       )
-    case 'point':
-      return <PointEditor />
     case 'block':
       return <BlockEditor />
-    case 'view':
-      return <ViewEditor />
     case 'tools':
       return <ToolEditor />
     case 'roster':
@@ -278,6 +275,7 @@ function App() {
           F1
         </Btn>
       </div>
+      <PointFallback/>
       <Audition key={world.id}/>
       <Dialog key={modal} />
       <Projection />

@@ -153,6 +153,7 @@ export type Run = {
   name: string
   scene: string
   marks: Record<string, string>
+  removed?: Record<string,boolean>
   conditions?: Record<string,string>
   hp: Record<string, number>
   positions: Record<string, Pos>
@@ -223,7 +224,7 @@ export function active(b: Book) {
   return { r, s, v, layout, party, cam: b.desk.cameras[v.id] || home }
 }
 export const locate = (p: Point, r: Run) => r.positions[p.id] || p
-export const visible = (p: Point, r: Run) => r.visible[p.id] ?? p.visible
+export const visible = (p: Point, r: Run) => !r.removed?.[p.id] && (r.visible[p.id] ?? p.visible)
 export const asset = (w: World, id: string) => w.assets.find((x) => x.id === id)
 export function toss(
   sides: number,
