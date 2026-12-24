@@ -102,6 +102,22 @@ with sync_playwright() as pw:
         expect(q.locator('.mesh')).to_have_count(1)
         expect(q.locator('.mesh path').first).to_have_attribute('d',canvas.locator('.mesh path').first.get_attribute('d'))
     shot('board-grid')
+    grip=side.get_by_role('separator').bounding_box()
+    gx,gy=grip['x']+4,grip['y']+25
+    p.mouse.move(gx,gy)
+    p.mouse.down()
+    p.mouse.move(gx+110,gy,steps=6)
+    p.mouse.up()
+    assert side.bounding_box()['width']<=222
+    assert side.get_by_label('Видна мастеру').bounding_box()['width']<=20
+    assert side.locator('.gridFields').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    assert side.locator('.gridFields label.row').evaluate_all('rows=>rows.every(el=>el.offsetHeight<=42)')
+    shot('board-narrow')
+    grip=side.get_by_role('separator').bounding_box()
+    p.mouse.move(grip['x']+4,gy)
+    p.mouse.down()
+    p.mouse.move(gx,gy,steps=6)
+    p.mouse.up()
     canvas.focus()
     key('n')
     key('n')

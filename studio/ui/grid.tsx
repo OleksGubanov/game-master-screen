@@ -61,7 +61,7 @@ export function GridFields() {
     void onBoard(b, { id: 'map.grid', enabled, mesh: { ...g, ...values } })
   }
   return (
-    <div className="stack">
+    <div className="stack gridFields">
       <label>
         <input type="checkbox" checked={v.grid} onChange={() => set({}, !v.grid)} /> Видна мастеру
       </label>
