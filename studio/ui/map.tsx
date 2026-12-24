@@ -1,4 +1,3 @@
-import { fieldGesture } from './parts'
 import { execute, locationOf, sendFrame, visibilityCommand } from '../engine/commands'
 import { registerMap } from '../shortcuts'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
@@ -877,7 +876,7 @@ export function ViewEditor() {
           onChange={(e) =>
             change((b) => {
               active(b).v.name = e.target.value
-            }, fieldGesture(e.currentTarget))
+            }, false)
           }
         />
       </Field>

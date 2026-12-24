@@ -107,16 +107,19 @@ export function useDesk() {
   return { ...data, ...active(data.b), world: data.b.world, desk: data.b.desk }
 }
 let revision = 0
-export function update(patch: Partial<Session>) {
+export function update(patch: Partial<Session>, protectedFrame = false) {
   if (
     'air' in patch ||
     'curtain' in patch ||
     'connected' in patch ||
     'paused' in patch ||
     'pulse' in patch
-  )
-    patch = { ...patch, revision: ++revision, confirmed: undefined, pendingError: false }
-  state = { ...state, ...patch }
+  ) {
+    state = { ...state, ...patch, revision: ++revision, confirmed: undefined, pendingError: false }
+    const result = protectedFrame ? 'protected' : !state.connected ? 'offline'
+      : state.curtain || !state.air ? 'hidden' : 'pending'
+    log('screen', 'projection', result, undefined, revision)
+  } else state = { ...state, ...patch }
   listeners.forEach((fn) => fn())
 }
 let toastTimer = 0,
@@ -141,7 +144,8 @@ export const locked = () => committing || closing
 
 function install(b: Book, replaying = false) {
   if (b.mix !== state.b.mix) mixAudio(b.mix)
-  update({ b, saving: 'Сохранение…', ...projection(b, replaying) })
+  const screen = projection(b, replaying)
+  update({ b, saving: 'Сохранение…', ...screen }, screen.curtain === true)
   clearTimeout(persistTimer)
   // Reading a file can outlast the debounce and then fail. Keep the original
   // book's timer independent until the commit phase takes ownership of it.
@@ -186,9 +190,12 @@ function persist() {
   }))
 }
 export function flush() {
-  if (state.b === fallback && !switching)
+  // Reading an archive is independent of saving the current book. During
+  // commit, only replaceBook may write the new project pointer.
+  if ((committing || closing) && switching) return switching
+  if (state.b === fallback)
     return Promise.resolve(failure(null, 'Исходный проект не открыт. Выберите исправную копию'))
-  return switching ?? persist()
+  return persist()
 }
 export async function finish() {
   closing = true
@@ -200,9 +207,13 @@ function travel(forward: boolean) {
   if (locked()) return
   const b = replay(state.b, forward)
   if (!b) return
+  const visible = state.air && !state.curtain
   install(b, true)
-  update({ focus: '', max: '', modal: undefined })
-  say(forward ? 'Изменение повторено' : 'Изменение отменено')
+  update({ focus: '', modal: undefined })
+  const message = forward ? 'Изменение повторено' : 'Изменение отменено'
+  say(visible && state.curtain
+    ? message + (state.air ? '. Показ скрыт для защиты. Нажмите «Скрыт» для возврата' : '. Источник недоступен')
+    : message)
 }
 export const undo = () => travel(false)
 export const redo = () => travel(true)
@@ -264,14 +275,20 @@ export function switchBook(source: Book | (() => Promise<Book | undefined>)): Pr
   update({})
   return switching
 }
+function dismissSelection() {
+  if (state.modal) open()
+}
 export function party(id?: string) {
-  if (busy() || (id && !state.b.runs.some((r) => r.id === id))) return say('Партия недоступна')
-  log('storage', 'party', 'ok')
+  if (id && id === state.b.current) return dismissSelection()
+  if (busy() || (id !== undefined && (!id || !state.b.runs.some((r) => r.id === id))))
+    return say('Партия недоступна')
   silence()
-  hide()
   update({
     air: undefined,
-    curtain: false,
+    curtain: true,
+    paused: false,
+    videoAudio: false,
+    pulse: [],
     reserve: undefined,
     history: [],
     focus: '',
@@ -289,8 +306,10 @@ export function party(id?: string) {
     }
     b.current = id
   }, false)
+  log('storage', 'party', 'applied')
 }
 export function scene(id: string) {
+  if (id === active(state.b).s.id) return dismissSelection()
   if (locked() || !state.b.world.scenes.some((s) => s.id === id)) return say('Сцена недоступна')
   change((b) => {
     const { r } = active(b)
@@ -299,22 +318,24 @@ export function scene(id: string) {
     r.round = 0
   })
   update({ focus: '', modal: undefined })
-  log('screen', 'scene', 'ok')
+  log('screen', 'scene', 'applied')
   if (state.air) say('Сцена изменена. У игроков прежний кадр')
 }
 export function view(id: string) {
+  if (id === active(state.b).v.id) return dismissSelection()
   if (locked() || !active(state.b).s.views.some((v) => v.id === id)) return say('Вид недоступен')
   change((b) => {
     b.desk.view[active(b).s.id] = id
   }, false)
   update({ focus: '', modal: undefined })
 }
-export function layout(id: string) {
+export function layout(id: string, keepEditor = false) {
+  if (id === state.b.desk.active) return
   if (locked() || !state.b.desk.layouts.some((l) => l.id === id)) return say('Раскладка недоступна')
   change((b) => {
     b.desk.active = id
   }, false)
-  update({ max: '', tab: '', modal: undefined })
+  update({ max: '', tab: '', modal: keepEditor ? state.modal : undefined })
 }
 export const tree = (fn: (t: Tree) => Tree) =>
   change((b) => {

@@ -197,7 +197,7 @@ function useConfirmation(w: Window | null, revision: number, showing: boolean) {
     let cancelled = false
     const timeout = window.setTimeout(() => {
       if (current()) {
-        log('screen', 'confirmation', 'warning')
+        log('screen', 'confirmation', 'warning', undefined, revision)
         update({ pendingError: true })
       }
     }, 2000)
@@ -234,15 +234,16 @@ function useConfirmation(w: Window | null, revision: number, showing: boolean) {
           w.requestAnimationFrame(() => {
             if (cancelled || !current()) return
             clearTimeout(timeout)
-            if (get().pendingError) log('screen', 'confirmation', 'recovered')
+            if (get().pendingError) log('screen', 'confirmation', 'recovered', undefined, revision)
+            log('screen', 'confirmation', 'confirmed', undefined, revision)
             update({ confirmed: revision, pendingError: false })
           })
         })
       })
       .catch(() => {
         if (cancelled || !current()) return
+        log('media', 'projection', 'error', undefined, revision)
         hide()
-        log('media', 'projection', 'error')
         say('Не удалось загрузить кадр. Экран скрыт')
       })
     return () => {
@@ -351,7 +352,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
   const title = active
     ? label + (active.plan ? ' · Макет' : ' · ' + active.title)
     : connected
-      ? 'Чёрный экран'
+      ? air?.plan ? 'Макет скрыт' : 'Чёрный экран'
       : 'Экран отключён'
   const swap = (
     <Btn
@@ -497,7 +498,7 @@ export function ScreenControl({ compact = false }: { compact?: boolean }) {
           aria-pressed={!!active}
           onClick={() => (active ? execute({ id: 'screen.hide' }) : execute({ id: 'screen.reveal' }))}
         >
-          {active ? (verified ? 'Виден' : label) : 'Скрыт'}
+          {active ? (verified ? 'Виден' : label) : air?.plan ? 'Вернуть макет' : 'Скрыт'}
         </Btn>
       </div>
       <div className="row wrap outputTabs">

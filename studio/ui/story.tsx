@@ -1,4 +1,3 @@
-import { fieldGesture } from './parts'
 import { sendFrame } from '../engine/commands'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -207,7 +206,7 @@ export function Scenes() {
               onChange={(e) =>
                 change((b) => {
                   active(b).s.name = e.target.value
-                }, fieldGesture(e.currentTarget))
+                }, false)
               }
             />
           </Field>

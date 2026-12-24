@@ -12,7 +12,7 @@ const bundle = build({
     export * from './studio/engine/diagnostics'
     export * from './studio/data/integrity'
     export {createBook} from './studio/data/demo'
-    export { active } from './studio/data/model'
+    export { active, makeScene } from './studio/data/model'
     export { project, compose } from './studio/engine/frame'
     export { writes } from './studio/data/io'` },
   plugins: [{
@@ -370,4 +370,174 @@ test('Диагностика · кольцевой предел, код отка
   assert.equal(entries.length, 200)
   assert.ok(entries.some(e => e.code === 'QuotaExceededError'))
   assert.doesNotMatch(json, /SECRET|location|Эйра|Последний фонарь/)
+})
+
+test('04.1 · повтор выбора партии, сцены, вида и раскладки не меняет сеанс', async () => {
+  const e = await setup()
+  await e.execute(key)
+  e.change(b => { const { r, party } = e.active(b); r.turn = party[0].id; r.round = 7 })
+  e.update({ connected: true, paused: true, focus: 'fog', max: 'map', tab: 'test' })
+  e.update({ confirmed: e.get().revision })
+  const before = e.get()
+  const { r, s, v, layout } = e.active(before.b)
+  for (const [choose, id] of [[e.scene, s.id], [e.view, v.id], [e.layout, layout.id], [e.party, r.id]]) {
+    choose(id)
+    assert.ok(e.get() === before, choose.name)
+    assert.ok(e.canUndo())
+  }
+  e.party()
+  assert.equal(e.get().paused, false)
+  assert.equal(e.get().curtain, true)
+  assert.equal(e.get().air, undefined)
+  assert.equal(e.get().connected, true)
+  assert.equal(e.canUndo(), false)
+})
+
+test('04.1 · диагностике известны поколение, ожидание, защита и отключённое окно', async () => {
+  const e = await setup()
+  const { b } = e.get()
+  const actor = e.active(b).party[0].id
+  const plan = { id: 'pair', axis: 'x', ratio: 0.74,
+    a: { id: 'map', kind: 'map' }, b: { id: 'party', kind: 'cast' } }
+  const has = (operation, result, revision) => JSON.parse(e.report()).entries.some(x =>
+    x.operation === operation && x.result === result && x.revision === revision)
+  await e.sendFrame(b, { plan })
+  assert.ok(has('projection', 'offline', e.get().revision))
+  e.update({ connected: true })
+  await e.execute(key)
+  await e.execute({ id: 'scene.setMember', ...e.locationOf(b), actor, include: false, author: false })
+  const sent = e.get()
+  assert.ok(has('scene.setMember', 'applied', sent.revision))
+  assert.ok(has('projection', 'pending', sent.revision))
+  await e.execute(undo)
+  assert.ok(has('history.undo', 'applied', e.get().revision))
+  assert.ok(has('projection', 'protected', e.get().revision))
+  assert.equal(e.get().curtain, true)
+  await e.execute(hide)
+  await e.execute(redo)
+  assert.equal(e.get().curtain, true)
+  assert.equal(e.get().air.plan, plan)
+  assert.equal(e.get().history, sent.history)
+  assert.equal(e.get().reserve, sent.reserve)
+  await e.execute({ id: 'screen.reveal' })
+  assert.equal(e.get().air.cast.length, 3)
+})
+
+test('04.1 · после отмены создания Redo возвращает последнее имя и черновик макета', async () => {
+  const { get, active, change, undo, redo, makeScene } = await setup()
+  change(b => {
+    const s = { ...makeScene('Новая сцена'), id: 'new' }
+    b.world.scenes.push(s)
+    active(b).r.scene = s.id
+  })
+  change(b => {
+    active(b).s.name = 'Рабочая сцена'
+    active(b).s.stage = { id: 'draft', kind: 'cast' }
+  }, false)
+  undo()
+  assert.notEqual(active(get().b).s.id, 'new')
+  change(b => { active(b).r.draft = 'Независимый ввод' }, false)
+  redo()
+  assert.equal(active(get().b).r.draft, 'Независимый ввод')
+  assert.equal(active(get().b).s.name, 'Рабочая сцена')
+  assert.equal(active(get().b).s.stage.id, 'draft')
+})
+
+test('04.1 · при чтении архива Ctrl+S сохраняет действующий проект независимо от ошибки импорта', async () => {
+  const e = await setup()
+  const { promise, reject } = Promise.withResolvers()
+  const pending = e.execute({ id: 'project.import', file: { read: () => promise } })
+  const saving = e.execute(save)
+  reject(Error('invalid'))
+  assert.equal((await pending).status, 'error')
+  assert.equal((await saving).status, 'ok')
+  assert.deepEqual(e.writes, [e.get().b])
+})
+
+test('04.1 · удаление соседней раскладки и выбор другой не откатывают имя и навигацию', async () => {
+  const { get, change, layout, undo, redo } = await setup()
+  const [one, two, third] = get().b.desk.layouts
+  change(b => {
+    b.desk.layouts = b.desk.layouts.filter(x => x.id !== one.id)
+    b.desk.active = two.id
+  })
+  layout(third.id)
+  change(b => { b.desk.layouts.find(x => x.id === third.id).name = 'Моя карта' }, false)
+  for (const step of [undo, redo]) {
+    step()
+    assert.equal(get().b.desk.active, third.id)
+    assert.equal(get().b.desk.layouts.find(x => x.id === third.id).name, 'Моя карта')
+  }
+})
+
+test('04.1 · отзыв доступа закрывает только зависимую зону и блокирует возврат из запаса', async () => {
+  const e = await setup()
+  const { b } = e.get()
+  const plan = { id: 'main', axis: 'x', ratio: 0.6, a: { kind: 'map', id: 'zone' },
+    b: { kind: 'asset', asset: 'inn', id: 'file' } }
+  await e.sendFrame(b, { plan })
+  e.prepareFile('inn')
+  const air = e.get().air
+  assert.ok(air.media.file)
+  e.change(book => { book.world.assets.find(a => a.id === 'inn').private = true })
+  assert.equal(e.get().air.plan, plan)
+  assert.equal(e.get().air.media.file, undefined)
+  assert.equal((await e.sendFrame(b, 'reserve')).status, 'unavailable')
+  e.publish(air)
+  assert.equal(e.get().air.media.file, undefined)
+  await e.execute(undo)
+  assert.equal(e.get().curtain, true)
+  assert.equal(e.get().air.plan, plan)
+})
+
+test('04.1 · состав и смена фона не гасят макет из одного независимого файла', async () => {
+  const e = await setup()
+  await e.execute(key)
+  const { b } = e.get()
+  const plan = { id: 'picture', kind: 'asset', asset: 'inn' }
+  await e.sendFrame(b, { plan })
+  const { party } = e.active(b)
+  e.change(book => e.membership(book, party[0].id, false))
+  await e.execute(undo)
+  assert.equal(e.get().curtain, false)
+  e.change(book => { e.active(book).v.image = 'inn' })
+  assert.equal(e.get().air?.plan, plan)
+  assert.ok(e.get().air.media.picture)
+  e.change(book => { book.world.assets.find(a => a.id === 'inn').private = true })
+  assert.equal(e.get().air.media.picture, undefined)
+  await e.execute(undo)
+  assert.equal(e.get().curtain, true)
+})
+
+test('04.1 · пропавший и пустой ID партии не создают новых данных', async () => {
+  const e = await setup()
+  const { b } = e.get()
+  e.party('missing')
+  e.party('')
+  assert.equal(e.get().b.runs.length, b.runs.length)
+  assert.ok(e.get().b === b)
+})
+
+test('04.1 · удаление слоя и смена его индекса не откатывают имя соседа', async () => {
+  const e = await setup()
+  const layers = b => e.active(b).v.layers
+  e.change(b => { layers(b).push({ ...layers(b)[0], id: 'other' }) })
+  e.change(b => { layers(b).splice(0, 1) })
+  e.change(b => { layers(b)[0].name = 'Дверь' }, false)
+  e.undo()
+  assert.equal(layers(e.get().b)[1].name, 'Дверь')
+  e.change(b => { e.active(b).r.draft = 'поле' }, false)
+  e.redo()
+  assert.equal(layers(e.get().b)[0].name, 'Дверь')
+  assert.equal(e.active(e.get().b).r.draft, 'поле')
+})
+
+test('04.1 · во время замены проекта сохранение недоступно, скрытие остаётся доступным', async () => {
+  const e = await setup()
+  const pending = e.switchBook(e.createBook())
+  assert.equal((await e.execute(save)).status, 'unavailable')
+  assert.equal((await e.execute(hide)).status, 'ok')
+  assert.equal(e.get().curtain, true)
+  assert.equal((await pending).status, 'ok')
+  assert.equal(e.writes.length, 2)
 })

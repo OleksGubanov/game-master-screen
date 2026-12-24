@@ -42,18 +42,69 @@ export function editBook(before: Book, edit: (b: Book) => void, record: boolean 
   return after
 }
 
-// The reference shortcut is valid only when nothing intervened. Otherwise
-// replay the changed paths on the current book, never a previous whole book.
+// A deletion may have replaced the entire list or shifted its indices. Keep
+// later inline names on the surviving objects, matching by ID within that list.
+function keepNames<T extends { id: string; name: string }>(before: T[], after: T[]) {
+  if (before.length === after.length) return
+  const names = new Map(before.map((x) => [x.id, x.name]))
+  after.forEach((item, i) => {
+    const name = names.get(item.id)
+    if (name !== undefined && name !== item.name) after[i] = { ...item, name }
+  })
+}
+
+function keepIndependent(book: Book, expected: Book, draft: Book) {
+  const { desk, mix } = book
+  if (desk !== expected.desk) {
+    keepNames(desk.layouts, draft.desk.layouts)
+    if (desk.active !== expected.desk.active && draft.desk.layouts.some(l => l.id === desk.active))
+      draft.desk.active = desk.active
+    for (const [scene, view] of Object.entries(desk.view))
+      if (view !== expected.desk.view[scene] &&
+          draft.world.scenes.find(s => s.id === scene)?.views.some(v => v.id === view))
+        draft.desk.view[scene] = view
+  }
+  if (mix !== expected.mix && mix.lists && draft.mix.lists) keepNames(mix.lists, draft.mix.lists)
+  if (book.runs !== expected.runs)
+    book.runs.forEach((run, i) => {
+      for (const [id, layers] of Object.entries(run.layers ?? {})) {
+        const current = draft.runs[i]
+        if (current?.id !== run.id) continue
+        const list = current.layers?.[id]
+        if (list) keepNames(layers, list)
+      }
+    })
+  if (book.world !== expected.world)
+    book.world.scenes.forEach((scene, i) => {
+      const current = draft.world.scenes[i]
+      if (current?.id !== scene.id) return
+      scene.views.forEach((view, j) => {
+        const target = current.views[j]
+        if (target?.id === view.id && target.layers && view.layers)
+          keepNames(view.layers, target.layers)
+      })
+    })
+}
+
 export function replay(book: Book, redo: boolean) {
   const from = redo ? future : past
   const step = from.at(-1)
   if (!step) return
-  const next =
-    book === (redo ? step.before : step.after)
-      ? redo
-        ? step.after
-        : step.before
-      : applyPatches(book, redo ? step.forward : step.inverse)
+  const expected = redo ? step.before : step.after
+  let next = redo ? step.after : step.before
+  if (book !== expected) {
+    // Capture the actual inverse. Undoing creation after a rename must allow
+    // Redo to restore the edited object, even after another independent edit.
+    const [result, applied, reverse] = produceWithPatches(book, draft => {
+      applyPatches(draft, redo ? step.forward : step.inverse)
+      keepIndependent(book, expected, draft)
+    })
+    next = result
+    step.before = redo ? book : next
+    step.after = redo ? next : book
+    step.forward = redo ? applied : reverse
+    step.inverse = redo ? reverse : applied
+  }
   from.pop()
   ;(redo ? past : future).push(step)
   return next

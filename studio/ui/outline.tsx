@@ -1,4 +1,3 @@
-import { fieldGesture } from './parts'
 import { execute, visibilityCommand } from '../engine/commands'
 import { hasMap } from '../engine/frame'
 import { useState } from 'react'
@@ -134,7 +133,7 @@ export function LayerFields({ l }: { l: Layer }) {
           onChange={(e) =>
             mutateLayer(l, (x) => {
               x.name = e.target.value
-            }, fieldGesture(e.currentTarget))
+            }, false)
           }
         />
         <Btn

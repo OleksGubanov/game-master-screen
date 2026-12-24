@@ -1,4 +1,3 @@
-import { fieldGesture } from './parts'
 import { active } from '../data/model'
 import { useEffect, useState } from 'react'
 import {
@@ -314,7 +313,7 @@ export function Sound({ compact = false }: { compact?: boolean }) {
                   onChange={(e) =>
                     change((b) => {
                       b.mix.channels[i].name = e.target.value
-                    }, fieldGesture(e.currentTarget))
+                    }, false)
                   }
                 />
                 <small>{Math.round(c.gain * 100)}%</small>

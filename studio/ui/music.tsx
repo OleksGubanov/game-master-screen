@@ -1,4 +1,3 @@
-import { fieldGesture } from './parts'
 import { useState, useRef, useEffect } from 'react'
 import {
   Pause,
@@ -361,7 +360,7 @@ export function Music() {
                 onChange={(e) =>
                   change((b) => {
                     b.mix.lists!.find((x) => x.id === list.id)!.name = e.target.value
-                  }, fieldGesture(e.currentTarget))
+                  }, false)
                 }
               />
               <Btn

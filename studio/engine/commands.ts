@@ -264,7 +264,7 @@ export const commands: { readonly [K in Id]: Definition<K> } = {
     save: 'now',
     history: 'none',
     screen: 'none',
-    prepare: () => flush,
+    prepare: () => locked() ? 'Дождитесь окончания записи проекта' : flush,
   },
   'history.undo': {
     title: 'Отменить',
@@ -327,8 +327,14 @@ export async function execute(
       say(action)
       return { status: 'unavailable', reason: action }
     }
-    const result = (await action()) ?? { status: 'ok' as const }
-    log('command', command.id, result.status, result.status === 'error' ? result.error : undefined)
+    const before = get().revision
+    const pending = action()
+    const result = pending ? await pending : { status: 'ok' as const }
+    // Synchronous commands own their revision. A later confirmation belongs
+    // to the renderer. An async save or import must not claim an intervening frame.
+    const revision = !pending && get().revision !== before ? get().revision : undefined
+    log('command', command.id, result.status === 'ok' ? 'applied' : result.status,
+      result.status === 'error' ? result.error : undefined, revision)
     return result
   } catch (error) {
     const reason = 'Не удалось выполнить действие «' + (commands[command.id]?.title ?? command.id) + '»'

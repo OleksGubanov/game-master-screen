@@ -1,4 +1,3 @@
-import { fieldGesture } from './parts'
 import { useState, type PointerEvent, type DragEvent } from 'react'
 import {
   BookOpen,
@@ -118,12 +117,7 @@ export function LayoutEditor() {
           <Btn
             key={l.id}
             aria-pressed={l.id === layout.id}
-            onClick={() => {
-              change((b) => {
-                b.desk.active = l.id
-              })
-              update({ max: '', tab: '' })
-            }}
+            onClick={() => activate(l.id, true)}
           >
             {l.name}
           </Btn>
@@ -135,7 +129,7 @@ export function LayoutEditor() {
           onChange={(e) =>
             change((b) => {
               active(b).layout.name = e.target.value
-            }, fieldGesture(e.currentTarget))
+            }, false)
           }
         />
       </Field>

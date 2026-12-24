@@ -1,4 +1,3 @@
-import { fieldGesture } from './parts'
 import { execute, sendFrame } from '../engine/commands'
 import { useRef, useState } from 'react'
 import {
@@ -50,7 +49,7 @@ export function Projects() {
           onChange={(e) =>
             change((b) => {
               b.world.name = e.target.value
-            }, fieldGesture(e.currentTarget))
+            }, false)
           }
         />
       </Field>
@@ -106,7 +105,7 @@ export function Projects() {
           onChange={(e) =>
             change((b) => {
               active(b).r.name = e.target.value
-            }, fieldGesture(e.currentTarget))
+            }, false)
           }
         />
       </Field>
@@ -425,7 +424,7 @@ export function Card() {
               onChange={(e) =>
                 change((b) => {
                   asset(b.world, a.id)!.name = e.target.value
-                }, fieldGesture(e.currentTarget))
+                }, false)
               }
             />
           </Field>
@@ -435,7 +434,7 @@ export function Card() {
               onChange={(e) =>
                 change((b) => {
                   asset(b.world, a.id)!.folder = e.target.value
-                }, fieldGesture(e.currentTarget))
+                }, false)
               }
             />
           </Field>
@@ -453,7 +452,6 @@ export function Card() {
                 change((b) => {
                   asset(b.world, a.id)!.private = !a.private
                 })
-                if (!a.private) update({ air: undefined, reserve: undefined, history: [], pulse: [] })
               }}
             >
               {a.private ? 'Личное' : 'Доступно для показа'}

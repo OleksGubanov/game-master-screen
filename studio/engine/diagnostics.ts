@@ -1,11 +1,13 @@
 type System = 'command' | 'storage' | 'import' | 'media' | 'screen' | 'runtime' | 'integrity'
 type Result = 'ok' | 'error' | 'unavailable' | 'warning' | 'recovered' | 'pending'
+  | 'applied' | 'protected' | 'hidden' | 'offline' | 'confirmed'
 type Entry = {
   time: string
   level: 'info' | 'warning' | 'error'
   system: System
   operation: string
   result: Result
+  revision?: number
   code?: string
 }
 const entries: Entry[] = []
@@ -24,11 +26,11 @@ const known = new Set([
 
 // Callers supply only static operation IDs. Never serialize arguments, messages,
 // exception objects, filenames, URLs, stacks, project IDs or session state.
-export function log(system: System, operation: string, result: Result, error?: unknown) {
+export function log(system: System, operation: string, result: Result, error?: unknown, revision?: number) {
   const level =
     result === 'error' ? 'error' : ['unavailable', 'warning'].includes(result) ? 'warning' : 'info'
   const code = error instanceof Error && known.has(error.name) ? error.name : undefined
-  entries.push({ time: new Date().toISOString(), level, system, operation, result, code })
+  entries.push({ time: new Date().toISOString(), level, system, operation, result, code, revision })
   if (entries.length > 200) entries.shift()
 }
 

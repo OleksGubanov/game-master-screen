@@ -87,7 +87,8 @@ export function hasMap(f: Frame | undefined, id: string) {
 }
 export function compose(b: Book, plan: Composition, base = project(b)): Frame {
   const frame = { ...base, plan, media: {} as NonNullable<Frame['media']>, cast: base.roster }
-  for (const z of zones(plan)) {
+  const slots = zones(plan)
+  for (const z of slots) {
     if (z.kind !== 'asset' || !z.asset) continue
     const a = allowed(b.world, z.asset)
     if (a?.src && a.kind !== 'audio') frame.media[z.id] = { src: a.src, video: a.kind === 'video' }
@@ -95,6 +96,16 @@ export function compose(b: Book, plan: Composition, base = project(b)): Frame {
   if (!base.roster.length) {
     const withCast = project({ ...b, output: { ...b.output, roster: true } })
     frame.cast = withCast.roster
+  }
+  // A file-only composition has no implicit map or roster. Otherwise changes
+  // to invisible tokens could trip the history/paused-frame privacy guard.
+  if (!slots.some(z => z.kind === 'map')) {
+    frame.src = ''
+    frame.background = undefined
+    frame.tokens = []
+    frame.fog = []
+    frame.ink = []
+    if (!slots.some(z => z.kind === 'cast')) frame.cast = []
   }
   frame.roster = []
   return frame
@@ -104,8 +115,9 @@ export function refresh(b: Book, old: Frame): Frame | undefined {
   if (old.kind === 'text') return old
   if (old.kind !== 'map')
     return old.src && allowed(b.world, old.source)?.src === old.src ? old : undefined
+  const usesMap = hasMap(old, old.source)
   const s = b.world.scenes.find((s) =>
-    s.views.some((v) => v.id === old.source && v.image === old.background),
+    s.views.some((v) => v.id === old.source && (!usesMap || v.image === old.background)),
   )
   if (!s) return
   const selected = {
@@ -114,7 +126,7 @@ export function refresh(b: Book, old: Frame): Frame | undefined {
     runs: b.runs.map((r) => (r.id === b.current ? { ...r, scene: s.id } : r)),
   }
   const f = project(selected)
-  if ((old.background && !f.src) || old.src !== f.src) return
+  if (usesMap && ((old.background && !f.src) || old.src !== f.src)) return
   f.fill = old.fill
   f.follow = old.follow
   f.camera = old.follow ? active(selected).cam : old.camera
@@ -155,6 +167,7 @@ export function affected(old: Book, b: Book, frame: Frame) {
     prior = active(old).r
   const scene = b.world.scenes.find((s) => s.views.some((x) => x.id === frame.source))
   if (!scene) return true
+  if (frame.plan && !zones(frame.plan).some(z => z.kind === 'cast' || z.kind === 'map')) return false
   const was = old.world.scenes.find((s) => s.id === scene.id)
   if (
     old.world.actors !== b.world.actors ||
