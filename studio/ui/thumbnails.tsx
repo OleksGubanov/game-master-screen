@@ -2,22 +2,26 @@ import { useEffect, useRef, useState } from 'react'
 import { Image, Film, Music2 } from 'lucide-react'
 import type { Asset } from '../data/model'
 
-async function waveform(a:Asset,seconds:number){
- // Keep decoded PCM bounded even for long background tracks.
- if(!seconds||seconds>600||(a.binary?.size??a.src.length)>32*1024**2)return
- const data=a.binary?await a.binary.arrayBuffer():await (await fetch(a.src)).arrayBuffer()
- const buffer=await new OfflineAudioContext(1,1,8000).decodeAudioData(data)
- const samples=buffer.getChannelData(0)
- const peaks=Array.from({length:64},(_,i)=>{
- const start=Math.floor(samples.length*i/64),end=Math.floor(samples.length*(i+1)/64)
- let peak=0
- for(let j=start;j<end;j+=Math.max(1,Math.floor((end-start)/512)))peak=Math.max(peak,Math.abs(samples[j]))
- return peak
- })
- const top=Math.max(.001,...peaks)
- return peaks.map((p,i)=>'M'+(i*3+1)+' '+(40-p/top*38)+'v'+Math.max(1,p/top*76)).join('')
+async function waveform(a: Asset, seconds: number) {
+  // Keep decoded PCM bounded even for long background tracks.
+  if (!seconds || seconds > 600 || (a.binary?.size ?? a.src.length) > 32 * 1024 ** 2) return
+  const data = a.binary ? await a.binary.arrayBuffer() : await (await fetch(a.src)).arrayBuffer()
+  const buffer = await new OfflineAudioContext(1, 1, 8000).decodeAudioData(data)
+  const samples = buffer.getChannelData(0)
+  const peaks = Array.from({ length: 64 }, (_, i) => {
+    const start = Math.floor((samples.length * i) / 64),
+      end = Math.floor((samples.length * (i + 1)) / 64)
+    let peak = 0
+    for (let j = start; j < end; j += Math.max(1, Math.floor((end - start) / 512)))
+      peak = Math.max(peak, Math.abs(samples[j]))
+    return peak
+  })
+  const top = Math.max(0.001, ...peaks)
+  return peaks
+    .map((p, i) => 'M' + (i * 3 + 1) + ' ' + (40 - (p / top) * 38) + 'v' + Math.max(1, (p / top) * 76))
+    .join('')
 }
-type Preview = {wave?:string; image?: string; duration?: string }
+type Preview = { wave?: string; image?: string; duration?: string }
 const cache = new Map<string, Preview>()
 const waiting = new Map<string, { a: Asset; listeners: Set<(p: Preview) => void>; active: boolean }>()
 let running = 0
@@ -59,7 +63,11 @@ function read(a: Asset) {
         const t = Math.floor(el.duration)
         if (Number.isFinite(t))
           preview.duration = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')
-        if (a.kind === 'audio')void waveform(a,el.duration).then(w=>preview.wave=w).catch(()=>{}).finally(finish)
+        if (a.kind === 'audio')
+          void waveform(a, el.duration)
+            .then((w) => (preview.wave = w))
+            .catch(() => {})
+            .finally(finish)
       }
       if (el instanceof HTMLVideoElement)
         el.onloadeddata = () => {
@@ -97,7 +105,7 @@ function pump() {
   }
 }
 export function Thumb({ a, project }: { a: Asset; project: string }) {
-  const key = project + '/' + a.id + '/' + (a.revision??'')
+  const key = project + '/' + a.id + '/' + (a.revision ?? '')
   const ref = useRef<HTMLSpanElement>(null),
     [preview, set] = useState(cache.get(key))
   useEffect(() => {
@@ -129,7 +137,15 @@ export function Thumb({ a, project }: { a: Asset; project: string }) {
   const Icon = a.kind === 'image' ? Image : a.kind === 'audio' ? Music2 : Film
   return (
     <span ref={ref} className={'amThumb ' + a.kind}>
-      {preview?.wave?<svg className="wave" viewBox="0 0 192 80" preserveAspectRatio="none"><path d={preview.wave} stroke="currentColor" strokeWidth={2}/></svg>:preview?.image ? <img src={preview.image} alt="" draggable={false} /> : <Icon size={34} />}
+      {preview?.wave ? (
+        <svg className="wave" viewBox="0 0 192 80" preserveAspectRatio="none">
+          <path d={preview.wave} stroke="currentColor" strokeWidth={2} />
+        </svg>
+      ) : preview?.image ? (
+        <img src={preview.image} alt="" draggable={false} />
+      ) : (
+        <Icon size={34} />
+      )}
       {preview?.duration && <small>{preview.duration}</small>}
     </span>
   )

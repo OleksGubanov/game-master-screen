@@ -37,10 +37,10 @@ export type Modal =
   | 'sound'
   | 'stage'
   | 'area'
-  | 'file'
   | 'roster'
 type Session = {
   b: Book
+  inspectFile?: string
   inspectPoint?: string
   modal?: Modal
   focus: string
@@ -296,6 +296,7 @@ export function party(id?: string) {
     history: [],
     focus: '',
     modal: undefined,
+    inspectFile:undefined, inspectPoint:undefined,
     alarm: 0,
     elapsed: 0,
     stopwatch: 0,
@@ -366,7 +367,7 @@ export function followPoint(id: string, show = true) {
   if (!v) return
   view(v.id)
   update({ focus: id })
-  if(show)update({inspectPoint:id})
+  if(show)update({inspectPoint:id,inspectFile:undefined})
 }
 export function roll(sides: number, opts?: Partial<Desk['dice']> & { name?: string }) {
   const d = { ...state.b.desk.dice, ...opts }

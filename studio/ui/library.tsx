@@ -77,11 +77,12 @@ export function Projects() {
           }}
         />
       </div>
-      <small>
-        {saving} · .gmsdesk включает все партии, секреты, файлы и раскладки.
-      </small>
+      <small>{saving} · .gmsdesk включает все партии, секреты, файлы и раскладки.</small>
       {!!warningsFor(world.id).length && (
-        <small className="danger">Проверьте связи и файлы проекта · {warningsFor(world.id).join(', ')}. Подробности в диагностике F1.</small>
+        <small className="danger">
+          Проверьте связи и файлы проекта · {warningsFor(world.id).join(', ')}. Подробности в диагностике
+          F1.
+        </small>
       )}
       {err && <b className="danger">{err}</b>}
       <h4>Партии этого проекта</h4>
@@ -152,7 +153,12 @@ export function Routing({ file, folder }: { file?: Asset; folder?: string }) {
       <select
         value={file ? m.routing[file.id] || '' : m.folders[folder!] || ''}
         onChange={(e) =>
-          void organize(b,{id:'asset.route',target:file?'file':'folder',key:file?.id??folder!,channel:e.target.value})
+          void organize(b, {
+            id: 'asset.route',
+            target: file ? 'file' : 'folder',
+            key: file?.id ?? folder!,
+            channel: e.target.value,
+          })
         }
       >
         <option value="">{file ? 'По папке' : 'По назначению'}</option>
@@ -167,15 +173,26 @@ export function Routing({ file, folder }: { file?: Asset; folder?: string }) {
 }
 export function Collection() {
   const { world, detail } = useDesk()
-  const folder=world.catalog.folders.find(x=>x.id===detail)
+  const folder = world.catalog.folders.find((x) => x.id === detail)
   return (
-    <Modal title={folder?.name||detail}>
+    <Modal title={folder?.name || detail}>
       <div className="cards">
         {world.assets
-          .filter((x) => folder?x.folderId===folder.id:x.folder===detail)
+          .filter((x) => (folder ? x.folderId === folder.id : x.folder === detail))
           .map((x) => (
-            <button key={x.id} onClick={() => update({ focus: x.id, modal: 'file' })}>
-              {x.kind==='image'?<img loading="lazy" src={x.src}/>:x.kind==='audio'?'Аудио':'Видео'}
+            <button
+              key={x.id}
+              onClick={() =>
+                update({ focus: x.id, inspectFile: x.id, inspectPoint: undefined, modal: undefined })
+              }
+            >
+              {x.kind === 'image' ? (
+                <img loading="lazy" src={x.src} />
+              ) : x.kind === 'audio' ? (
+                'Аудио'
+              ) : (
+                'Видео'
+              )}
               {x.name}
               {x.private && <small>Только мастеру</small>}
             </button>
@@ -184,12 +201,13 @@ export function Collection() {
     </Modal>
   )
 }
-export function Card({done,file}:{done?:()=>void;file?:string}={}) {
-  const { focus, world, s, b, playing, edit, air, reserve, curtain, connected, confirmed, revision } = useDesk(),
-    a = asset(world, file??focus)
+export function Card({ done, file }: { done?: () => void; file?: string } = {}) {
+  const { focus, world, s, b, playing, edit, air, reserve, curtain, connected, confirmed, revision } =
+      useDesk(),
+    a = asset(world, file ?? focus)
   const shown = !!a && air?.source === a.id && !curtain,
     ready = !!a && reserve?.source === a.id
-  if (!file&&world.actors.some((x) => x.id === focus))
+  if (!file && world.actors.some((x) => x.id === focus))
     return (
       <div className="pad">
         <ActorCard id={focus} key={focus} />
@@ -239,9 +257,7 @@ export function Card({done,file}:{done?:()=>void;file?:string}={}) {
           <Btn
             icon={Plus}
             aria-pressed={s.sounds.includes(a.id)}
-            onClick={() =>
-              void organize(b,{id:'asset.toggleCue',file:a.id})
-            }
+            onClick={() => void organize(b, { id: 'asset.toggleCue', file: a.id })}
           >
             На пульте сцены
           </Btn>
@@ -254,9 +270,12 @@ export function Card({done,file}:{done?:()=>void;file?:string}={}) {
         </>
       )}
       <Field label="Название">
-        <input value={a.name} onChange={e=>void organize(b,{id:'asset.rename',file:a.id,name:e.target.value})}/>
+        <input
+          value={a.name}
+          onChange={(e) => void organize(b, { id: 'asset.rename', file: a.id, name: e.target.value })}
+        />
       </Field>
-      <small>{a.folder||'Корень проекта'}</small>
+      <small>{a.folder || 'Корень проекта'}</small>
       {edit ? (
         <>
           {a.kind !== 'audio' && (
@@ -264,7 +283,7 @@ export function Card({done,file}:{done?:()=>void;file?:string}={}) {
               icon={LockKeyhole}
               aria-pressed={!!a.private}
               onClick={() => {
-                void organize(b,{id:'asset.access',file:a.id,private:!a.private})
+                void organize(b, { id: 'asset.access', file: a.id, private: !a.private })
               }}
             >
               {a.private ? 'Личное' : 'Доступно для показа'}
@@ -275,9 +294,9 @@ export function Card({done,file}:{done?:()=>void;file?:string}={}) {
               <Btn
                 icon={Map}
                 onClick={() => {
-                  void organize(b,{id:'asset.newView',file:a.id}).then(result=>{
-                    if(result.status!=='ok')return
-                    if(done)done()
+                  void organize(b, { id: 'asset.newView', file: a.id }).then((result) => {
+                    if (result.status !== 'ok') return
+                    if (done) done()
                     else open()
                     say('Вид добавлен в сцену')
                   })
@@ -288,7 +307,7 @@ export function Card({done,file}:{done?:()=>void;file?:string}={}) {
               <Btn
                 icon={Image}
                 onClick={() => {
-                  void organize(b,{id:'asset.link',file:a.id,target:'cover'})
+                  void organize(b, { id: 'asset.link', file: a.id, target: 'cover' })
                 }}
               >
                 Обложка сцены

@@ -87,7 +87,7 @@ const file = z.object({
     catalog:z.object({
       folders:base.extend({parent:z.union([id,z.literal('')])}).array(),
       categories:base.extend({color:s.regex(/^#[a-f0-9]{6}$/i)}).array(),
-      tags:base.extend({category:id}).array(),
+      tags:base.extend({category:id,color:s.regex(/^#[a-f0-9]{6}$/i).optional()}).array(),
     }).default(newCatalog),
     tags: s.array(),
     scenes: base

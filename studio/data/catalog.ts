@@ -3,7 +3,7 @@ import { uid, type Asset, type Book, type World } from './model'
 export type Named = { id: string; name: string }
 export type Folder = Named & { parent: string }
 export type Category = Named & { color: string }
-export type Tag = Named & { category: string }
+export type Tag = Named & { category: string; color?: string }
 export type Catalog = { folders: Folder[]; categories: Category[]; tags: Tag[] }
 export const fields = ['tag', 'category', 'name', 'folder', 'kind', 'format'] as const
 export const groups = ['flat', 'tags', 'types', 'folders', 'rules'] as const
@@ -155,7 +155,7 @@ export function sections(c: Catalog, files: Asset[], s: Shelf):{name:string;albu
       for (const tag of c.tags.filter((t) => t.category === cat.id))
         add(cat.id, cat.name, {
           ...tag,
-          color: cat.color,
+          color: tag.color??cat.color,
           items: files.filter((a) => a.tags?.includes(tag.id)),
         })
     }

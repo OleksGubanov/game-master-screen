@@ -1,4 +1,4 @@
-import {stopPreview} from './ui/audition'
+import { stopPreview } from './ui/audition'
 import { silence } from './engine/audio'
 import { execute, type CommandWindow } from './engine/commands'
 import { get, open, say, update } from './engine/session'
@@ -41,27 +41,32 @@ function route(e: KeyboardEvent, source: CommandWindow, fullscreen?: () => void)
     return false
   }
   if (ctrl && code === 'KeyS') return once(() => execute({ id: 'project.save' }))
-  if (alt && code === 'KeyM') return once(() => {
-    silence()
-    stopPreview()
-    update({ videoAudio: false })
-    say('Звуки сцены остановлены')
-  })
+  if (alt && code === 'KeyM')
+    return once(() => {
+      silence()
+      stopPreview()
+      update({ videoAudio: false })
+      say('Звуки сцены остановлены')
+    })
   const { modal, edit, max } = get()
   if (modal || document.querySelector('dialog[open]')) return false
-  if(document.querySelector('.quickMenu'))return false
-  if (plain && code==='Escape'&&get().inspectPoint)return once(()=>update({inspectPoint:undefined}))
+  if (document.querySelector('.quickMenu')) return false
+  if (plain && code === 'Escape' && (get().inspectPoint || get().inspectFile))
+    return once(() => update({ inspectPoint: undefined, inspectFile: undefined }))
   if (plain && code === 'F1') return once(() => open('help'))
   const focus = document.activeElement
   const fields = 'input,textarea,select,[contenteditable]'
   if (focus?.closest(fields) || (e.target as Element)?.closest?.(fields)) return false
 
   const gesture = document.querySelector('.canvas[data-gesture]')?.closest('.pane')
-  if (plain || alt && code==='KeyT') {
-    const tree=alt&&code==='KeyT'
-    const pane = gesture ?? focus?.closest('.pane') ??
-      document.querySelector('.pane:hover') ?? document.querySelector('[data-area="map"],[data-area="files"]')
-    const action = pane && editors.get(pane)?.(tree?'Tree':code)
+  if (plain || (alt && code === 'KeyT')) {
+    const tree = alt && code === 'KeyT'
+    const pane =
+      gesture ??
+      focus?.closest('.pane') ??
+      document.querySelector('.pane:hover') ??
+      document.querySelector('[data-area="map"],[data-area="files"]')
+    const action = pane && editors.get(pane)?.(tree ? 'Tree' : code)
     if (action) return once(action)
   }
   if (gesture) return false
@@ -70,7 +75,7 @@ function route(e: KeyboardEvent, source: CommandWindow, fullscreen?: () => void)
   if (ctrl && code === 'KeyZ') return once(() => execute({ id: 'history.undo' }))
   if (alt && /^Digit[1-9]$/.test(code))
     return once(() => execute({ id: 'map.toggleVisibility', shortcut: Number(code.slice(-1)) }))
-  if(alt&&code==='KeyT')return once(()=>say('Откройте карту'))
+  if (alt && code === 'KeyT') return once(() => say('Откройте карту'))
   if (alt && code === 'KeyJ') return once(journal)
   if (plain && code === 'F2') return once(() => update({ edit: !edit }))
   if (plain && code === 'Escape' && max) return once(() => update({ max: '' }))
@@ -78,9 +83,13 @@ function route(e: KeyboardEvent, source: CommandWindow, fullscreen?: () => void)
 }
 
 export function installShortcuts(w: Window, source: CommandWindow, fullscreen?: () => void) {
-  w.addEventListener('keydown', (e) => {
-    if (!route(e, source, fullscreen)) return
-    e.preventDefault()
-    e.stopPropagation()
-  }, true)
+  w.addEventListener(
+    'keydown',
+    (e) => {
+      if (!route(e, source, fullscreen)) return
+      e.preventDefault()
+      e.stopPropagation()
+    },
+    true,
+  )
 }

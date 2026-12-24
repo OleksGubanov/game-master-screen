@@ -36,6 +36,19 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         expect(tiles.filter(has_text='same (2).webp')).to_have_count(2 if choice=='Сохранить оба' else 0)
     p.keyboard.press('Control+z')
     expect(tiles.filter(has_text='same (2).webp')).to_have_count(0)
+    # Cancel a pending URL request and verify that a late response has no effect.
+    pending=[]
+    p.route('https://example.org/late.webp',lambda route:pending.append(route))
+    title('Импорт по ссылке').click()
+    dialog.locator('input[type=url]').fill('https://example.org/late.webp')
+    with p.expect_request('https://example.org/late.webp'):
+        dialog.get_by_text('Загрузить',exact=True).click()
+    p.keyboard.press('Escape')
+    expect(dialog).to_have_count(0)
+    assert pending
+    pending[0].fulfill(path=root/'studio/assets/hero2.webp',content_type='image/webp',
+        headers={'Access-Control-Allow-Origin':'*'})
+    expect(tiles.filter(has_text='late.webp')).to_have_count(0)
     # Only the remote HTTP response is simulated.
     p.route('https://example.org/**',lambda route:route.fulfill(path=root/'studio/assets/hero2.webp',
         content_type='image/webp',headers={'Access-Control-Allow-Origin':'*'}))
@@ -43,6 +56,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     dialog.locator('input[type=url]').fill('https://example.org/offline.webp')
     dialog.get_by_text('Загрузить',exact=True).click()
     expect(tiles.filter(has_text='offline.webp')).to_have_count(1)
+    expect(tiles.filter(has_text='late.webp')).to_have_count(0)
     expect(title('Сохранить на устройстве')).to_have_text('Сохранено')
     p.unroute('https://example.org/**')
     p.reload()
@@ -62,6 +76,30 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         p.reload()
         library()
         expect(tiles.filter(has_text='.webm')).to_have_count(2)
+    # Switch to a new, empty project while a real resource ZIP is still in flight.
+    p.evaluate("""()=>{
+        const post=Worker.prototype.postMessage
+        Worker.prototype.postMessage=function(msg,...rest){
+          if(msg.project)return post.call(this,msg,...rest)
+          this.addEventListener('message',()=>window.readComplete=true)
+          window.releaseArchive=()=>post.call(this,msg,...rest)
+        }
+    }""")
+    picker.set_input_files(zipfile)
+    p.wait_for_function('()=>!!window.releaseArchive')
+    p.locator('.project').click()
+    p.get_by_placeholder('Название нового проекта').fill('Без ресурсов')
+    dialog.get_by_text('Создать',exact=True).click()
+    expect(dialog).to_have_count(0)
+    library()
+    p.evaluate('()=>window.releaseArchive()')
+    p.wait_for_function('()=>window.readComplete')
+    expect(tiles).to_have_count(0)
+    expect(dialog).to_have_count(0)
+    p.reload()
+    library()
+    expect(tiles).to_have_count(0)
+    print('OK late import after project change')
     assert not errors, errors
     browser.close()
     print('OK paths, apply all, cancellation, undo, local URL copy and reload')

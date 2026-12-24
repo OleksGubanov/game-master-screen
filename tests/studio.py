@@ -258,8 +258,9 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     p.locator("dialog").wait_for(state="detached")
     click("Карточки · Следы")
     p.locator("dialog .cards button").click()
-    assert "вывод заблокирован" in p.locator("dialog").inner_text()
-    assert "В эфир" not in p.locator("dialog").inner_text()
+    expect(p.locator("dialog")).to_have_count(0)
+    assert "вывод заблокирован" in p.locator(".pointFallback").inner_text()
+    assert "В эфир" not in p.locator(".pointFallback").inner_text()
     close()
     print("OK invalid format rejected and private project material protected")
     assert not errors, errors
