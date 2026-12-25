@@ -672,7 +672,8 @@ async function main() {
     matches: await pane('c').locator('.listed').count(),
   })
 }
-main()
+const run = process.argv[3] === '--cross' ? cross : main
+run()
   .catch(async (err) => {
     console.error(err)
     if (page && !page.isClosed()) {
@@ -685,3 +686,86 @@ main()
     if (app) await app.close()
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 4 })
   })
+async function cross() {
+  const above = g.uid()
+  op(
+    g.markAt(quay, above, { id: above, x: 8, y: 1, ref: east, title: 'Дозор', hint: 'GM_ONLY', seen: false }),
+  )
+  await launch()
+  await load(pack(book), true)
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(pane)
+  await edit(a, 'map')
+  await choose(a, hill)
+  await choose(b, quay)
+  const width = async () => Math.round((await a.boundingBox()).width)
+  const old = await width(),
+    separator = await page.locator('.sep').first().boundingBox()
+  await page.mouse.move(separator.x + 2, separator.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(separator.x + 64, separator.y + 20, { steps: 8 })
+  await page.mouse.up()
+  const resized = await width()
+  await hit('Свернуть Карта', a)
+  const min = await width()
+  await hit('Восстановить Карта', a)
+  const restored = await width()
+  record('resize', { old, resized, min, restored, historyDelta: (await head()).seq - book.ops.length })
+  await hit('Начать сессию', page.locator('header'))
+  await hit('Начать', dlg())
+  await hit('Показать эту карту', b)
+  await page.waitForTimeout(300)
+  const player = app.windows().find((p) => p !== page)
+  const overview = () => b.locator('g.hot text').allTextContents()
+  const before = await overview()
+  await hit('Точка', a)
+  await a.locator('svg.viewport').click()
+  await dlg().getByLabel('Подпись').fill('Засов')
+  await dlg().getByLabel('Подсказка мастеру').fill('GM_ONLY')
+  await dlg().getByLabel('Осмотрено').check()
+  await hit('Сохранить точку', dlg())
+  await hit('Закрыть туманом', a)
+  await a.locator('svg.viewport').click()
+  await hit('Выбор', a)
+  await search(c).fill('Шхуна')
+  await listed(c, 'Шхуна').dragTo(b.locator('svg.viewport'))
+  await hit('Перенести', dlg())
+  await choose(a, pit)
+  await choose(a, hill)
+  const present = (await head()).world
+  record('overview', {
+    before,
+    after: await overview(),
+    location: g.where(present, team),
+    seen: present.nodes[hill].marks[0].seen,
+    fog: present.nodes[hill].fog.length,
+    privateOnScreen: await player.evaluate(() => /GM_ONLY|Шхуна|Засов/.test(document.body.innerHTML)),
+  })
+  await b.locator('path[stroke="#de896d"]').first().click()
+  await dlg().getByLabel('Доступен').check()
+  await dlg().getByLabel('Дозорная').check()
+  const prior = (await head()).seq
+  await hit('Провести выбранных', dlg())
+  const result = await head()
+  record('passageUI', {
+    delta: result.seq - prior,
+    guard: g.where(result.world, guard),
+    crab: g.where(result.world, giant),
+    public: await player.locator('svg title').allTextContents(),
+    open: result.world.edges[gate].open,
+  })
+  await hit('Скрыть экран')
+  await edit(a, 'canvas')
+  await choose(a, roll)
+  const seq = (await head()).seq
+  await hit('Предмет', a)
+  const step = (await head()).seq
+  await hit('Все типы', a)
+  await hit('Предмет', dlg())
+  await dlg().locator('input').fill('Талисман')
+  await dlg().locator('input').press('Enter')
+  const list = (await db('log')).slice(seq).map((o) => [o.nature, o.label])
+  record('twoRoutes', { quick: list.slice(0, step - seq), creator: list.slice(step - seq) })
+  await page.reload()
+  await a.locator('.note').first().waitFor()
+  record('reloaded', { width: await width(), open: (await head()).world.edges[gate].open })
+}

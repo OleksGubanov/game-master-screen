@@ -1,6 +1,6 @@
 # 1. Граф, назначение окон и независимость
 
-Проверена `astra-next` в `experiment/next`, код [c873105a676793ea000607c29bbf2b8a4fd5d28c](https://github.com/OleksGubanov/game-master-screen/tree/c873105a676793ea000607c29bbf2b8a4fd5d28c). [Прогоны M1–M9](../GMS_NEXT_MANUAL_FINDINGS.md) · D — связанная причина в реестре долга. Код указан по строкам проверенной версии. Знак † обозначает предложение.
+Проверена `astra-next` в `experiment/next`, код [c873105a676793ea000607c29bbf2b8a4fd5d28c](https://github.com/OleksGubanov/game-master-screen/tree/c873105a676793ea000607c29bbf2b8a4fd5d28c). [Прогоны M1–M10](../GMS_NEXT_MANUAL_FINDINGS.md) · D — связанная причина в реестре долга. Код указан по строкам проверенной версии. Знак † обозначает предложение.
 
 ## Пространственная Паутина и смысловая связность
 
@@ -12,11 +12,11 @@
 | **O24**<br>[O §1 L24][docO24]<br>[O §1.1 L35][docO35] | Обзор структуры | PARTIAL<br>D06 | Счётчики показывают размер без топологии | [Graph.tsx 174–214][codeg174-214]<br>M1 | Добавить общий вид и фокус на части | Цепочка и звезда одного размера различимы |
 | **O25**<br>[O §1 L25][docO25]<br>[O §1.4 L69–73][docO69-73] | Видимые острова и их разделение | INCORRECT<br>D06 | Смена состава лишь меняет список секций | [Graph.tsx 177–192][codeg177-192]<br>[queries.ts 56–78][codeq56-78]<br>M1 | Развести компоненты и показать перестройку | Мост 3+10 образует 13, разрыв визуально возвращает две группы |
 | **O26**<br>[O §1 L26][docO26] | Исследование через связи | PARTIAL<br>D06 | Переход меняет корень и скрывает предыдущую окрестность | [Graph.tsx 159–218][codeg159-218] | Сохранять маршрут, камеру и соседей | A→B→C и назад без потери A |
-| **O27**<br>[O §1 L27][docO27]<br>[O §2 L87][docO87] | Самостоятельное окно Паутины | PARTIAL<br>D07 | Тип назначается отдельно, центр всегда ui.selected | [Workspace.tsx 117–139][codew117-139]<br>[Graph.tsx 154–166][codeg154-166] | Ввести независимый якорь | Два графа сохраняют разные центры |
+| **O27**<br>[O §1 L27][docO27]<br>[O §2 L87][docO87]<br>[X §Редакторы и рабочее мест L10][docX10] | Самостоятельное окно Паутины | PARTIAL<br>D07 | Тип назначается отдельно, центр всегда ui.selected | [Workspace.tsx 117–139][codew117-139]<br>[Graph.tsx 154–166][codeg154-166] | Ввести независимый якорь | Два графа сохраняют разные центры |
 | **O40**<br>[O §1.2 L40][docO40]<br>[P §2 L20][docP20]<br>[A §3 L73][docA73] | Два существующих конца | IMPLEMENTED | Схема a,b и проверка мира отвергают висячие концы и петлю на себя | [model.ts 79–98][codeb79-98]<br>[queries.ts 104–120][codeq104-120] | Сохранить проверку | ZIP с отсутствующим b отклонён |
 | **O41**<br>[O §1.2 L41][docO41] | Визуальное направление | PARTIAL<br>D06 | Стрелки ↔ → ← видны только в списке | [Graph.tsx 205–215][codeg205-215] | Перенести семантику на линии | Различимы A→B, B→A и A↔B |
 | **O42**<br>[O §1.2 L42][docO42]<br>[A §3 L73][docA73] | Смысл связи | IMPLEMENTED | Адрес, проход и отношение различимы, роль хранится у отношения | [model.ts 79–98][codeb79-98]<br>[queries.ts 40–46][codeq40-46] | Сохранить тип и роль | Два отношения одной пары читаются раздельно |
-| **O43**<br>[O §1.2 L43][docO43]<br>[P §2 L22–26][docP22-26]<br>[A §Что объединяет острова L87][docA87] | Компоненты текущих нитей | IMPLEMENTED | Обход в обе стороны, Set по ID, planned исключены | [queries.ts 46–78][codeq46-78]<br>M1 | Оставить эталонный обход | Сумка, хозяин и клинок дают 3 и 2 |
+| **O43**<br>[O §1.2 L43][docO43]<br>[P §2 L22–26][docP22-26]<br>[A §Что объединяет острова L87][docA87]<br>[Y §Узлы и нити L9][docY9] | Компоненты текущих нитей | IMPLEMENTED | Обход в обе стороны, Set по ID, planned исключены | [queries.ts 46–78][codeq46-78]<br>M1 | Оставить эталонный обход | Сумка, хозяин и клинок дают 3 и 2 |
 | **O44**<br>[O §1.2 L44][docO44]<br>[P §2 L28][docP28] | Обнаружение одиночек | IMPLEMENTED | Обход начинает со всех узлов, сортирует по размеру | [queries.ts 56–78][codeq56-78]<br>[Graph.tsx 177–190][codeg177-190]<br>M1 | Сохранить выдачу нулевой степени | Изолят представлен как 1 и 0 |
 | **O45**<br>[O §1.2 L45][docO45] | Независимое исследование острова | PARTIAL<br>D06 | Выбор участника выходит из режима островов | [Graph.tsx 159–191][codeg159-191] | Ввести локальную область обхода | Изучение компоненты не меняет соседнее окно |
 | **O46**<br>[O §1.2 L46][docO46] | Масштаб графа | MISSING<br>D06 | Нет камеры или зума | [Graph.tsx 164–220][codeg164-220] | Камера на экземпляр | Масштаб вокруг указателя сохраняет опору |
@@ -26,7 +26,7 @@
 | **O49**<br>[O §1.2 L49][docO49]<br>[O §1.3 L63][docO63]<br>[A §Что объединяет острова L89][docA89] | Ограничение по типам | MISSING<br>D06 | Web вызывает islands(w) без типов | [Graph.tsx 154–180][codeg154-180] | Фильтровать узлы и концы | Скрытие зон убирает географические мосты |
 | **O50**<br>[O §1.2 L50][docO50]<br>[O §1.3 L63][docO63]<br>[P §2 L30][docP30] | Прошлое в Паутине | MISSING<br>D06 | Используется текущий мир | [Graph.tsx 154–220][codeg154-220]<br>[queries.ts 46–61][codeq46-61] | Подключить чтение версии | Виден уже снятый мост до разрыва |
 | **O50a**<br>[O §1.2 L50][docO50] | Настоящее и план | PARTIAL<br>D06 | У отношения есть planned, для островов доступно только настоящее | [Graph.tsx 146–153][codeg146-153]<br>[queries.ts 46–55][codeq46-55] | Ввести явный плановый срез | План виден отдельно, текущая компонента неизменна |
-| **O54**<br>[O §1.3 L54][docO54]<br>[O §1.3 L65][docO65]<br>[B §4.9 L283][docB283] | Без полного пересчёта при чужих правках | TECH_DEBT<br>D16 | Подписка на весь store вызывает обход во время просмотра островов | [Graph.tsx 154–192][codeg154-192]<br>[store.ts 49–55][codea49-55] | Изолировать подписку | Ввод поискового запроса рядом даёт 0 обходов |
+| **O54**<br>[O §1.3 L54][docO54]<br>[O §1.3 L65][docO65]<br>[B §4.9 L283][docB283]<br>[O §1.3 L56–63][docO56-63] | Без полного пересчёта при чужих правках | TECH_DEBT<br>D16 | Подписка на весь store вызывает обход во время просмотра островов | [Graph.tsx 154–192][codeg154-192]<br>[store.ts 49–55][codea49-55] | Изолировать подписку | Ввод поискового запроса рядом даёт 0 обходов |
 | **O58**<br>[O §1.3 L58][docO58]<br>[A §Что объединяет острова L89][docA89] | Рабочее подмножество | MISSING<br>D06 | Алгоритм начинает со всех ID | [queries.ts 56–78][codeq56-78] | Принимать множество и допустимые связи | Внешний узел не склеивает две выбранные группы |
 | **O59**<br>[O §1.3 L59][docO59]<br>[A §Что объединяет острова L91][docA91] | Кеш островов | MISSING<br>D16 | Индекс локален вызову | [queries.ts 56–78][codeq56-78] | Ключ по ревизии связности и фильтру | Повторный запрос без правок использует результат |
 | **O60**<br>[O §1.3 L60][docO60]<br>[A §Что объединяет острова L91][docA91] | Локальный пересчёт | MISSING<br>D16 | Нет обновления затронутой компоненты | [queries.ts 56–78][codeq56-78] | Объединять при добавлении и проверять разрыв локально | Остальные острова не обходятся, ответ равен полному обходу |
@@ -55,8 +55,8 @@
 
 | ID и источник | Проверяемое требование | Статус | Наблюдение и причина | Код и опыт | Что изменить или сохранить | Критерий проверки |
 |---|---|---|---|---|---|---|
-| **O107**<br>[O §3 L107][docO107]<br>[B §4.1 L75][docB75]<br>[P §9 L92][docP92]<br>[A §6 L160][docA160] | Окно не владеет миром | IMPLEMENTED | Все области обращаются к общему проекту | [Workspace.tsx 117–166][codew117-166]<br>[store.ts 139–167][codea139-167] | Сохранить границу | Удаление области не меняет ID |
-| **O108**<br>[O §3 L108][docO108]<br>[B §4.1 L76][docB76]<br>[B §4.1 L87][docB87]<br>[G §При реализации L13][docG13] | Несколько экземпляров одного типа | IMPLEMENTED | Компонент строится на areaId | [layout.ts 14–33][codel14-33]<br>[Workspace.tsx 130–172][codew130-172]<br>M4 | Сохранить | Две карты, две библиотеки и два полотна попарно работают |
+| **O107**<br>[O §3 L107][docO107]<br>[B §4.1 L75][docB75]<br>[P §9 L92][docP92]<br>[A §6 L160][docA160]<br>[A §1 L13–14][docA13-14] | Окно не владеет миром | IMPLEMENTED | Все области обращаются к общему проекту | [Workspace.tsx 117–166][codew117-166]<br>[store.ts 139–167][codea139-167] | Сохранить границу | Удаление области не меняет ID |
+| **O108**<br>[O §3 L108][docO108]<br>[B §4.1 L76][docB76]<br>[B §4.1 L87][docB87]<br>[G §При реализации L15][docG15]<br>[P §9 L94][docP94] | Несколько экземпляров одного типа | IMPLEMENTED | Компонент строится на areaId | [layout.ts 14–33][codel14-33]<br>[Workspace.tsx 130–172][codew130-172]<br>M4 | Сохранить | Две карты, две библиотеки и два полотна попарно работают |
 | **O109**<br>[O §3 L109][docO109]<br>[B §4.1 L88][docB88] | Свои настройки каждого экземпляра | PARTIAL<br>D07 | Камеры в Layout, поиск в useState | [layout.ts 17–38][codel17-38]<br>[elements.tsx 391–400][codee391-400]<br>M4 | Сериализовать полезное состояние отдельно по типу | Поиск и фильтр вернутся после смены редактора |
 | **O110**<br>[O §3 L110][docO110] | Независимые запросы | IMPLEMENTED | Каждый Browse хранит свой запрос | [elements.tsx 391–400][codee391-400]<br>M4 | Оставить раздельные значения | «причал» и «Рыбак» одновременно |
 | **O111**<br>[O §3 L111][docO111]<br>[E §Главная проверка L9][docE9]<br>[A §Разделить три вида внима L178][docA178] | Две разные территории | IMPLEMENTED | area.map и cameras индексированы отдельно | [Map.tsx 435–461][codem435-461]<br>[layout.ts 17–27][codel17-27]<br>M4 | Сохранить | После запуска Пирс и Башня с разным зумом |
@@ -90,6 +90,7 @@
 [codeg159-218]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Graph.tsx#L159-L218
 [docO27]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L27
 [docO87]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L87
+[docX10]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/dev/editors.md#L10
 [codew117-139]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Workspace.tsx#L117-L139
 [codeg154-166]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Graph.tsx#L154-L166
 [docO40]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L40
@@ -104,6 +105,7 @@
 [docO43]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L43
 [docP22-26]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L22-L26
 [docA87]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L87
+[docY9]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/dev/world.md#L9
 [codeq46-78]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/queries.ts#L46-L78
 [docO44]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L44
 [docP28]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L28
@@ -133,6 +135,7 @@
 [docO54]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L54
 [docO65]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L65
 [docB283]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L283
+[docO56-63]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L56-L63
 [codeg154-192]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Graph.tsx#L154-L192
 [codea49-55]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/app/store.ts#L49-L55
 [docO58]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L58
@@ -198,12 +201,14 @@
 [docB75]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L75
 [docP92]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L92
 [docA160]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L160
+[docA13-14]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L13-L14
 [codew117-166]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Workspace.tsx#L117-L166
 [codea139-167]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/app/store.ts#L139-L167
 [docO108]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L108
 [docB76]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L76
 [docB87]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L87
-[docG13]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/AGENTS.md#L13
+[docG15]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/AGENTS.md#L15
+[docP94]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L94
 [codel14-33]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/app/layout.ts#L14-L33
 [codew130-172]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Workspace.tsx#L130-L172
 [docO109]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L109

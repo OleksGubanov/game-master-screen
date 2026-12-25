@@ -1,0 +1,128 @@
+{
+  "node": "v24.18.0",
+  "os": "linux",
+  "electron": "45.8.2",
+  "errors": [],
+  "islands": {
+    "before": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      10
+    ],
+    "afterTree": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      10
+    ],
+    "joined": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      13
+    ],
+    "afterCut": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      10
+    ],
+    "trio": 2
+  },
+  "passage": {
+    "moved": true,
+    "remains": true,
+    "rejected": true,
+    "original": true
+  },
+  "fogCorner": [
+    "Дозорная"
+  ],
+  "seed": {
+    "nodes": 23,
+    "edges": 13,
+    "ops": 54,
+    "shots": 3,
+    "title": "В полночь дозорный спрятал ключ от маяка под старой лодк"
+  },
+  "resize": {
+    "old": 511,
+    "resized": 573,
+    "min": 34,
+    "restored": 573,
+    "historyDelta": 0
+  },
+  "overview": {
+    "before": [
+      "Звонок",
+      "Дозор · Шхуна"
+    ],
+    "after": [
+      "Звонок",
+      "Дозор"
+    ],
+    "location": "Пирс",
+    "seen": true,
+    "fog": 1,
+    "privateOnScreen": false
+  },
+  "passageUI": {
+    "delta": 1,
+    "guard": "Башня",
+    "crab": "Пирс",
+    "public": [
+      "Краб"
+    ],
+    "open": true
+  },
+  "twoRoutes": {
+    "quick": [
+      [
+        "plan",
+        "Создание · Предмет"
+      ]
+    ],
+    "creator": [
+      [
+        "play",
+        "Создание · Предмет"
+      ],
+      [
+        "plan",
+        "Добавление блока"
+      ]
+    ]
+  },
+  "reloaded": {
+    "width": 573,
+    "open": true
+  }
+}

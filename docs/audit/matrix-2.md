@@ -1,12 +1,12 @@
 # 2. Дерево, каталог, Свойства, Полотно и ссылки
 
-Проверена `astra-next` в `experiment/next`, код [c873105a676793ea000607c29bbf2b8a4fd5d28c](https://github.com/OleksGubanov/game-master-screen/tree/c873105a676793ea000607c29bbf2b8a4fd5d28c). [Прогоны M1–M9](../GMS_NEXT_MANUAL_FINDINGS.md) · D — связанная причина в реестре долга. Код указан по строкам проверенной версии. Знак † обозначает предложение.
+Проверена `astra-next` в `experiment/next`, код [c873105a676793ea000607c29bbf2b8a4fd5d28c](https://github.com/OleksGubanov/game-master-screen/tree/c873105a676793ea000607c29bbf2b8a4fd5d28c). [Прогоны M1–M10](../GMS_NEXT_MANUAL_FINDINGS.md) · D — связанная причина в реестре долга. Код указан по строкам проверенной версии. Знак † обозначает предложение.
 
 ## Дерево как рабочая организация
 
 | ID и источник | Проверяемое требование | Статус | Наблюдение и причина | Код и опыт | Что изменить или сохранить | Критерий проверки |
 |---|---|---|---|---|---|---|
-| **O125**<br>[O §4 L125–129][docO125-129]<br>[E §2 L24][docE24]<br>[X §Редакторы и рабочее мест L9][docX9] | Ссылки по выбору мастера | IMPLEMENTED | Entry хранит target либо название папки | [model.ts 110–119][codeb110-119]<br>[Graph.tsx 21–60][codeg21-60]<br>M3 | Сохранить | Пустое Дерево допустимо при заполненной Библиотеке |
+| **O125**<br>[O §4 L125–129][docO125-129]<br>[O §4 L138][docO138]<br>[E §2 L24][docE24]<br>[X §Редакторы и рабочее мест L9][docX9] | Ссылки по выбору мастера | IMPLEMENTED | Entry хранит target либо название папки | [model.ts 110–119][codeb110-119]<br>[Graph.tsx 21–60][codeg21-60]<br>M3 | Сохранить | Пустое Дерево допустимо при заполненной Библиотеке |
 | **O130**<br>[O §4 L130][docO130] | Вложенность не задаёт адрес | IMPLEMENTED | Команды меняют только tree | [commands.ts 144–189][coder144-189]<br>[space.ts 21–51][codep21-51]<br>M3 | Сохранить | Сумка остаётся у героя при переносе ссылки |
 | **O131**<br>[O §4 L131][docO131]<br>[A §Что объединяет острова L81–85][docA81-85] | Организация не образует нити | IMPLEMENTED | Запись не меняет edges | [commands.ts 144–159][coder144-159]<br>[queries.ts 56–78][codeq56-78]<br>M1 | Сохранить | Добавление папки не меняет острова |
 | **O132**<br>[O §4 L132][docO132]<br>[P §3 L34][docP34] | Повторное использование цели | IMPLEMENTED | ID записи отличается от target | [model.ts 110–119][codeb110-119]<br>[commands.ts 144–153][coder144-153]<br>M3 | Сохранить | Оба вхождения показывают одно HP |
@@ -58,30 +58,30 @@
 | **O197a**<br>[O §7.1 L197][docO197] | Внутренние разделы | MISSING<br>D10 | Нет уровней заголовков внутри материала | [model.ts 19–45][codeb19-45] | Определить структуру документа | Раздел перемещается со своим содержимым |
 | **O198**<br>[O §7.1 L198][docO198] | Иллюстрации в композиции | PARTIAL<br>D10 | Доступны ресурс и картинка листа, нет вставки в курсор | [Sheet.tsx 193–224][codes193-224]<br>[Canvas.tsx 68–95][codec68-95] | Добавить блок изображения в поток | Поставить картинку между абзацами |
 | **O199**<br>[O §7.1 L199][docO199]<br>[B §4.7 L233][docB233]<br>[P §5 L54][docP54] | Вставка ссылки переносом | IMPLEMENTED | Range принимает токен и создаёт чип | [Note.tsx 97–125][coden97-125]<br>[Note.tsx 170–181][coden170-181]<br>M3 | Сохранить | Два чипа, одна нить |
-| **O200**<br>[O §7.1 L200][docO200]<br>[B §4.7 L232][docB232]<br>[E §2 L26][docE26] | Узел прямо при письме | IMPLEMENTED | quick создаёт сущность с ID в композиции | [Canvas.tsx 39–93][codec39-93]<br>[smoke.cjs 31–44][codej31-44] | Сохранить | В пустом мире после текста создать существо |
+| **O200**<br>[O §7.1 L200][docO200]<br>[B §4.7 L232][docB232]<br>[E §2 L26][docE26]<br>[D §Dev Notes · первая контр L10][docD10] | Узел прямо при письме | IMPLEMENTED | quick создаёт сущность с ID в композиции | [Canvas.tsx 39–93][codec39-93]<br>[smoke.cjs 31–44][codej31-44] | Сохранить | В пустом мире после текста создать существо |
 | **O201**<br>[O §7.1 L201][docO201]<br>[P §5 L52][docP52]<br>[E §2 L32][docE32] | Связать материалы без разметки | IMPLEMENTED | Палитра с выбором, переносом и полем роли | [Note.tsx 183–224][coden183-224]<br>[commands.ts 195–233][coder195-233] | Сохранить | Из заметки связать улику с приказом |
 | **O202**<br>[O §7.1 L202][docO202] | Использование за столом | PARTIAL<br>D10 | Можно показать карточку и отметить узел, нужно раскрывать формы | [Sheet.tsx 334–340][codes334-340]<br>[Sheet.tsx 402–406][codes402-406] | Дать действие на компактном блоке | Показать карточку без раскрытия листа |
 | **O206**<br>[O §7.2 L206][docO206]<br>[O §7 L187–189][docO187-189]<br>[B §4.7 L243][docB243] | Ограничение объёма формы | ARCHITECTURE_DEVIATION<br>D10 | Каждый новый блок по умолчанию развёрнут | [Canvas.tsx 141–208][codec141-208]<br>M3 | Профиль представления материала | При чтении трёх сцен отсутствуют постоянные поля инвентаря |
 | **O207**<br>[O §7.2 L207][docO207]<br>[B §4.7 L238][docB238] | Содержание доминирует | INCORRECT<br>D10 | Постоянные заголовки и команды у каждого блока разрывают чтение | [Canvas.tsx 164–205][codec164-205]<br>[Note.tsx 183–224][coden183-224]<br>M3 | Показывать команды при фокусе | Текст и чипы видны до входа в редактирование |
 | **O208**<br>[O §7.2 L208][docO208]<br>[O §7.3 L214][docO214]<br>[B §4.7 L226][docB226] | Содержание отделено от данных листа | ARCHITECTURE_DEVIATION<br>D10 | Основой композиции служит форма сущности | [Sheet.tsx 301–340][codes301-340]<br>[Canvas.tsx 199–207][codec199-207] | Выделить отображение по ссылке | Героем можно пользоваться в тексте без показа полей |
 | **O209**<br>[O §7.2 L209][docO209] | Компактность | PARTIAL<br>D10 | Свёртка даёт только имя | [Canvas.tsx 163–186][codec163-186] | Сделать краткую сводку | Видны имя, ключевое состояние и нужные действия |
-| **O210**<br>[O §7.2 L210][docO210] | Естественная работа со связями | PARTIAL<br>D05 | Палитра помогает, роль выбирается неявно | [Note.tsx 97–126][coden97-126]<br>[Note.tsx 185–219][coden185-219]<br>M3 | Явное уточнение при неоднозначности | Две роли одного адресата доступны у курсора |
+| **O210**<br>[O §7.2 L210][docO210]<br>[B §4.7 L247][docB247] | Естественная работа со связями | PARTIAL<br>D05 | Палитра помогает, роль выбирается неявно | [Note.tsx 97–126][coden97-126]<br>[Note.tsx 185–219][coden185-219]<br>M3 | Явное уточнение при неоднозначности | Две роли одного адресата доступны у курсора |
 | **O216**<br>[O §7.3 L216][docO216] | Переход к подробностям | IMPLEMENTED | Фокус блока выбирает цель для незакреплённых Свойств | [Sheet.tsx 420–443][codes420-443]<br>[Canvas.tsx 158–165][codec158-165] | Сохранить | Фокус имени показывает соответствующий лист |
 | **O218**<br>[O §7.3 L218][docO218]<br>[E §2 L26][docE26] | Управление детализацией | PARTIAL<br>D10 | В области только compact либо полный лист | [Canvas.tsx 163–205][codec163-205]<br>[layout.ts 17–26][codel17-26] | Добавить режимы по вхождению | Один узел одновременно в кратком и подробном виде |
-| **O220**<br>[O §7.3 L220][docO220]<br>[B §4.7 L236][docB236]<br>[P §4 L44][docP44]<br>[A §4 L97][docA97] | Узел переживает удаление Полотна | IMPLEMENTED | Удаляется композиция, её прямые нити и вхождения, цели остаются | [commands.ts 247–259][coder247-259]<br>M7 | Сохранить | Сам материал находится после удаления и экспорта |
+| **O220**<br>[O §7.3 L220][docO220]<br>[B §4.7 L236][docB236]<br>[P §4 L44][docP44]<br>[A §4 L97][docA97]<br>[A §1 L7][docA7] | Узел переживает удаление Полотна | IMPLEMENTED | Удаляется композиция, её прямые нити и вхождения, цели остаются | [commands.ts 247–259][coder247-259]<br>M7 | Сохранить | Сам материал находится после удаления и экспорта |
 | **B237**<br>[B §4.7 L237][docB237]<br>[B §4.7 L239][docB239] | Большой материал | TECH_DEBT<br>D16 | Все 60 редакторов монтируются с полным поиском истории | [Canvas.tsx 141–207][codec141-207]<br>[Sheet.tsx 290–299][codes290-299]<br>M9 | Отделить чтение от редактирования и ограничить отрисовку | Далёкие блоки не создают редакторы, поиск сохраняет курсор |
 
 ## Общая ссылка
 
 | ID и источник | Проверяемое требование | Статус | Наблюдение и причина | Код и опыт | Что изменить или сохранить | Критерий проверки |
 |---|---|---|---|---|---|---|
-| **O230**<br>[O §8 L230][docO230]<br>[O §8 L240–242][docO240-242]<br>[B §4.8 L255][docB255]<br>[P §5 L50][docP50]<br>[A §Как писать из палитры L125][docA125] | Единый компактный образ и поведение | ARCHITECTURE_DEVIATION<br>D05 | React-кнопка со звеном и типом, DOM-span с ⚭ и собственными обработчиками | [elements.tsx 257–294][codee257-294]<br>[Note.tsx 32–48][coden32-48] | Общий контракт с адаптером для текста | Одинаковые имя, тип, меню в тексте и Дереве |
+| **O230**<br>[O §8 L230][docO230]<br>[O §8 L240–242][docO240-242]<br>[A §Куда и когда ведёт ссылк L101][docA101]<br>[B §4.8 L255][docB255]<br>[P §5 L50][docP50]<br>[A §Как писать из палитры L125][docA125] | Единый компактный образ и поведение | ARCHITECTURE_DEVIATION<br>D05 | React-кнопка со звеном и типом, DOM-span с ⚭ и собственными обработчиками | [elements.tsx 257–294][codee257-294]<br>[Note.tsx 32–48][coden32-48] | Общий контракт с адаптером для текста | Одинаковые имя, тип, меню в тексте и Дереве |
 | **O231**<br>[O §8 L231][docO231]<br>[B §4.7 L245][docB245] | Короткая подпись | INCORRECT<br>D05 | nameOf берёт первые 56 знаков первой строки с обрывом слова | [model.ts 129–138][codeb129-138]<br>M3 | Отделить заголовок от фрагмента | Длинный абзац не раздувает чип |
 | **O232**<br>[O §8 L232][docO232] | «Без заголовка» и превью | MISSING<br>D05 | Подстановки нет даже у пустого материала | [model.ts 129–138][codeb129-138] | Ввести явное имя и краткий фрагмент | Пустой и длинный текст различимы в превью |
 | **O233**<br>[O §8 L233][docO233]<br>[B §4.7 L235][docB235]<br>[B §4.8 L258][docB258] | Быстрый взгляд | PARTIAL<br>D05 | Разные title, в тексте нет адреса и картинки | [elements.tsx 267–279][codee267-279]<br>[Note.tsx 42–48][coden42-48] | Дать общий лёгкий просмотр | Наведение и клавиатура показывают одни данные |
 | **O234**<br>[O §8 L234][docO234]<br>[B §4.7 L234][docB234]<br>[B §4.7 L244][docB244]<br>[B §4.8 L257][docB257]<br>[P §5 L56][docP56] | ПКМ открывает меню | INCORRECT<br>D08 | В палитре сразу меняется «Сейчас», в строке нет обработчика меню | [elements.tsx 284–292][codee284-292]<br>[Note.tsx 143–173][coden143-173]<br>M3 | Убрать действие до выбора команды | ПКМ и отмена не меняют контекст |
 | **O235**<br>[O §8 L235][docO235]<br>[B §4.8 L259][docB259] | Название конкретной ссылки | MISSING<br>D05 | У чипа только id и edge, имя живое | [model.ts 19–20][codeb19-20]<br>[model.ts 110–111][codeb110-111]<br>[Note.tsx 42–48][coden42-48] | Локальная подпись вхождения | Два названия одной цели сохраняются независимо |
-| **O236**<br>[O §8 L236][docO236]<br>[B §4.8 L261][docB261] | Конкретизация | MISSING<br>D05 | Нет пути к содержимому предмета или слоту | [elements.tsx 257–294][codee257-294] | Резолвер и меню уточнения | Выбрать книгу через инвентарь владельца |
+| **O236**<br>[O §8 L236][docO236]<br>[B §4.8 L261][docB261]<br>[A §10 L284][docA284] | Конкретизация | MISSING<br>D05 | Нет пути к содержимому предмета или слоту | [elements.tsx 257–294][codee257-294] | Резолвер и меню уточнения | Выбрать книгу через инвентарь владельца |
 | **O237**<br>[O §8 L237][docO237]<br>[B §4.8 L256][docB256] | Перенос всех видов ссылок | PARTIAL<br>D05 | MIME передаёт node и иногда edge, версия и вхождение теряются | [store.ts 299–315][codea299-315]<br>[Note.tsx 97–106][coden97-106]<br>M3 · M5 | Типизировать перенос | Перенос исторической ссылки не делает её текущей |
 | **O238**<br>[O §8 L238][docO238]<br>[B §4.8 L264][docB264]<br>[A §Куда и когда ведёт ссылк L111–115][docA111-115] | Контекст на момент действия | PARTIAL<br>D05 | Журнал хранит имя, открывается только актуальный объект | [Time.tsx 257–288][codet257-288] | Разрешать at или явно указывать недоступность | Старая карточка не показывает нового владельца |
 | **O244**<br>[O §8 L244][docO244]<br>[B §4.8 L260][docB260]<br>[A §Куда и когда ведёт ссылк L105][docA105] | Конкретный живой ID | IMPLEMENTED | Переход разрешает b нити | [Note.tsx 161–169][coden161-169]<br>[store.ts 128–134][codea128-134] | Сохранить | Ссылка на клинок ведёт к нему после передачи |
@@ -96,6 +96,7 @@
 | **A125**<br>[A §Как писать из палитры L125][docA125] | Ограничение рекурсии | IMPLEMENTED | Вложенный лист не разворачивает следующий лист по ссылке | [Canvas.tsx 199–207][codec199-207]<br>[Sheet.tsx 301–335][codes301-335] | Сохранить конечный показ | Цикл A→B→A не вызывает бесконечную отрисовку |
 
 [docO125-129]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L125-L129
+[docO138]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L138
 [docE24]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/EXPERIMENT_SCOPE.md#L24
 [docX9]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/dev/editors.md#L9
 [codeb110-119]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/model.ts#L110-L119
@@ -208,6 +209,7 @@
 [docO200]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L200
 [docB232]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L232
 [docE26]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/EXPERIMENT_SCOPE.md#L26
+[docD10]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/dev/README.md#L10
 [codec39-93]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Canvas.tsx#L39-L93
 [codej31-44]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/tests/smoke.cjs#L31-L44
 [docO201]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L201
@@ -233,6 +235,7 @@
 [docO209]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L209
 [codec163-186]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Canvas.tsx#L163-L186
 [docO210]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L210
+[docB247]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L247
 [coden97-126]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Note.tsx#L97-L126
 [coden185-219]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Note.tsx#L185-L219
 [docO216]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L216
@@ -245,6 +248,7 @@
 [docB236]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L236
 [docP44]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L44
 [docA97]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L97
+[docA7]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L7
 [coder247-259]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/commands.ts#L247-L259
 [docB237]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L237
 [docB239]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L239
@@ -252,6 +256,7 @@
 [codes290-299]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Sheet.tsx#L290-L299
 [docO230]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L230
 [docO240-242]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L240-L242
+[docA101]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L101
 [docB255]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L255
 [docP50]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L50
 [docA125]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L125
@@ -278,6 +283,7 @@
 [codeb110-111]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/model.ts#L110-L111
 [docO236]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L236
 [docB261]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L261
+[docA284]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L284
 [docO237]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L237
 [docB256]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L256
 [coden97-106]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Note.tsx#L97-L106

@@ -1,12 +1,12 @@
 # 3. Пространство, токены, инструменты и слои
 
-Проверена `astra-next` в `experiment/next`, код [c873105a676793ea000607c29bbf2b8a4fd5d28c](https://github.com/OleksGubanov/game-master-screen/tree/c873105a676793ea000607c29bbf2b8a4fd5d28c). [Прогоны M1–M9](../GMS_NEXT_MANUAL_FINDINGS.md) · D — связанная причина в реестре долга. Код указан по строкам проверенной версии. Знак † обозначает предложение.
+Проверена `astra-next` в `experiment/next`, код [c873105a676793ea000607c29bbf2b8a4fd5d28c](https://github.com/OleksGubanov/game-master-screen/tree/c873105a676793ea000607c29bbf2b8a4fd5d28c). [Прогоны M1–M10](../GMS_NEXT_MANUAL_FINDINGS.md) · D — связанная причина в реестре долга. Код указан по строкам проверенной версии. Знак † обозначает предложение.
 
 ## Размещение и физический адрес
 
 | ID и источник | Проверяемое требование | Статус | Наблюдение и причина | Код и опыт | Что изменить или сохранить | Критерий проверки |
 |---|---|---|---|---|---|---|
-| **O250**<br>[O §9 L250][docO250]<br>[B §4.4 L167][docB167]<br>[B §4.5 L181][docB181]<br>[P §8 L82][docP82] | Физический узел независим от карты | IMPLEMENTED | Существа и предметы в nodes, Карта хранит вид по ID | [model.ts 32–62][codeb32-62]<br>[space.ts 21–51][codep21-51]<br>M5 | Оставить | Снятие вида сохраняет инвентарь и HP |
+| **O250**<br>[O §9 L250][docO250]<br>[B §4.4 L167][docB167]<br>[B §4.5 L181][docB181]<br>[P §8 L82][docP82]<br>[B §4.4 L175][docB175] | Физический узел независим от карты | IMPLEMENTED | Существа и предметы в nodes, Карта хранит вид по ID | [model.ts 32–62][codeb32-62]<br>[space.ts 21–51][codep21-51]<br>M5 | Оставить | Снятие вида сохраняет инвентарь и HP |
 | **O254**<br>[O §9.1 L254–256][docO254-256]<br>[O §9.1 L266][docO266]<br>[B §4.3 L133–146][docB133-146] | Основной путь начинается с места | ARCHITECTURE_DEVIATION<br>D12 | Обе кнопки ставят в вычисленный центр. Выбор произвольной точки только через перенос | [Map.tsx 83–84][codem83-84]<br>[Map.tsx 192–194][codem192-194]<br>[Map.tsx 395–412][codem395-412]<br>M5 | Оставить центр дополнительной командой | Без DnD поместить узел в угол одним размещением |
 | **O260**<br>[O §9.1 L260][docO260]<br>[B §4.3 L139][docB139] | Активировать инструмент размещения | MISSING<br>D12 | В шести инструментах такого режима нет | [Map.tsx 44–52][codem44-52] | Добавить устойчивый инструмент | После активации виден курсор размещения |
 | **O261**<br>[O §9.1 L261][docO261]<br>[B §4.3 L140][docB140] | Сначала указать точку | MISSING<br>D12 | При нажатии доступны панорама, отметки, проходы и туман | [Map.tsx 121–139][codem121-139] | Запомнить мировую координату | Камера не сдвигает выбранное место |
@@ -29,7 +29,7 @@
 
 | ID и источник | Проверяемое требование | Статус | Наблюдение и причина | Код и опыт | Что изменить или сохранить | Критерий проверки |
 |---|---|---|---|---|---|---|
-| **O286**<br>[O §9.3 L286][docO286]<br>[B §4.5 L183][docB183]<br>[B §4.5 L185][docB185]<br>[E §3 L40][docE40] | Локальный визуальный размер | IMPLEMENTED | Фишка 4 клетки, SVG width=4, кадр получает scale(4) | [model.ts 11–18][codeb11-18]<br>[space.ts 52–62][codep52-62]<br>[Map.tsx 294–316][codem294-316]<br>M5 | Сохранить настройку вида | Два вида одного узла могут различаться |
+| **O286**<br>[O §9.3 L286][docO286]<br>[B §4.5 L183][docB183]<br>[B §4.5 L185][docB185]<br>[E §3 L40][docE40]<br>[B §4.5 L199][docB199] | Локальный визуальный размер | IMPLEMENTED | Фишка 4 клетки, SVG width=4, кадр получает scale(4) | [model.ts 11–18][codeb11-18]<br>[space.ts 52–62][codep52-62]<br>[Map.tsx 294–316][codem294-316]<br>M5 | Сохранить настройку вида | Два вида одного узла могут различаться |
 | **O287**<br>[O §9.3 L287][docO287]<br>[O §9.3 L282][docO282] | Физический габарит | MISSING<br>D13 | У существа и адреса нет занятой области | [model.ts 32–60][codeb32-60]<br>[space.ts 31–42][codep31-42] | Согласовать единицы, якорь и правило занятости | Можно запросить занимаемые клетки без SVG |
 | **O288**<br>[O §9.3 L288][docO288] | Якорь с учётом размера | INCORRECT<br>D13 | Вычитается полразмера, центр всегда ограничен половиной клетки | [queries.ts 99–103][codeq99-103]<br>[Map.tsx 296–302][codem296-302]<br>M5 | Разделить границы якоря и полного вида | Фишки 1, 2, 4 корректно вписываются в углы |
 | **O289**<br>[O §9.3 L289][docO289] | Выделение по видимой области | INCORRECT<br>D13 | Пустой угол квадратного div попадает в круглую фишку | [Map.tsx 295–316][codem295-316]<br>M5 | Определить маску попадания и приоритет | Клик вне круга попадает в нижний объект |
@@ -39,9 +39,9 @@
 | **O293**<br>[O §9.3 L293][docO293]<br>[B §4.5 L191][docB191] | Порядок отрисовки | TECH_DEBT<br>D14 | Выше лежит последний located по перебору объекта, выделение порядок не меняет | [Map.tsx 234–318][codem234-318] | Ввести стабильный порядок и выбор перекрытых | Две совпавшие фишки можно обе выбрать после ZIP |
 | **O294**<br>[O §9.3 L294][docO294] | Обрезание за краем | INCORRECT<br>D13 | При одинаковой позиции обрезка зависит от рамки SVG и полей камеры | [Map.tsx 208–212][codem208-212]<br>[Output.tsx 123–148][codeo123-148]<br>M5 · M6 | Согласовать клип и габарит для обоих окон | Полный образ виден при вписывании зоны |
 | **O295**<br>[O §9.3 L295][docO295] | Связь физического размера с видом | MISSING<br>D13 | size принадлежит исключительно токену | [model.ts 11–18][codeb11-18]<br>[model.ts 32–42][codeb32-42] | Явно различить базовую область и визуальную поправку | Замена портрета не меняет занятую площадь |
-| **B192**<br>[B §4.5 L192][docB192] | Понятное управление размером | PARTIAL<br>D13 | Поле после выбора в N, единицы не подписаны, скрытый clamp 0,25–12 | [Map.tsx 361–371][codem361-371] | Единицы, предел и подсказка в Свойствах | Ввести 14 и увидеть причину ограничения |
+| **B192**<br>[B §4.5 L192][docB192]<br>[A §10 L282][docA282] | Понятное управление размером | PARTIAL<br>D13 | Поле после выбора в N, единицы не подписаны, скрытый clamp 0,25–12 | [Map.tsx 361–371][codem361-371] | Единицы, предел и подсказка в Свойствах | Ввести 14 и увидеть причину ограничения |
 | **B195**<br>[B §4.5 L195–197][docB195-197]<br>[A §Один ответ на «Где я?» L147][docA147] | Адрес не зависит от конкретного вида | TECH_DEBT<br>D23 | Узел независим, но move находит одну карту и меняет tokens | [space.ts 31–42][codep31-42]<br>[queries.ts 20–23][codeq20-23] | Вывести политику проекции из операции адреса | Команда работает в зоне с двумя картами |
-| **O301**<br>[O §9.4 L301][docO301]<br>[B §4.5 L184][docB184]<br>[P §8 L84][docP84]<br>[A §Один ответ на «Где я?» L149][docA149] | Независимый шаблон токена | MISSING | Типа шаблона и его ID нет | [model.ts 32–62][codeb32-62] | Добавить ресурс оформления отдельно от физического узла | Один образ переиспользуют две разные сущности |
+| **O301**<br>[O §9.4 L301][docO301]<br>[B §4.5 L184][docB184]<br>[P §8 L84][docP84]<br>[A §Один ответ на «Где я?» L149][docA149]<br>[L §2 L23][docL23] | Независимый шаблон токена | MISSING | Типа шаблона и его ID нет | [model.ts 32–62][codeb32-62] | Добавить ресурс оформления отдельно от физического узла | Один образ переиспользуют две разные сущности |
 | **O303**<br>[O §9.4 L303][docO303]<br>[B §4.5 L193][docB193] | Несколько обликов одного узла | PARTIAL<br>D13 | Вид карты допускает портрет или буквы, картинка общая у узла | [Map.tsx 284–295][codem284-295]<br>[Map.tsx 354–372][codem354-372] | Переопределение образа по представлению | Две версии портрета при едином HP |
 | **O305**<br>[O §9.4 L305][docO305] | Смена картинки без создания существа | IMPLEMENTED | Добавляется image, меняется owner.image или portrait | [space.ts 52–62][codep52-62]<br>[commands.ts 70–85][coder70-85] | Сохранить ID носителя | После замены меняется число ресурсов, число существ прежнее |
 
@@ -55,13 +55,13 @@
 | **B208**<br>[B §4.6 L208][docB208] | Временный модификатор | PARTIAL<br>D08 | Средняя кнопка панорамирует временно, общих модификаторов нет | [Map.tsx 121–139][codem121-139] | Определить временные команды | После отпускания остаётся прежняя кисть |
 | **B209**<br>[B §4.6 L209][docB209] | Общие клавиши карты | PARTIAL<br>D08 | T/N и Esc обрабатываются разными слушателями | [Workspace.tsx 380–414][codew380-414]<br>[Map.tsx 90–103][codem90-103] | Реестр с областью действия | Esc отменяет только начатый жест |
 | **B210**<br>[B §4.6 L210][docB210] | Стабильность при выборе инструмента | IMPLEMENTED | Ряд остаётся, меняется класс active | [Map.tsx 181–207][codem181-207]<br>[Map.tsx 338–346][codem338-346]<br>M6 | Сохранить геометрию | Одинаковая позиция карты до и после смены кисти |
-| **O325**<br>[O §10 L325][docO325]<br>[B §4.6 L217][docB217] | † Единый инструмент тумана | MISSING | Два варианта cover и clear отдельны | [Map.tsx 44–52][codem44-52] | Решить после пробы | Одна кнопка и явное текущее действие |
+| **O325**<br>[O §10 L325][docO325]<br>[B §4.6 L217][docB217]<br>[O §10 L321–323][docO321-323] | † Единый инструмент тумана | MISSING | Два варианта cover и clear отдельны | [Map.tsx 44–52][codem44-52] | Решить после пробы | Одна кнопка и явное текущее действие |
 | **O326**<br>[O §10 L326][docO326]<br>[B §4.6 L218][docB218] | † Инверсия Shift | MISSING | Модификатор игнорируется, записан cover=true | [Map.tsx 120–153][codem120-153]<br>M6 | Согласовать инверсию на жест | Удержание меняет действие, отпускание возвращает его |
 | **O327**<br>[O §10 L327][docO327]<br>[B §4.6 L216][docB216] | † Скруглённый публичный край | MISSING | Только клеточные прямоугольники | [frame.ts 15–34][codef15-34]<br>[Output.tsx 36–45][codeo36-45] | Проверять сглаживание в сторону открытого | За закрытой границей нет открытых пикселей |
 | **O328**<br>[O §10 L328][docO328]<br>[B §4.6 L219][docB219] | † Правка геометрии тумана | MISSING | Записывается прямоугольник без режима вершин | [Map.tsx 55–61][codem55-61]<br>[space.ts 88–102][codep88-102] | Согласовать отдельную правку | Изменить контур без нанесения мазка |
 | **O329**<br>[O §10 L329][docO329]<br>[B §4.6 L220][docB220] | † Пользовательские слои тумана | MISSING<br>D14 | Один массив на карту | [model.ts 55–61][codeb55-61] | Определить назначение маски в общей системе | Смена слоя не меняет другие маски |
 | **O330**<br>[O §10 L330][docO330]<br>[P §9 L100][docP100] | Мазки не самостоятельные узлы | IMPLEMENTED | Прямоугольники лежат внутри карты | [space.ts 88–102][codep88-102]<br>[model.ts 55–61][codeb55-61]<br>M6 | Сохранить агрегацию | 100 мазков не дают 100 записей Дерева |
-| **O340**<br>[O §11 L340][docO340]<br>[O §11 L344][docO344]<br>[A §Состояние места L155][docA155] | Универсальная группировка | MISSING<br>D14 | Списки tokens, marks, fog без группы | [model.ts 55–61][codeb55-61] | Общая модель слоёв представлений | Переместить группу целиком |
+| **O340**<br>[O §11 L340][docO340]<br>[O §11 L344][docO344]<br>[A §Состояние места L155][docA155]<br>[L §3 L27][docL27] | Универсальная группировка | MISSING<br>D14 | Списки tokens, marks, fog без группы | [model.ts 55–61][codeb55-61] | Общая модель слоёв представлений | Переместить группу целиком |
 | **O345**<br>[O §11 L345][docO345] | Видимость слоя | PARTIAL<br>D14 | Свойства отдельных фишек есть, общей видимости нет | [model.ts 11–18][codeb11-18]<br>[model.ts 54–61][codeb54-61] | Отделить видимость мастера и право показа | Скрытие служебной группы не раскрывает игрокам объекты |
 | **O346**<br>[O §11 L346][docO346] | Блокировка | MISSING<br>D14 | Активность задаётся инструментом, блокировки слоя нет | [Map.tsx 234–317][codem234-317] | Проверять при жесте и команде | Заблокированный слой нельзя сдвинуть |
 | **O347**<br>[O §11 L347][docO347]<br>[E §3 L37][docE37] | Порядок слоёв | PARTIAL<br>D14 | Последовательность задана JSX, у мастера туман снизу от фишек, у игроков сверху | [Map.tsx 233–318][codem233-318]<br>[Output.tsx 136–148][codeo136-148] | Явный стек с обязательной публичной маской | Перестановка разрешённых слоёв не обходит туман |
@@ -74,6 +74,7 @@
 [docB167]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L167
 [docB181]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L181
 [docP82]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L82
+[docB175]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L175
 [codeb32-62]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/model.ts#L32-L62
 [codep21-51]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/space.ts#L21-L51
 [docO254-256]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L254-L256
@@ -147,6 +148,7 @@
 [docB183]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L183
 [docB185]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L185
 [docE40]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/EXPERIMENT_SCOPE.md#L40
+[docB199]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L199
 [codeb11-18]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/model.ts#L11-L18
 [codep52-62]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/space.ts#L52-L62
 [codem294-316]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Map.tsx#L294-L316
@@ -174,6 +176,7 @@
 [docO295]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L295
 [codeb32-42]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/model.ts#L32-L42
 [docB192]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L192
+[docA282]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L282
 [codem361-371]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Map.tsx#L361-L371
 [docB195-197]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L195-L197
 [codeq20-23]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/queries.ts#L20-L23
@@ -181,6 +184,7 @@
 [docB184]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L184
 [docP84]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L84
 [docA149]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L149
+[docL23]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PLAN.md#L23
 [docO303]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L303
 [docB193]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L193
 [codem284-295]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Map.tsx#L284-L295
@@ -206,6 +210,7 @@
 [codem338-346]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Map.tsx#L338-L346
 [docO325]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L325
 [docB217]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L217
+[docO321-323]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L321-L323
 [docO326]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L326
 [docB218]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L218
 [codem120-153]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Map.tsx#L120-L153
@@ -225,6 +230,7 @@
 [docO340]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L340
 [docO344]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L344
 [docA155]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L155
+[docL27]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PLAN.md#L27
 [docO345]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L345
 [codeb54-61]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/model.ts#L54-L61
 [docO346]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L346

@@ -1,17 +1,17 @@
 # 5. Время, история, Пульт и публичный кадр
 
-Проверена `astra-next` в `experiment/next`, код [c873105a676793ea000607c29bbf2b8a4fd5d28c](https://github.com/OleksGubanov/game-master-screen/tree/c873105a676793ea000607c29bbf2b8a4fd5d28c). [Прогоны M1–M9](../GMS_NEXT_MANUAL_FINDINGS.md) · D — связанная причина в реестре долга. Код указан по строкам проверенной версии. Знак † обозначает предложение.
+Проверена `astra-next` в `experiment/next`, код [c873105a676793ea000607c29bbf2b8a4fd5d28c](https://github.com/OleksGubanov/game-master-screen/tree/c873105a676793ea000607c29bbf2b8a4fd5d28c). [Прогоны M1–M10](../GMS_NEXT_MANUAL_FINDINGS.md) · D — связанная причина в реестре долга. Код указан по строкам проверенной версии. Знак † обозначает предложение.
 
 ## Хронология и линии истории
 
 | ID и источник | Проверяемое требование | Статус | Наблюдение и причина | Код и опыт | Что изменить или сохранить | Критерий проверки |
 |---|---|---|---|---|---|---|
-| **O405**<br>[O §Хронология L405][docO405]<br>[B §4.11 L313][docB313]<br>[P §12 L118][docP118]<br>[A §8 L241][docA241] | Слепок как пакет изменений | PARTIAL<br>D03 | Есть родитель, причина, диапазон. Нет вычисляемой итоговой дельты, природа и встреча только у операций | [history.ts 27–56][codeh27-56]<br>[Time.tsx 340–370][codet340-370]<br>M7 | Явная сводка пакета по изменённым ID | Промежуточные шаги доступны рядом с исходным и итоговым HP |
+| **O405**<br>[O §Хронология L405][docO405]<br>[B §4.11 L313][docB313]<br>[P §12 L118][docP118]<br>[A §8 L241][docA241]<br>[Z §Сессионник и Хронология L25][docZ25] | Слепок как пакет изменений | PARTIAL<br>D03 | Есть родитель, причина, диапазон. Нет вычисляемой итоговой дельты, природа и встреча только у операций | [history.ts 27–56][codeh27-56]<br>[Time.tsx 340–370][codet340-370]<br>M7 | Явная сводка пакета по изменённым ID | Промежуточные шаги доступны рядом с исходным и итоговым HP |
 | **O406**<br>[O §Хронология L406][docO406]<br>[O §15 L453][docO453]<br>[B §4.11 L315][docB315]<br>[A §8 L248][docA248] | Ветви с общим предком | MISSING<br>D03 | Валидация требует предыдущий элемент массива | [history.ts 36–38][codeh36-38]<br>[history.ts 91–107][codeh91-107] | Разделить номер выдачи и указатель предка | Два допустимых потомка одной операции |
 | **O407**<br>[O §Хронология L407][docO407] | Точка расхождения | MISSING | Фильтр диапазона не сравнивает линии | [history.ts 27–38][codeh27-38]<br>[Time.tsx 299–309][codet299-309] | Показать предка и различия | После развилки видна первая разница |
 | **O408**<br>[O §Хронология L408][docO408]<br>[P §12 L122][docP122] | Активная версия | PARTIAL<br>D03 | Единственная голова без выбора линии | [history.ts 36–38][codeh36-38]<br>[storage.ts 57–72][coded57-72] | Явно хранить активную вершину | Переключение обновляет все виды одной ревизией |
 | **O409**<br>[O §Хронология L409][docO409] | Отменённые направления развития | MISSING | Статус cancelled есть только у встречи | [history.ts 27–38][codeh27-38] | Хранить неактивные линии | Отказ от ветви не стирает её |
-| **O410**<br>[O §Хронология L410][docO410]<br>[B §4.11 L317][docB317]<br>[A §8 L248][docA248] | Чтение и восстановление прежнего состояния | MISSING | Фильтруются события, прошлый мир не собирается | [Time.tsx 290–384][codet290-384] | Ввести чтение без мутации | Открыть мир до передачи, настоящий адрес прежний |
+| **O410**<br>[O §Хронология L410][docO410]<br>[B §4.11 L317][docB317]<br>[A §8 L248][docA248]<br>[L §4 L31][docL31] | Чтение и восстановление прежнего состояния | MISSING | Фильтруются события, прошлый мир не собирается | [Time.tsx 290–384][codet290-384] | Ввести чтение без мутации | Открыть мир до передачи, настоящий адрес прежний |
 | **O410a**<br>[O §Хронология L410][docO410]<br>[P §12 L122][docP122] | Продолжение прежней ветви | MISSING | execute дописывает только в конец | [history.ts 58–90][codeh58-90] | Явное ответвление и возобновление | Две линии продолжаются без взаимной перезаписи |
 | **O454**<br>[O §15 L454][docO454]<br>[B §4.11 L318][docB318]<br>[A §8 L250][docA250] | Выборочный перенос значения | MISSING | Нет импорта изменений между версиями | [history.ts 14–27][codeh14-27] | Команда переноса результата с проверкой цели | Перенос HP=8 на узел с 5 даёт 8 |
 | **O455**<br>[O §15 L455][docO455]<br>[A §8 L250][docA250] | Повтор операции с происхождением | MISSING<br>D03 | Патчи сохраняют значения, не намерение и origin | [history.ts 14–27][codeh14-27] | Хранить вид и аргументы. Проверять заново | Повтор урона 2 при HP=5 даёт 3, новый ID и origin |
@@ -35,7 +35,7 @@
 |---|---|---|---|---|---|---|
 | **O427**<br>[O §Сессионник L427][docO427]<br>[A §8 L235][docA235] | Возрастающий номер во всём мире | TECH_DEBT<br>D25 | length+1 даёт №3 после отмены №2 только в линейном списке | [commands.ts 262–281][coder262-281]<br>M7 | Счётчик выдачи вне версии до ветвления | После ответвления перед №2 следующий номер всё равно №4 |
 | **O428**<br>[O §Сессионник L428][docO428] | Состав встречи | MISSING | Session не содержит участников, «Сейчас» изменяемо и локально | [model.ts 102–109][codeb102-109]<br>[Time.tsx 106–145][codet106-145] | Хранить привязку состава к сессии | История двух групп не меняется от нового выбора |
-| **O429**<br>[O §Сессионник L429][docO429]<br>[B §4.11 L312][docB312]<br>[E §4 L47][docE47] | Старт, пауза, продолжение и завершение | IMPLEMENTED | Есть переходы, закрытие допустимо после паузы | [commands.ts 262–283][coder262-283]<br>[Time.tsx 33–105][codet33-105]<br>M7 | Сохранить | При продолжении сохраняется ID и номер |
+| **O429**<br>[O §Сессионник L429][docO429]<br>[B §4.11 L312][docB312]<br>[E §4 L47][docE47]<br>[Z §Сессионник и Хронология L23][docZ23] | Старт, пауза, продолжение и завершение | IMPLEMENTED | Есть переходы, закрытие допустимо после паузы | [commands.ts 262–283][coder262-283]<br>[Time.tsx 33–105][codet33-105]<br>M7 | Сохранить | При продолжении сохраняется ID и номер |
 | **O430**<br>[O §Сессионник L430][docO430]<br>[O §15 L457][docO457]<br>[B §4.11 L316][docB316]<br>[P §11 L112][docP112] | Отмена без отката | IMPLEMENTED | Меняется статус, HP 8 сохранено | [commands.ts 262–283][coder262-283]<br>[Time.tsx 78–102][codet78-102]<br>M7 | Сохранить | Следующая встреча №3, изменения №2 остались |
 | **O431**<br>[O §Сессионник L431][docO431] | Журнал игровых действий сессии | PARTIAL<br>D25 | Только fact открытой встречи, за прошедшие доступны сводные строки | [Time.tsx 190–215][codet190-215]<br>M7 | Дать выбор встречи и её действий | Открывать разговор закрытой сессии по её номеру |
 | **O432**<br>[O §Сессионник L432][docO432]<br>[A §8 L237][docA237] | Связанные изменения | PARTIAL<br>D25 | Фильтр по сессии есть в Хронологии, нет прямого перехода к нему | [Time.tsx 194–214][codet194-214]<br>[Time.tsx 299–317][codet299-317] | Связать инструменты через запрос | Из №2 видны переданные вещи и изменения HP |
@@ -46,27 +46,27 @@
 
 | ID и источник | Проверяемое требование | Статус | Наблюдение и причина | Код и опыт | Что изменить или сохранить | Критерий проверки |
 |---|---|---|---|---|---|---|
-| **O440**<br>[O §15 L440–442][docO440-442]<br>[B §4.11 L325][docB325]<br>[P §13 L126][docP126]<br>[A §7 L223][docA223] | Характер операции независим от окон | IMPLEMENTED | Изменяется nature, рабочие цели остаются | [Workspace.tsx 320–337][codew320-337]<br>[store.ts 158–163][codea158-163]<br>M7 | Сохранить | Переключение не меняет карты и не ставит встречу на паузу |
+| **O440**<br>[O §15 L440–442][docO440-442]<br>[B §4.11 L325][docB325]<br>[P §13 L126][docP126]<br>[A §7 L223][docA223]<br>[A §10 L280][docA280] | Характер операции независим от окон | IMPLEMENTED | Изменяется nature, рабочие цели остаются | [Workspace.tsx 320–337][codew320-337]<br>[store.ts 158–163][codea158-163]<br>M7 | Сохранить | Переключение не меняет карты и не ставит встречу на паузу |
 | **B309**<br>[B §4.11 L309][docB309]<br>[A §7 L219][docA219] | Планирование | PARTIAL<br>D04 | Метка plan работает, отдельного чернового цикла нет | [history.ts 58–86][codeh58-86]<br>[commands.ts 63–92][coder63-92] | Согласовать границу фиксации черновика | До фиксации можно отказаться без стирания игровых фактов |
 | **B310**<br>[B §4.11 L310][docB310]<br>[A §7 L220][docA220] | Игра | PARTIAL<br>D04 | Есть play и fact, нет режима жизненных переходов физических объектов | [history.ts 58–86][codeh58-86]<br>[commands.ts 285–292][coder285-292] | Определить события жизненного цикла | Гибель меняет состояние с сохранением ID |
 | **B311**<br>[B §4.11 L311][docB311]<br>[A §7 L221][docA221] | Переписывание истории | MISSING | Nature ограничен двумя значениями | [history.ts 7–9][codeh7-9] | После версионного чтения проектировать отдельное намерение | Проверить последствия до изменения выбранной линии |
-| **O446**<br>[O §15 L446][docO446]<br>[A §3 L69][docA69]<br>[P §13 L128][docP128] | Жизнь отдельно от архива | MISSING<br>D04 | Только archived и произвольные поля, нет life и защиты | [model.ts 22–32][codeb22-32] | Независимые признаки жизни и сохранности | Погибшего можно показать, защищённого одиночку нельзя очистить |
+| **O446**<br>[O §15 L446][docO446]<br>[A §3 L69][docA69]<br>[P §13 L128][docP128]<br>[B §4.11 L319][docB319] | Жизнь отдельно от архива | MISSING<br>D04 | Только archived и произвольные поля, нет life и защиты | [model.ts 22–32][codeb22-32] | Независимые признаки жизни и сохранности | Погибшего можно показать, защищённого одиночку нельзя очистить |
 | **O447**<br>[O §15 L447][docO447] | Допустимость по состоянию | PARTIAL<br>D04 | Адреса, типы и циклы проверяются, правила жизни не участвуют | [commands.ts 96–122][coder96-122]<br>[space.ts 21–51][codep21-51] | Таблица доступности и повторная проверка в команде | Запрещённое действие над узлом не изменяет seq |
-| **O448**<br>[O §15 L448][docO448]<br>[B §4.11 L314][docB314]<br>[A §8 L239][docA239] | Смысловой журнал | PARTIAL<br>D03 | Есть before/after и имена, но нет стабильного kind и различения исполнитель/цель. Ряд объектов свёрнут в «Запись» | [history.ts 14–26][codeh14-26]<br>[history.ts 58–90][codeh58-90]<br>[Time.tsx 217–284][codet217-284] | Хранить смысл и показывать предметные изменения | Понятно кто передал, кому и что без чтения патча |
+| **O448**<br>[O §15 L448][docO448]<br>[B §4.11 L314][docB314]<br>[A §8 L239][docA239]<br>[A §1 L15][docA15]<br>[Z §Сессионник и Хронология L27][docZ27] | Смысловой журнал | PARTIAL<br>D03 | Есть before/after и имена, но нет стабильного kind и различения исполнитель/цель. Ряд объектов свёрнут в «Запись» | [history.ts 14–26][codeh14-26]<br>[history.ts 58–90][codeh58-90]<br>[Time.tsx 217–284][codet217-284] | Хранить смысл и показывать предметные изменения | Понятно кто передал, кому и что без чтения патча |
 | **O449**<br>[O §15 L449][docO449]<br>[E §4 L50][docE50]<br>[A §8 L244][docA244] | Ручной непустой слепок | IMPLEMENTED | Пустой пакет не фиксируется, ручной закрывает диапазон | [history.ts 45–56][codeh45-56]<br>[Time.tsx 356–382][codet356-382]<br>M7 | Сохранить | При неизменной природе возможны два непустых пакета |
 | **O450**<br>[O §15 L450][docO450]<br>[P §12 L120][docP120]<br>[A §8 L243][docA243]<br>[E §4 L50][docE50] | Граница при смене состояния с изменениями | CONFLICT<br>D03 | При одной открытой операции переключатель оставил 7 слепков. База предписывает ждать следующей команды, формулировка владельца допускает немедленную фиксацию | [history.ts 65–70][codeh65-70]<br>[Workspace.tsx 320–332][codew320-332]<br>M7 | Согласовать момент, проверить оба случая | При выборе без действия заранее известна судьба пакета, пустых слепков нет |
 | **A243**<br>[A §8 L243–245][docA243-245]<br>[P §12 L120][docP120] | Граница выполненных команд и встреч | IMPLEMENTED | Разная природа и boundary запечатывают прошлое, факт без дельты остаётся | [history.ts 58–89][codeh58-89]<br>[world.cjs 89–103][codei89-103] | Сохранить | play→plan при принятой операции делит диапазоны |
 | **O451**<br>[O §15 L451][docO451] | История игрового объекта | PARTIAL<br>D03 | Имена сохранены, список последних шести зависит от полноты targets | [history.ts 71–89][codeh71-89]<br>[Sheet.tsx 293–298][codes293-298] | Полный индекс затронутых ID | По цели найдены все её изменения, включая удалённую связь |
 | **O452**<br>[O §15 L452][docO452]<br>[P §13 L128][docP128]<br>[A §7 L225][docA225] | Удаление не уничтожает историю | PARTIAL<br>D04 | Полотно удалено из головы как plan, обратный патч есть. Его прошлую версию нельзя открыть | [commands.ts 247–259][coder247-259]<br>[history.ts 58–89][codeh58-89]<br>M7 | Развести снятие, архив и пересмотр | Старое Полотно читается до удаления, узлы по-прежнему доступны |
 | **B320**<br>[B §4.11 L320][docB320] | Архивирование и возврат | IMPLEMENTED | Флаг обратим, архив фильтруется, скрыт в publicFrame | [commands.ts 96–122][coder96-122]<br>[elements.tsx 430–440][codee430-440]<br>[frame.ts 36–58][codef36-58]<br>M3 | Сохранить | Архивная Дозорная не попадёт в кадр |
-| **B321**<br>[B §4.11 L321][docB321]<br>[A §3 L75][docA75] | Временные состояния отношений | PARTIAL<br>D26 | Только planned или текущая, нет бывшей и отвергнутой | [model.ts 79–97][codeb79-97]<br>[Graph.tsx 137–152][codeg137-152] | Согласовать состояния отдельно от архивирования | Бывшее отношение видно в прошлом, исключено из текущего острова |
-| **P114**<br>[P §11 L114][docP114]<br>[A §8 L237][docA237] | Отличать фокус от факта | IMPLEMENTED | «Сейчас» — layout, явные отметки пишут факт | [store.ts 135–138][codea135-138]<br>[commands.ts 285–292][coder285-292]<br>[Time.tsx 182–193][codet182-193] | Сохранить | Открыть сцену без записи «Произошло» |
+| **B321**<br>[B §4.11 L321][docB321]<br>[A §3 L75][docA75]<br>[A §10 L281][docA281] | Временные состояния отношений | PARTIAL<br>D26 | Только planned или текущая, нет бывшей и отвергнутой | [model.ts 79–97][codeb79-97]<br>[Graph.tsx 137–152][codeg137-152] | Согласовать состояния отдельно от архивирования | Бывшее отношение видно в прошлом, исключено из текущего острова |
+| **P114**<br>[P §11 L114][docP114]<br>[A §8 L237][docA237]<br>[E §4 L48][docE48] | Отличать фокус от факта | IMPLEMENTED | «Сейчас» — layout, явные отметки пишут факт | [store.ts 135–138][codea135-138]<br>[commands.ts 285–292][coder285-292]<br>[Time.tsx 182–193][codet182-193] | Сохранить | Открыть сцену без записи «Произошло» |
 
 ## Пульт
 
 | ID и источник | Проверяемое требование | Статус | Наблюдение и причина | Код и опыт | Что изменить или сохранить | Критерий проверки |
 |---|---|---|---|---|---|---|
-| **O465**<br>[O §16 L465–469][docO465-469]<br>[O §16 L469][docO469]<br>[P §10 L104][docP104] | Панели быстрого доступа | PARTIAL<br>D07 | Восемь настраиваемых ссылок в одном массиве рабочего места | [Time.tsx 389–443][codet389-443]<br>[layout.ts 27–52][codel27-52] | Выделить конфигурации панелей | Два Пульта могут показывать разные наборы |
+| **O465**<br>[O §16 L465][docO465]<br>[O §16 L469][docO469]<br>[P §10 L104][docP104] | Панели быстрого доступа | PARTIAL<br>D07 | Восемь настраиваемых ссылок в одном массиве рабочего места | [Time.tsx 389–443][codet389-443]<br>[layout.ts 27–52][codel27-52] | Выделить конфигурации панелей | Два Пульта могут показывать разные наборы |
 | **O470**<br>[O §16 L470][docO470]<br>[E §4 L45][docE45]<br>[Z §Показ и Пульт L19][docZ19] | Хотбар | PARTIAL<br>D07 | Один фиксированный список, количество и раскладка не задаются | [Time.tsx 397–439][codet397-439] | Настраивать количество и ориентацию | Один горизонтальный ряд и отдельная колонка |
 | **O471**<br>[O §16 L471][docO471] | Группы ячеек | MISSING | Есть только slots | [layout.ts 27–38][codel27-38] | Добавить группировку после решения об областях | Одна группа сворачивается независимо |
 | **O472**<br>[O §16 L472][docO472] | Назначение переносом | IMPLEMENTED | Общий dropped передаёт ID в слот | [Time.tsx 397–415][codet397-415]<br>M6 | Сохранить | Выбранная карточка доступна для показа |
@@ -101,6 +101,7 @@
 [docB313]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L313
 [docP118]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L118
 [docA241]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L241
+[docZ25]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/dev/table.md#L25
 [codeh27-56]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/history.ts#L27-L56
 [codet340-370]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Time.tsx#L340-L370
 [docO406]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L406
@@ -118,6 +119,7 @@
 [docO409]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L409
 [docO410]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L410
 [docB317]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L317
+[docL31]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PLAN.md#L31
 [codet290-384]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Time.tsx#L290-L384
 [codeh58-90]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/history.ts#L58-L90
 [docO454]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L454
@@ -156,6 +158,7 @@
 [docO429]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L429
 [docB312]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L312
 [docE47]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/EXPERIMENT_SCOPE.md#L47
+[docZ23]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/dev/table.md#L23
 [coder262-283]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/commands.ts#L262-L283
 [codet33-105]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Time.tsx#L33-L105
 [docO430]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L430
@@ -168,7 +171,6 @@
 [docA237]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L237
 [codet194-214]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Time.tsx#L194-L214
 [codet299-317]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Time.tsx#L299-L317
-[docZ25]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/dev/table.md#L25
 [codet155-193]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Time.tsx#L155-L193
 [docA160]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L160
 [docX17]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/dev/editors.md#L17
@@ -180,6 +182,7 @@
 [docB325]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L325
 [docP126]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L126
 [docA223]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L223
+[docA280]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L280
 [codew320-337]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Workspace.tsx#L320-L337
 [codea158-163]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/app/store.ts#L158-L163
 [docB309]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L309
@@ -194,12 +197,15 @@
 [docO446]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L446
 [docA69]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L69
 [docP128]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L128
+[docB319]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L319
 [docO447]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L447
 [coder96-122]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/commands.ts#L96-L122
 [codep21-51]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/space.ts#L21-L51
 [docO448]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L448
 [docB314]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L314
 [docA239]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L239
+[docA15]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L15
+[docZ27]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/dev/table.md#L27
 [codeh14-26]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/history.ts#L14-L26
 [codet217-284]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Time.tsx#L217-L284
 [docO449]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L449
@@ -226,11 +232,13 @@
 [codef36-58]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/world/frame.ts#L36-L58
 [docB321]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_AUDIT_BRIEF.md#L321
 [docA75]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L75
+[docA281]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/ARCHITECTURE.md#L281
 [codeg137-152]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Graph.tsx#L137-L152
 [docP114]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L114
+[docE48]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/EXPERIMENT_SCOPE.md#L48
 [codea135-138]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/app/store.ts#L135-L138
 [codet182-193]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Time.tsx#L182-L193
-[docO465-469]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L465-L469
+[docO465]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L465
 [docO469]: https://github.com/OleksGubanov/game-master-screen/blob/322d7f7fbec66f75875097f047a70a87899a73dc/docs/GMS_NEXT_OWNER_ARCHITECTURE_FINDINGS.md#L469
 [docP104]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/docs/PHILOSOPHY.md#L104
 [codet389-443]: https://github.com/OleksGubanov/game-master-screen/blob/c873105a676793ea000607c29bbf2b8a4fd5d28c/src/ui/Time.tsx#L389-L443
