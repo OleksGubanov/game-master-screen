@@ -22,7 +22,7 @@ for(const dir of [...pkgs].sort()){
  const {name,version,license,author}=JSON.parse(read(join(dir,'package.json')))
  notices+='\n\n'+name+' '+version+' · '+license+' · '+(author?.name??author??'')+'\n'
  const files=readdirSync(dir).filter(n=>/^(licen[cs]e|ofl|notice|copyright)(\.|$)/i.test(n))
- if(!files.length)console.warn('License file not packaged',dir)
+ if(!files.length&&dir.includes('@headless-tree'))notices+=read('licenses/headless-tree.txt');else if(!files.length)throw Error('License file not packaged: '+dir)
  for(const f of files)notices+=read(join(dir,f))+'\n'
 }
 writeFileSync(join(outdir,'THIRD-PARTY.txt'),notices)

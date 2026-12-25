@@ -177,3 +177,34 @@ test('AC-03,08 · два Полотна, Дерево, Библиотека и �
   await page.waitForFunction(()=>window.studio.panel('p4').view.camera?.zoom>0)
   assert.deepEqual(errors,[])
 })
+
+test('UI-10 · повторяющиеся символы в разных схемах требуют фактического шага, а не текстового сравнения', () => {
+  const { Schema } = require('@tiptap/pm/model')
+  const { EditorState, TextSelection } = require('@tiptap/pm/state')
+  function editor() {
+    const schema = new Schema({nodes:{doc:{content:'paragraph+'},paragraph:{content:'text*'},text:{}}})
+    const doc = schema.node('doc',null,[schema.node('paragraph',null,schema.text('аааа'))])
+    const peer = { schema, state:EditorState.create({doc,selection:TextSelection.create(doc,3)}),
+      setEditable(){},view:{updateState(s){peer.state=s},dispatch(tr){
+        assert.equal(tr.getMeta('addToHistory'),false)
+        assert.equal(tr.getMeta('preventUpdate'),true)
+        peer.state=peer.state.apply(tr)
+      }}
+    }
+    return peer
+  }
+  const a=editor(),b=editor()
+  const offA=api.exports.register('p:doc',a,()=>{})
+  const offB=api.exports.register('p:doc',b,()=>{})
+  const tr=a.state.tr.insertText('а',1)
+  a.state=a.state.apply(tr)
+  api.exports.broadcast('p:doc',a,[tr])
+  assert.equal(b.state.doc.textContent,'ааааа')
+  assert.equal(b.state.selection.head,4)
+  a.view.composing=true
+  assert.equal(api.exports.take('p:doc',b),false)
+  a.view.composing=false
+  assert.equal(api.exports.take('p:doc',b),true)
+  offA();offB()
+  assert.equal(api.exports.owns('p:doc',b),false)
+})

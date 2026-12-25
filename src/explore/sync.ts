@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
 import { EditorState, type Transaction } from '@tiptap/pm/state'
+import { Step } from '@tiptap/pm/transform'
 
 const peers = new Map<string, Set<Editor>>()
 const owners = new Map<string, Editor>()
@@ -55,13 +56,19 @@ function applyExternal(editor: Editor, tr: Transaction) {
 export function broadcast(id: string, source: Editor, batch: Transaction[]) {
   if (!owns(id, source)) return
   for (const peer of peers.get(id) ?? []) {
-    if (source === peer || peer.isDestroyed || peer.state.doc.eq(source.state.doc)) continue
+    if (source === peer || peer.isDestroyed) continue
+    // Each Tiptap instance owns a separate Schema, even with identical
+    // extensions. Steps carry node types from their source schema.
+    const schema = peer.schema
+    const local = (doc: Node) => doc.type.schema === schema ? doc : schema.nodeFromJSON(doc.toJSON())
+    const next = local(source.state.doc)
+    if (peer.state.doc.eq(next)) continue
     let tr = peer.state.tr
-    if (tr.doc.eq(batch[0].before)) {
-      for (const tx of batch) for (const step of tx.steps) tr = tr.step(step)
+    if (tr.doc.eq(local(batch[0].before))) {
+      for (const tx of batch) for (const step of tx.steps) tr = tr.step(Step.fromJSON(schema, step.toJSON()))
     }
-    if (tr.doc.eq(source.state.doc)) applyExternal(peer, tr)
-    else syncDocument(peer, source.state.doc)
+    if (tr.doc.eq(next)) applyExternal(peer, tr)
+    else syncDocument(peer, next)
   }
 }
 

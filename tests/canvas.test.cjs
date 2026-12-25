@@ -189,7 +189,7 @@ test('Chromium · жесты на карте, пиксели под тумано
     await page.waitForSelector('[data-canvas="map"] canvas')
     await page.waitForFunction(()=>{
       const c=document.querySelector('canvas')
-      const [r,,,alpha]=c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data
+      const [r,,,alpha]=c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2-63),1,1).data
       return c.width>100 && alpha===255 && r>60
     })
     await page.waitForFunction(()=>{
