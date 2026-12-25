@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import {
   Archive,
   ArrowRight,
@@ -224,6 +224,7 @@ export function Illustration({ n }: { n: Entity }) {
   )
 }
 export function CardSides({ n }: { n: Of<'material'> }) {
+  const privateField = useRef<HTMLLabelElement>(null)
   return (
     <div className="column">
       <label>
@@ -243,7 +244,7 @@ export function CardSides({ n }: { n: Of<'material'> }) {
         <Eye />
         Показать игрокам
       </Btn>
-      <label>
+      <label ref={privateField}>
         Личное сообщение
         <Field
           multi
@@ -258,7 +259,13 @@ export function CardSides({ n }: { n: Of<'material'> }) {
         onClick={async () => {
           flush()
           try {
-            await navigator.clipboard.writeText(n.privateText)
+            // Use the same user-initiated copy action as Ctrl+C in the isolated renderer.
+            const el = privateField.current?.querySelector('textarea')
+            const saved = world().nodes[n.id]
+            if (!el || saved.kind !== 'material' || !saved.privateText.trim()) return
+            el.value = saved.privateText
+            el.select()
+            if (!document.execCommand('copy')) await navigator.clipboard.writeText(saved.privateText)
             tell('Личный текст скопирован')
           } catch {
             tell('Выделите текст и нажмите Ctrl+C')
@@ -328,82 +335,85 @@ export function Sheet({
           <CardSides n={n} />
         </details>
       )}
-      <details open={!inline}>
-        <summary>Поля и изображение</summary>
-        <div className="column">
-          {n.kind === 'material' && (
-            <Field label="Роли" value={n.roles} save={(roles) => run(edit(id, { roles }))} />
-          )}
-          <Field label="Теги" value={n.tags} save={(tags) => run(edit(id, { tags }))} />
-          <Illustration n={n} />
-          {n.fields.map((f) => (
-            <div key={f.id} className="row">
-              {(['name', 'value'] as const).map((k) => (
-                <Field
-                  className="grow"
-                  key={k}
-                  label={k === 'name' ? 'Поле' : 'Значение'}
-                  value={f[k]}
-                  save={(v) =>
-                    run(
-                      edit(id, {
-                        fields: world().nodes[id].fields.map((field) =>
-                          field.id === f.id ? { ...field, [k]: v } : field,
-                        ),
-                      }),
-                    )
-                  }
-                />
-              ))}
-              <Btn
-                title="Удалить поле"
-                onClick={() => run(edit(id, { fields: n.fields.filter((v) => v.id !== f.id) }))}
-              >
-                <Trash2 />
-              </Btn>
+      <details className="more" open={!inline}>
+        <summary>Лист и история</summary>
+        <details open={!inline}>
+          <summary>Поля и изображение</summary>
+          <div className="column">
+            {n.kind === 'material' && (
+              <Field label="Роли" value={n.roles} save={(roles) => run(edit(id, { roles }))} />
+            )}
+            <Field label="Теги" value={n.tags} save={(tags) => run(edit(id, { tags }))} />
+            <Illustration n={n} />
+            {n.fields.map((f) => (
+              <div key={f.id} className="row">
+                {(['name', 'value'] as const).map((k) => (
+                  <Field
+                    className="grow"
+                    key={k}
+                    label={k === 'name' ? 'Поле' : 'Значение'}
+                    value={f[k]}
+                    save={(v) =>
+                      run(
+                        edit(id, {
+                          fields: world().nodes[id].fields.map((field) =>
+                            field.id === f.id ? { ...field, [k]: v } : field,
+                          ),
+                        }),
+                      )
+                    }
+                  />
+                ))}
+                <Btn
+                  title="Удалить поле"
+                  onClick={() => run(edit(id, { fields: n.fields.filter((v) => v.id !== f.id) }))}
+                >
+                  <Trash2 />
+                </Btn>
+              </div>
+            ))}
+            <Btn
+              title="Добавить поле"
+              onClick={() => run(edit(id, { fields: [...n.fields, { id: uid(), name: '', value: '' }] }))}
+            >
+              <Plus />
+              Поле
+            </Btn>
+          </div>
+        </details>
+        <details open={!inline && related.length > 0}>
+          <summary>Обратные связи · {related.length}</summary>
+          {related.map((e) => (
+            <div className="row wrap" key={e.id}>
+              <span>{edgeLabel(e, id)}</span>
+              <NodeButton n={w.nodes[opposite(e, id)]} />
             </div>
           ))}
+        </details>
+        <details>
+          <summary>Последние действия</summary>
+          {ops.map((o) => (
+            <p key={o.id}>
+              № {o.seq} · {o.label}
+            </p>
+          ))}
+        </details>
+        <div className="row wrap">
+          {sessionOf(w) && (
+            <Btn title="Отметить в сессии" onClick={() => run(fact(n.id, 'Использовано'))}>
+              <Check />
+              Использовано
+            </Btn>
+          )}
           <Btn
-            title="Добавить поле"
-            onClick={() => run(edit(id, { fields: [...n.fields, { id: uid(), name: '', value: '' }] }))}
+            title={n.archived ? 'Вернуть из архива' : 'В архив'}
+            onClick={() => run(edit(id, { archived: !n.archived }))}
           >
-            <Plus />
-            Поле
+            <Archive />
+            {n.archived ? 'Вернуть' : 'В архив'}
           </Btn>
         </div>
       </details>
-      <details open={!inline && related.length > 0}>
-        <summary>Обратные связи · {related.length}</summary>
-        {related.map((e) => (
-          <div className="row wrap" key={e.id}>
-            <span>{edgeLabel(e, id)}</span>
-            <NodeButton n={w.nodes[opposite(e, id)]} />
-          </div>
-        ))}
-      </details>
-      <details>
-        <summary>Последние действия</summary>
-        {ops.map((o) => (
-          <p key={o.id}>
-            № {o.seq} · {o.label}
-          </p>
-        ))}
-      </details>
-      <div className="row wrap">
-        {sessionOf(w) && (
-          <Btn title="Отметить в сессии" onClick={() => run(fact(n.id, 'Использовано'))}>
-            <Check />
-            Использовано
-          </Btn>
-        )}
-        <Btn
-          title={n.archived ? 'Вернуть из архива' : 'В архив'}
-          onClick={() => run(edit(id, { archived: !n.archived }))}
-        >
-          <Archive />
-          {n.archived ? 'Вернуть' : 'В архив'}
-        </Btn>
-      </div>
     </div>
   )
 }
@@ -412,7 +422,7 @@ export function Properties({ id }: { id: AreaId }) {
     pin = ui.areas[id].pin
   const n = world().nodes[pin ?? ui.selected ?? '']
   return n ? (
-    <div className="scroll pad">
+    <div key={n.id} className="scroll pad">
       <div className="row sub">
         <span className="grow">
           {kinds[n.kind]}

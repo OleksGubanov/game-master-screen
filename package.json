@@ -11,7 +11,7 @@
     "start": "npm run build && electron dist/app",
     "check": "tsc -p tsconfig.json",
     "build": "node scripts/build.mjs",
-    "test": "npm run check && npm run build",
+    "test": "npm run check && node tests/world.cjs && npm run build",
     "smoke": "npm run build && node tests/smoke.cjs",
     "dist:win": "npm run build && electron-builder --config scripts/windows.cjs --win --x64 --publish never"
   },

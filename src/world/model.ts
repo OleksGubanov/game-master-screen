@@ -126,7 +126,16 @@ export const emptyWorld = (title: string): World => ({
   tree: [],
   sessions: [],
 })
-export const nameOf = (node?: Entity) => (node ? node.title.trim() || kinds[node.kind] : 'Без адреса')
+export function nameOf(node?: Entity) {
+  if (!node) return 'Без адреса'
+  const teaser =
+    node.kind === 'material' ? node.note.find((part) => typeof part === 'string' && part.trim()) : undefined
+  return (
+    node.title.trim() ||
+    (typeof teaser === 'string' && teaser.trim().split('\n')[0].slice(0, 56)) ||
+    kinds[node.kind]
+  )
+}
 export const physical = (n: Entity) => ['creature', 'group', 'item'].includes(n.kind)
 export const container = (n: Entity) =>
   n.kind === 'creature' || n.kind === 'group' || (n.kind === 'item' && n.bag)

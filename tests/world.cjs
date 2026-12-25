@@ -92,6 +92,10 @@ doIt(g.sessionChange('paused'))
 doIt(g.sessionChange('cancelled'))
 doIt(g.sessionChange('active'))
 assert.equal(g.sessionOf(book.world).number, 2)
+const previous = book.world
+doIt(g.fact(c, 'Использовано'))
+assert.equal(book.ops.at(-1).fact, true)
+assert.equal(book.world, previous)
 const saved = book
 doIt(g.move(c, { to: buyer }))
 assert.equal(book, saved)

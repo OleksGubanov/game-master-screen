@@ -3,7 +3,7 @@ import { extract } from '../zip/extract'
 import { worldSchema, requireThat, uid, type Of } from '../world/model'
 import { validate } from '../world/queries'
 import { type Book, type Operation, historySchema, validateHistory } from '../world/history'
-import { type Layout, initialLayout } from './layout'
+import { type Layout, initialLayout, reconcile } from './layout'
 
 export type Project = { key: string; book: Book; assets: Record<string, Blob> }
 export type Listing = { key: string; title: string; updated: number }
@@ -88,7 +88,7 @@ export async function readProject(key: string) {
   const layout: Layout =
     (await result((await preferences).transaction('layout').objectStore('layout').get(key))) ??
     initialLayout()
-  return { project: { key, book, assets }, layout }
+  return { project: { key, book, assets }, layout: reconcile(layout, book.world.nodes) }
 }
 
 export async function checkImage(file: Blob): Promise<Of<'image'>['mime']> {

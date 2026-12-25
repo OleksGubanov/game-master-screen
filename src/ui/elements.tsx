@@ -113,6 +113,7 @@ export function Dialog({
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const { message } = useDesk()
   useEffect(() => {
     const d = ref.current!
     d.showModal()
@@ -144,6 +145,11 @@ export function Dialog({
           </Btn>
         </div>
         {children}
+        {message && (
+          <span role="status" className="accent">
+            {message}
+          </span>
+        )}
       </div>
     </dialog>
   )
@@ -201,21 +207,14 @@ export function Field({
   placeholder?: string
   first?: boolean
 }) {
-  const [local, set] = useState(String(value))
-  const focused = useRef(false)
-  useEffect(() => {
-    if (!focused.current) set(String(value))
-  }, [value])
+  const [local, set] = useState<string | null>(null)
   const props = {
     className,
     'aria-label': label,
     title: label,
     placeholder: placeholder ?? label,
-    value: local,
+    value: local ?? String(value),
     'data-first': first || undefined,
-    onFocus: () => {
-      focused.current = true
-    },
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const v = e.target.value
       set(v)
@@ -224,9 +223,8 @@ export function Field({
       })
     },
     onBlur: () => {
-      focused.current = false
       flush()
-      set(String(value))
+      set(null)
     },
   }
   if (multi) return <textarea {...props} rows={3} />

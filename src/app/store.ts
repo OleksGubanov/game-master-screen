@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react'
 import { type Entity, type Kind, emptyWorld, uid } from '../world/model'
 import { type Command, type Book, newBook, execute, seal } from '../world/history'
+import { sessionOf } from '../world/queries'
 import { create } from '../world/commands'
 import { type Images, frame } from '../world/frame'
-import { type AreaId, type Area, type Layout, initialLayout, areaIds } from './layout'
+import { type AreaId, type Area, type Layout, initialLayout, reconcile } from './layout'
 import {
   type Project,
   type Listing,
@@ -143,26 +144,10 @@ function apply(book: Book, extra?: { id: string; file: File }) {
   }
   const assets = extra ? { ...project.assets, [extra.id]: extra.file } : project.assets
   const images = extra ? { ...state.images, [extra.id]: URL.createObjectURL(extra.file) } : state.images
-  const exists = (id: string) => !!book.world.nodes[id]
-  let next = ui
-  if (Object.keys(project.book.world.nodes).length > Object.keys(book.world.nodes).length) {
-    next = {
-      ...ui,
-      selected: ui.selected && exists(ui.selected) ? ui.selected : undefined,
-      now: ui.now.filter(exists),
-      recent: ui.recent.filter(exists),
-      slots: ui.slots.map((x) => (x && exists(x) ? x : null)),
-      areas: { ...ui.areas },
-    }
-    for (const id of areaIds) {
-      const a = ui.areas[id]
-      next.areas[id] = {
-        ...a,
-        pin: a.pin && exists(a.pin) ? a.pin : undefined,
-        canvas: a.canvas && exists(a.canvas) ? a.canvas : undefined,
-      }
-    }
-  }
+  const next =
+    Object.keys(project.book.world.nodes).length > Object.keys(book.world.nodes).length
+      ? reconcile(ui, book.world.nodes)
+      : ui
   dirty({
     project: { ...project, book, assets },
     images,
@@ -276,7 +261,10 @@ export function newWorld(title: string) {
 export function importFile(file: File) {
   return switchTo(async () => {
     try {
-      return { project: await unpack(file), layout: initialLayout(), fresh: true }
+      const project = await unpack(file)
+      const layout = initialLayout()
+      if (sessionOf(project.book.world)?.status === 'active') layout.nature = 'play'
+      return { project, layout, fresh: true }
     } catch {
       throw Error('Не удалось открыть ZIP. Проверьте версию, связи и ресурсы проекта.')
     }

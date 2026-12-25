@@ -60,7 +60,8 @@ export function execute(book: Book, cmd: Command, mode: Nature): Book {
   const [world, after, before] = produceWithPatches(book.world, (w) => {
     event = cmd(w)
   })
-  if (!after.length) return book
+  // A deliberate session mark is itself a fact, even without a change to its subject.
+  if (!after.length && !event.fact) return book
   const nature = event.nature ?? mode
   const prev = book.ops.at(-1)
   const session = (sessionOf(world) ?? sessionOf(book.world))?.id

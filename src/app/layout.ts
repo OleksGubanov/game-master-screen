@@ -49,3 +49,26 @@ export function initialLayout(): Layout {
     slots: Array(8).fill(null),
   }
 }
+
+// The project may have committed a deletion before the separate preferences write.
+export function reconcile(ui: Layout, nodes: Record<string, unknown>): Layout {
+  const exists = (id: string) => Boolean(nodes[id])
+  const next: Layout = {
+    ...ui,
+    selected: ui.selected && exists(ui.selected) ? ui.selected : undefined,
+    now: ui.now.filter(exists),
+    recent: ui.recent.filter(exists),
+    slots: ui.slots.map((x) => (x && exists(x) ? x : null)),
+    areas: { ...ui.areas },
+  }
+  for (const id of areaIds) {
+    const a = ui.areas[id]
+    next.areas[id] = {
+      ...a,
+      pin: a.pin && exists(a.pin) ? a.pin : undefined,
+      canvas: a.canvas && exists(a.canvas) ? a.canvas : undefined,
+      map: a.map && exists(a.map) ? a.map : undefined,
+    }
+  }
+  return next
+}
