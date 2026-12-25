@@ -12,14 +12,15 @@ export const names:Record<LayerKey,string>={
   background:'Фон',grid:'Сетка',portals:'Проходы',points:'Точки',tokens:'Токены',fog:'Туман'
 }
 type Props={
+  section?:"objects"|"layers"|"zone";local?:PanelProps;
   p:PanelProps,e:Entity,c:MapData,z:ZoneData,selected:Entity[],door?:Portal,
   update:(patch:Partial<MapData>,label?:string)=>void,zone:(patch:Partial<ZoneData>,label?:string)=>void,
   changeDoor:(patch:Partial<Portal>)=>void,chooseDoor:(id:string)=>void,editable:(kind:LayerKey)=>boolean
 }
-export function MapPanel({p,e,c,z,selected,door,update,zone,changeDoor,chooseDoor,editable}:Props) {
+export function MapPanel({p,e,c,z,selected,door,update,zone,changeDoor,chooseDoor,editable,section,local}:Props) {
   const {world:w,view,setView,patch,notify}=p
   const [delta,amount]=useState(1)
-  const tab=view.mapTab??'layers',setTab=(mapTab:string)=>setView({mapTab})
+  const tab=section??view.mapTab??'layers',setTab=(mapTab:string)=>setView({mapTab})
   const here=Object.values(w.nodes).filter(x=>!x.archived&&x.address&&'zone'in x.address&&x.address.zone===c.zone)
   const groups=[...new Set(here.map(x=>x.team||''))]
   function pick(ids:string[]){
@@ -53,7 +54,8 @@ export function MapPanel({p,e,c,z,selected,door,update,zone,changeDoor,chooseDoo
     return <label><input type="checkbox" checked={obj.visible} onChange={()=>patch(obj.id,{visible:!obj.visible},'Видимость · '+obj.name)}/>{label}</label>
   }
   return <aside className="cv-panel">
-    <details open={!!view.outline} onToggle={ev=>{if(ev.currentTarget.open!==!!view.outline)setView({outline:ev.currentTarget.open})}}>
+    {(!section||section==='objects')&&<>
+    <details open={!!(local??p).view.outline} onToggle={ev=>{if(ev.currentTarget.open!==!!(local??p).view.outline)(local??p).setView({outline:ev.currentTarget.open})}}>
       <summary>Объекты карты · {here.length}</summary>
       <div className="cv-row">
         <button onClick={()=>pick(here.map(x=>x.id))}>Все</button>
@@ -139,10 +141,11 @@ export function MapPanel({p,e,c,z,selected,door,update,zone,changeDoor,chooseDoo
         <button onClick={()=>zone({portals:z.portals.filter(d=>d.id!==door.id)},'Убрать проход')}><Trash2/>Убрать проход</button>
       </fieldset>}
     </section>}
-    <div className="cv-row">
+    </>}
+    {!section&&<div className="cv-row">
       <button className="cv-grow" aria-pressed={tab==='layers'} onClick={()=>setTab('layers')}>Слои</button>
       <button className="cv-grow" aria-pressed={tab==='map'} onClick={()=>setTab('map')}>Зона и показ</button>
-    </div>
+    </div>}
     {tab==='layers'?<>
       <section>
         {c.layers.map((l,i)=><div key={l.kind} className="cv-row cv-layer"><span>{names[l.kind]}</span>
@@ -174,7 +177,7 @@ export function MapPanel({p,e,c,z,selected,door,update,zone,changeDoor,chooseDoo
         </fieldset>
         <button onClick={()=>p.open('library')}>Библиотека</button>
       </section>
-    </>:<section>
+    </>:tab!=='objects'&&<section>
       <b>{current.name}</b>
       <button onClick={()=>p.open('inspector',current.id)}>Свойства зоны</button>
       <fieldset disabled={!editable('grid')}>

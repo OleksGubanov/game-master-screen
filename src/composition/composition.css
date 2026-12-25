@@ -39,3 +39,48 @@
 .cb-tile[data-kind="score"] .line>.grow{flex:1 1 95px;justify-content:start;text-align:left}
 .cb-tile[data-kind="score"] .line{gap:3px}
 .cb-tile[data-kind="score"] .line+.line{margin-top:3px}
+.cb{scrollbar-gutter:auto}
+.cb.playing{display:flex;flex-direction:column;overflow:auto}
+.cb .cb-head{padding:4px 6px;border-bottom:1px solid var(--line);align-items:center;flex:none;display:flex;min-width:0}
+.cb .cb-head>.bar{background:none;border:0;flex:1 1 145px;min-height:26px;min-width:0;padding:0;gap:3px;flex-wrap:nowrap}
+.cb .cb-head>.bar>select{flex:1 1 60px;min-width:0}
+.cb .cb-head>select{flex:1 1 120px;min-width:0}
+.cb-work{flex:1 1 auto;min-height:118px;min-width:0;overflow:auto}
+.block-set{height:100%;overflow:auto;overscroll-behavior:contain;container:blockset / size}
+.block-options{padding:9px}
+.block-options .ui-tools{position:sticky;top:0;background:var(--bg);padding:5px 0}
+.block-options .ui-tools input{flex-basis:130px}
+.choice-blocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:4px}
+.choice-blocks label{padding:7px 8px;background:var(--panel);cursor:pointer;border-radius:4px;display:flex;align-items:center}
+.cb-grid,.cb-tile .cb-grid{align-items:start;gap:6px;padding:6px;grid-template-columns:repeat(var(--columns,4),minmax(0,1fr))}
+.cb-tile{padding:8px 10px;align-self:start;grid-column:span min(var(--columns,4),var(--span));max-width:100%}
+.cb-grid[data-items="1"]{grid-template-columns:1fr}
+.cb-grid[data-items="2"]{--columns:min(var(--room,4),2)}
+.cb-grid[data-items="3"]{--columns:min(var(--room,4),3)}
+.cb-grid[data-items="4"]{--columns:var(--room,4)}
+@container (width < 1040px){.cb-grid{--room:3}}
+@container (width < 750px){.cb-grid{--room:2}}
+@container (width < 445px){.cb-grid{--room:1}}
+@container composer (width < 405px){
+ .cb-head>button svg+span{display:none}
+ .cb .cb-head{gap:3px}.cb .cb-head>.bar{flex-basis:100%}
+}
+@container composer (width < 220px){
+ .cb .cb-head>button{font-size:0;padding:4px;gap:0}.cb .cb-head>select{flex-basis:72px}
+}
+@container editor (height < 190px){
+ .cb .cb-head{padding-block:2px;flex-wrap:nowrap}
+ .cb .cb-head>button{font-size:0;padding:4px;gap:0}
+ .cb .cb-head>.bar{flex-basis:90px}
+ .cb .cb-head>select{flex-basis:75px}
+ .cb-work{min-height:78px}
+}
+@container blockset (height < 200px){
+ .cb-grid{gap:4px;padding:4px}.cb-tile{padding:5px 7px}
+ .cb-caption{margin-bottom:4px}
+}
+@container tile (width < 192px){
+ .cb-tile .hp button{font-size:0;gap:0;padding:5px}
+ .cb-tile .hp .line input{flex-basis:35px}
+ .cb-tile .hp .line{gap:4px}
+}

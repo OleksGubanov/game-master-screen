@@ -2,7 +2,7 @@ const test=require('node:test'),a=require('node:assert/strict')
 const {buildSync}=require('esbuild')
 const {chromium}=require('playwright-core')
 const fs=require('node:fs'),path=require('node:path')
-test('13 редакторов · размеры контейнеров, полный каталог, возврат к исходным пикселям', {
+test('Все зарегистрированные редакторы · размеры контейнеров, полный каталог, возврат к исходным пикселям', {
  skip: !process.env.GMS_TEST_BROWSER,timeout:120000
 },async t=>{
  const files=buildSync({stdin:{contents:`
@@ -38,7 +38,7 @@ test('13 редакторов · размеры контейнеров, полн
  t.after(()=>browser.close())
  const page=await browser.newPage({viewport:{width:1440,height:920}})
  const errors=[]
- page.on('pageerror',e=>errors.push(e.message))
+ page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
  await page.route('https://gms.invalid/**',r=>r.fulfill({contentType:'text/html',body:'<!DOCTYPE html><meta charset="utf-8"><div id="root"></div>'}))
  await page.goto('https://gms.invalid/')
  await page.evaluate(()=>{

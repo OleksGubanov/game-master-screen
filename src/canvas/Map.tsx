@@ -1,3 +1,4 @@
+import {Nested} from '../workspace/bridge'
 import {useMemo,useRef,useState} from 'react'
 import {Stage,Layer,Shape,Circle,Line,Group,Rect} from 'react-konva'
 import {Pencil,MousePointer2,Hand,UserPlus,MapPinPlus,DoorOpen,Brush,Eraser,Pentagon,PenTool,Magnet,Monitor,Plus,Eye,Check,X} from 'lucide-react'
@@ -45,7 +46,7 @@ export function MapEditor(p:PanelProps) {
   const chooser=<select aria-label="Карта" value={e?.id??''} onChange={ev=>select(ev.target.value)}><Options list={list}/></select>
   if(e?.canvas?.type==='map') {
     const z=zoneOf(p.world,e.canvas.zone)
-    if(z) return <Board key={p.projectId+e.id} p={p} e={e} c={e.canvas} z={z} chooser={chooser}/>
+    if(z) return <MapHost p={p} e={e} c={e.canvas} z={z} chooser={chooser}/>
   }
   return <div className="gms-canvas cv-empty">
     {e&&chooser}
@@ -54,7 +55,54 @@ export function MapEditor(p:PanelProps) {
     {zones.map(n=><button key={n.id} onClick={()=>createMap(p,n.id,e)}>{n.name}</button>)}
   </div>
 }
-function Board({p,e,c,z,chooser}:{p:PanelProps,e:Entity,c:MapData,z:ZoneData,chooser:React.ReactNode}) {
+function mapActions(p:PanelProps,e:Entity,c:MapData,z:ZoneData,player:boolean){
+  const {world:w,view}=p
+  const layers=Object.fromEntries(c.layers.map(l=>[l.kind,l]))
+  function editable(kind:LayerKey) { return !player && !!layers[kind].visible && !layers[kind].locked }
+  const door=z.portals.find(d=>d.id===view.door)
+  const ids:string[]=Array.isArray(view.selection)?view.selection:[]
+  const selected=ids.map(key=>w.nodes[key]).filter(n=>n&&physical(n)&&n.address&&'zone' in n.address&&n.address.zone===c.zone)
+  const items=Object.values(w.nodes).filter(n=>!n.archived)
+  function update(patch:Partial<MapData>,label='Оформление карты') {p.patch(e.id,{canvas:{...c,...patch}},label)}
+  function zone(patch:Partial<ZoneData>,label='Изменить зону') {p.patch(c.zone,{canvas:{...z,...patch}},label)}
+  function changeDoor(patch:Partial<Portal>) {
+    if(door && editable('portals')) zone({portals:z.portals.map(d=>d.id===door.id?{...d,...patch}:d)},'Изменить проход')
+  }
+  return {editable,door,ids,selected,items,update,zone,changeDoor}
+}
+type BoardProps={p:PanelProps,e:Entity,c:MapData,z:ZoneData,chooser:React.ReactNode}
+function MapHost(props:BoardProps){
+ const {p,e,c,z}=props,ctx=mapActions(p,e,c,z,false)
+ const single=<Board key={e.id} {...props} solo/>
+ if(p.view.tools===false||p.view.player&&publishable(p.world,e))return single
+ function side(section:'objects'|'layers'|'zone',local:PanelProps){
+   return <div className="gms-canvas map-side">
+    <MapPanel {...ctx} p={p} e={e} c={c} z={z} section={section} local={local} chooseDoor={id=>p.setView({door:id})}/>
+   </div>
+ }
+ function stage(local:PanelProps){
+   const inMap=local.view.mapId===e.id
+   const view={...p.view,...(inMap?{camera:local.view.camera}:{})}
+   const setView:PanelProps['setView']=patch=>{
+     if('camera'in patch&&!('target'in patch)){
+       local.setView({mapId:e.id,camera:patch.camera})
+       const {camera,...rest}=patch
+       if(Object.keys(rest).length)p.setView(rest)
+     }else p.setView(patch)
+   }
+   return <Board {...props} key={e.id} p={{...p,view,setView}}/>
+ }
+ return <Nested owner={p.pid} slot="map" scope="map" fallback={<Board {...props} key={e.id} legacy/>}
+    parts={{stage,objects:q=>side('objects',q),layers:q=>side('layers',q),zone:q=>side('zone',q)}}
+    seed={(api,add)=>{
+      const board=add('stage')
+      const tools=add('objects',board,api.width>=540?'right':'within',Math.min(274,Math.max(216,Math.floor(api.width*.3))),undefined,api.width<540)
+      add('layers',tools,'within',undefined,undefined,true)
+      add('zone',tools,'within',undefined,undefined,true)
+      api.getPanel(board)?.api.setActive()
+    }}/>
+}
+function Board({p,e,c,z,chooser,legacy}:BoardProps&{legacy?:boolean,solo?:boolean}) {
   const {world:w,view,setView,notify}=p
   const board=useBoard(p,z.width,z.height)
   const {camera,ref,box}=board
@@ -73,17 +121,7 @@ function Board({p,e,c,z,chooser}:{p:PanelProps,e:Entity,c:MapData,z:ZoneData,cho
   const player=!!view.player && canShow
   const scene=useMemo(()=>mapScene(w,e,player),[w,e,player])
   const images=usePictures(p,[scene.background,...scene.markers.map(m=>m.image)])
-  const layers=Object.fromEntries(c.layers.map(l=>[l.kind,l]))
-  function editable(kind:LayerKey) { return !player && !!layers[kind].visible && !layers[kind].locked }
-  const door=z.portals.find(d=>d.id===view.door)
-  const ids:string[]=Array.isArray(view.selection)?view.selection:[]
-  const selected=ids.map(key=>w.nodes[key]).filter(n=>n&&physical(n)&&n.address&&'zone' in n.address&&n.address.zone===c.zone)
-  const items=Object.values(w.nodes).filter(n=>!n.archived)
-  function update(patch:Partial<MapData>,label='Оформление карты') {p.patch(e.id,{canvas:{...c,...patch}},label)}
-  function zone(patch:Partial<ZoneData>,label='Изменить зону') {p.patch(c.zone,{canvas:{...z,...patch}},label)}
-  function changeDoor(patch:Partial<Portal>) {
-    if(door && editable('portals')) zone({portals:z.portals.map(d=>d.id===door.id?{...d,...patch}:d)},'Изменить проход')
-  }
+  const {editable,door,ids,selected,items,update,zone,changeDoor}=mapActions(p,e,c,z,player)
   function preview() {
     try {
       const source=mapScene(w,e,true)
@@ -330,7 +368,7 @@ function Board({p,e,c,z,chooser}:{p:PanelProps,e:Entity,c:MapData,z:ZoneData,cho
           </button>)}
         </div>}
       </div>
-      {view.tools!==false&&!player&&<MapPanel p={p} e={e} c={c} z={z} selected={selected} door={door} update={update} zone={zone}
+      {legacy&&view.tools!==false&&!player&&<MapPanel p={p} e={e} c={c} z={z} selected={selected} door={door} update={update} zone={zone}
         changeDoor={changeDoor} chooseDoor={id=>setView({door:id})} editable={editable}/>}
     </div>
     <div className="cv-status"><span>{w.nodes[c.zone].name} · {hint}</span>

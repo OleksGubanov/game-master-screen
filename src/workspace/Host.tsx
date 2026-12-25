@@ -1,10 +1,10 @@
 import {Component,createContext,useContext,useLayoutEffect,useState,useReducer,type ReactNode} from 'react'
 import {DockviewReact,type IDockviewPanelProps,type IDockviewPanelHeaderProps,type IDockviewHeaderActionsProps} from 'dockview-react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import {Columns2,Rows2,Plus,ChevronDown,ChevronsUp,Maximize2,Minimize2,Minus,PanelTop,Copy,SquareDashed,Replace,PanelTopOpen,PanelRightOpen,PanelBottomOpen,X,RotateCcw} from 'lucide-react'
+import {ListFilter,Columns2,Rows2,Plus,ChevronDown,ChevronsUp,Maximize2,Minimize2,Minus,PanelTop,Copy,SquareDashed,Replace,PanelTopOpen,PanelRightOpen,PanelBottomOpen,X,RotateCcw} from 'lucide-react'
 import {studio as s,useStudio} from '../studio'
 import type {PanelProps} from '../panel'
-import {Content,Mount} from './bridge'
+import {Content,Mount,Nested} from './bridge'
 import {DockAdapter,anchor} from './adapter'
 import type {ChildHost,PickRequest,Place,Registry} from './contract'
 import {dragTab} from './drag'
@@ -34,7 +34,7 @@ function Panel({api,params}:IDockviewPanelProps){
  </Frame.Provider>
 }
 export function Container(p:PanelProps){
- return <div className="subspace"><NestedHost owner={p.pid} slot="children"/></div>
+ return <div className="subspace"><Nested owner={p.pid} slot="children"/></div>
 }
 export function Blank(){
  const host=useContext(Engine),frame=useContext(Frame)
@@ -50,9 +50,11 @@ export function Blank(){
 }
 function Tab({api,params,containerApi}:IDockviewPanelHeaderProps){
  const host=useContext(Engine)
+ useStudio()
  const def=host.options.registry.get(params.editor)
  if(!def)return null
- const {icon:Icon,name}=def
+ const {icon:Icon}=def
+ const name=typeof s.project.workspace.views[params.instance]?.caption==='string'&&s.project.workspace.views[params.instance]?.caption||def.name
  const id=api.id
  const open=(mode:Place)=>{
   const tab=api.group.element.querySelector('[data-frame="'+id+'"]')??api.group.element
@@ -66,6 +68,7 @@ function Tab({api,params,containerApi}:IDockviewPanelHeaderProps){
     <Icon/><span title={name}>{name}</span>
     <Menu.Root modal={false}><Menu.Trigger title="Действия рамки" aria-label={'Управление · '+name}><ChevronDown/></Menu.Trigger>
      <Menu.Portal><Menu.Content className="menu ws-menu" sideOffset={5} collisionPadding={6}>
+       {def.commands.includes('configure')&&<Menu.Item onSelect={()=>s.view(params.instance,{config:true})}><ListFilter/>Состав панели</Menu.Item>}
        <Menu.Item onSelect={()=>open('replace')}><Replace/>Заменить содержимое</Menu.Item>
        <Menu.Item onSelect={()=>open('within')}><PanelTop/>Добавить вкладку</Menu.Item>
        <Menu.Item onSelect={()=>open('right')}><PanelRightOpen/>Открыть справа</Menu.Item>
@@ -96,6 +99,7 @@ function GroupActions({activePanel,containerApi,group}:IDockviewHeaderActionsPro
  if(!activePanel)return null
  const frame=activePanel.id,zoomed=containerApi.hasMaximizedGroup()
  return <div className="ws-actions" onPointerDown={e=>e.stopPropagation()}>
+  {host.options.registry.get(activePanel.params?.editor)?.commands.includes('configure')&&<IconButton title="Состав панели" onClick={()=>s.view(activePanel.params!.instance,{config:true})}><ListFilter/></IconButton>}
   {!narrow&&<IconButton title="Заменить содержимое" onClick={e=>host.pick(frame,'replace',anchor(e.currentTarget))}><Replace/></IconButton>}
   {narrow!==2&&<IconButton title="Добавить вкладку" onClick={e=>host.pick(frame,'within',anchor(e.currentTarget))}><Plus/></IconButton>}
   {narrow!==2&&!zoomed&&<IconButton title="Свернуть группу" onClick={()=>host.fold(frame)}><Minus/></IconButton>}

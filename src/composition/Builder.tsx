@@ -1,3 +1,5 @@
+import {Nested} from '../workspace/bridge'
+import {BlockSet} from './BlockSet'
 import {actions,actionIDs,type Action} from '../domain/actions'
 import {useLayoutEffect,useRef,useState,type DragEvent} from 'react'
 import {ArrowUp,ArrowDown,Check,Copy,GripVertical,Plus,SlidersHorizontal,Trash2,Settings2} from 'lucide-react'
@@ -103,9 +105,9 @@ function Composer({p,deck}:{p:PanelProps,deck:boolean}){
       else setView({target:node,pinned:true})
     }
   }
-  function grid(parent?:string){
-    const siblings=blocks.filter(b=>b.parent===parent)
-    return <div className="cb-grid">{siblings.map((b,i)=>{
+  function grid(parent?:string,only?:string[]){
+    const siblings=blocks.filter(b=>b.parent===parent&&(!only||only.includes(b.id)))
+    return <div className="cb-grid" data-items={Math.min(4,siblings.reduce((count,x)=>count+(x.span??1),0))}>{siblings.map((b,i)=>{
       const n=resolveTarget(w,b,base,p.selected,v.roles??{})
       const expanded=focus===b.id&&edit
       const replace=(patch:Partial<Block>,schema?:Command)=>commit(blocks.map(x=>x.id===b.id?{...x,...patch}:x),'Настроить · '+catalog[b.type],schema)
@@ -138,7 +140,7 @@ function Composer({p,deck}:{p:PanelProps,deck:boolean}){
       </article>
     })}</div>
   }
-  return <div className="scroll cb" ref={root} data-surface={deck?'deck':'sheet'} onScroll={e=>setView({composeScroll:e.currentTarget.scrollTop})}
+  return <div className={edit?"scroll cb editing":"scroll cb playing"} ref={root} data-surface={deck?'deck':'sheet'} onScroll={e=>setView({composeScroll:e.currentTarget.scrollTop})}
     onDragOver={e=>e.preventDefault()} onDrop={e=>drop(e)}>
     <div className="cb-head">
       <select className="grow" aria-label={deck?'Пульт':'Шаблон листа'} value={t.id} onChange={e=>setView({sheet:e.target.value,focusBlock:'',edit:false,composeScroll:0})}>
@@ -146,8 +148,8 @@ function Composer({p,deck}:{p:PanelProps,deck:boolean}){
       </select>
       <button className={edit?'primary':''} title={edit?'Завершить настройку':'Настроить'} onClick={()=>setView({edit:!edit,focusBlock:''})}>
         {edit?<Check/>:<SlidersHorizontal/>}{edit?'Готово':'Настроить'}</button>
-    </div>
     <Target p={p} n={w.nodes[base]}/>
+    </div>
     {edit&&<div className="cb-catalog">
       <div className="line wrap">
         <input placeholder="Название представления" className="grow" value={v.newName??''} maxLength={150} onChange={e=>setView({newName:e.target.value})}/>
@@ -158,7 +160,12 @@ function Composer({p,deck}:{p:PanelProps,deck:boolean}){
       <small>Изменения общие для «{t.name}». Для независимой версии создайте копию. Перетащите объект на блок для привязки.</small>
       <div className="cb-options">{(Object.keys(catalog) as BlockType[]).map(k=><button key={k} data-add={k} onClick={()=>add(k)}>{catalog[k]}</button>)}</div>
     </div>}
-    {blocks.length?grid():<p className="pad dim">{edit?'Выберите первый блок выше.':'Пустое представление. Нажмите «Настроить».'}</p>}
+    {!edit&&blocks.length?<div className="cb-work">
+      <Nested owner={p.pid} slot={'template-'+t.id} scope="composition"
+       seed={(_,init)=>{init('blocks')}}
+       parts={{blocks:local=><BlockSet p={local} blocks={blocks} render={only=>grid(undefined,only)}/>}}
+       fallback={grid()}/>
+    </div>:blocks.length?grid():<p className="pad dim">{edit?'Выберите первый блок выше.':'Пустое представление. Нажмите «Настроить».'}</p>}
   </div>
 }
 export function Sheet(p:PanelProps){return <Composer p={p} deck={false}/>}
