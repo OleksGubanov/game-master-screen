@@ -1,5 +1,9 @@
 # GMS Next · мастерская миров
 
+> **Развитие приостановлено после аудита astra-next.** Проверена ревизия [c873105](https://github.com/OleksGubanov/game-master-screen/commit/c873105a676793ea000607c29bbf2b8a4fd5d28c). Работайте на учебной копии. Черновик Сессионника до выбора действия пропадает при смене типа окна даже после Ctrl+S. Импорт может принять противоречивую историю. На экране игроков закрытый проход может выглядеть открытым.
+>
+> [Основной отчёт](docs/GMS_NEXT_ARCHITECTURE_AUDIT.md) · [Матрица](docs/GMS_NEXT_REQUIREMENTS_MATRIX.md) · [Практическая проверка](docs/GMS_NEXT_MANUAL_FINDINGS.md) · [Реестр долга](docs/GMS_NEXT_TECHNICAL_DEBT.md) · [План исправлений](docs/GMS_NEXT_CORRECTION_PLAN.md)
+
 Эксперимент в `experiment/next`. Первая контрольная точка — подготовка и проведение небольшой встречи в одном сохраняемом мире. Начните с пустого проекта. Приключения, персонажи и карты живут в общем графе. Можно работать без заранее выбранного сюжета.
 
 Ветка создана от [experiment/base · 13cc3c4](https://github.com/OleksGubanov/game-master-screen/commit/13cc3c4adcd89c37204ccc9a7b92f3f9a3b33035). У рабочего GMS в `main` свой профиль. Форматы несовместимы.
