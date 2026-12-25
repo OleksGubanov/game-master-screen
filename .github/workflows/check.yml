@@ -1,74 +1,15 @@
-name: Game Master Screen · Проверка и сборка
+name: GMS Next · Проверка основы
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches: ['experiment/**']
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: gms-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || 'branch' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    outputs:
-      package: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.changes.outputs.kind == 'product' }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .node-version
-      - name: Установить npm из package.json
-        shell: bash
-        run: |
-          manager=$(node -p "require('./package.json').packageManager")
-          [[ "$manager" =~ ^npm@[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          npm install --global "$manager"
-          test "npm@$(npm --version)" = "$manager"
-      - name: Определить состав изменений
-        id: changes
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: node tests/changes.cjs
-      - name: Проверить структуру документации и ссылки на файлы
-        run: node tests/docs.cjs
-      - run: npm ci
-        if: steps.changes.outputs.kind != 'docs'
-      - name: Проверить номера и выполнить тесты пакета
-        env:
-          GMS_VERSION_BASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before || '' }}
-          KIND: ${{ steps.changes.outputs.kind }}
-        run: |
-          if [[ "$KIND" == "docs" ]]; then
-            node --test tests/version.test.js
-          else
-            npm test
-          fi
-      - uses: actions/setup-python@v6
-        if: steps.changes.outputs.ui == 'true'
-        with:
-          python-version-file: .python-version
-      - run: python -m pip install -r tests/requirements.txt
-        if: steps.changes.outputs.ui == 'true'
-      - name: Проверить Studio в двух окнах Chromium
-        if: steps.changes.outputs.ui == 'true'
-        run: |
-          export CHROMIUM_PATH="$(command -v google-chrome)"
-          python tests/studio.py
-          python tests/studio-fusion.py
-          python tests/stability.py
-
-  build:
-    needs: check
-    if: needs.check.outputs.package == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
@@ -77,36 +18,25 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      - name: Установить npm из package.json
+      - name: Установить npm из манифеста
         shell: bash
         run: |
           manager=$(node -p "require('./package.json').packageManager")
           [[ "$manager" =~ ^npm@[0-9]+\.[0-9]+\.[0-9]+$ ]]
           npm install --global "$manager"
-          test "npm@$(npm --version)" = "$manager"
+      - run: node tests/docs.cjs
       - run: npm ci
-      - name: Проверить немедленное закрытие и перезапуск Electron
-        run: npm run studio:build && node tests/restart.cjs
-      - name: Установщик и переносимая папка
-        run: npm run build
-      - name: Проверить переносимый профиль, установку, оба окна и удаление
-        shell: pwsh
-        env:
-          GMS_RUNNER: ${{ runner.environment }}
-        run: ./tests/windows.ps1
-      - name: Контрольные суммы
-        shell: pwsh
-        run: |
-          Get-ChildItem dist/*_Setup.exe,dist/*_Portable.zip | ForEach-Object {
-            "$((Get-FileHash $_ -Algorithm SHA256).Hash)  $($_.Name)"
-          } | Set-Content -Encoding utf8 dist/SHA256.txt
+      - run: npx --no-install install-electron
+      - run: npm test
+      - run: node tests/smoke.cjs
+      - run: npm run dist:win
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
-          name: Windows-x64
+          name: GMS-Next-Windows-x64
           if-no-files-found: error
           retention-days: 5
           compression-level: 0
           path: |
-            dist/*.exe
-            dist/*.zip
-            dist/SHA256.txt
+            dist/*_Setup.exe
+            dist/*_Portable.zip

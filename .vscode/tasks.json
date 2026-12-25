@@ -1,54 +1,15 @@
-
 {
-    "version": "2.0.0",
-    "tasks": [
-        {
-            "label": "GMS: Запустить программу",
-            "type": "shell",
-            "command": "npm start",
-            "options": {
-                "cwd": "${workspaceFolder}"
-            },
-            "problemMatcher": []
-        },
-        {
-            "label": "GMS: Проверить TypeScript",
-            "type": "shell",
-            "command": "npm run studio:check",
-            "problemMatcher": ["$tsc"]
-        },
-        {
-            "label": "GMS: Запустить тесты",
-            "type": "shell",
-            "command": "npm test",
-            "group": "test",
-            "problemMatcher": []
-        },
-        {
-            "label": "GMS: Собрать исходный код",
-            "type": "shell",
-            "command": "npm run studio:build",
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            },
-            "problemMatcher": []
-        },
-        {
-            "label": "GMS: Проверить зависимости",
-            "type": "shell",
-            "command": "npm audit",
-            "problemMatcher": []
-        },
-        {
-            "label": "GMS: Полная проверка",
-            "dependsOrder": "sequence",
-            "dependsOn": [
-                "GMS: Проверить TypeScript",
-                "GMS: Запустить тесты",
-                "GMS: Собрать исходный код"
-            ],
-            "problemMatcher": []
-        }
-    ]
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "GMS Next · Запустить", "type": "npm", "script": "start", "problemMatcher": [] },
+    { "label": "GMS Next · Проверить типы", "type": "npm", "script": "check", "problemMatcher": ["$tsc"] },
+    {
+      "label": "GMS Next · Собрать",
+      "type": "npm",
+      "script": "build",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    { "label": "GMS Next · Проверить запуск", "type": "npm", "script": "smoke", "problemMatcher": [] }
+  ]
 }

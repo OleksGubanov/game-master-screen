@@ -1,19 +1,25 @@
 {
-  "name": "game-master-screen",
-  "version": "26.24.5",
-  "description": "Ширма мастера для настольных ролевых игр",
-  "license": "GPL-3.0-only",
+  "name": "gms-next",
+  "version": "0.0.1",
+  "description": "Экспериментальная основа Game Master Screen",
   "author": "OleksGubanov",
+  "license": "GPL-3.0-only",
   "private": true,
-  "main": "dist/studio/main.cjs",
+  "gmsExperiment": "base",
+  "main": "dist/app/main.cjs",
   "scripts": {
-    "start": "npm run studio:build && electron dist/studio",
-    "test": "npm run studio:check && npm run studio:build && node --test tests/*.test.js",
-    "test:electron": "npm run studio:build && node tests/studio-electron.cjs",
-    "build": "npm run studio:build && electron-builder --win --x64 --publish never",
-    "studio:build": "node studio/build.mjs",
-    "studio:check": "tsc -p studio"
+    "start": "npm run build && electron dist/app",
+    "check": "tsc -p tsconfig.json",
+    "build": "node scripts/build.mjs",
+    "test": "npm run check && npm run build",
+    "smoke": "npm run build && node tests/smoke.cjs",
+    "dist:win": "npm run build && electron-builder --config scripts/windows.cjs --win --x64 --publish never"
   },
+  "engines": {
+    "node": "24.18.0",
+    "npm": "11.16.0"
+  },
+  "packageManager": "npm@11.16.0",
   "devDependencies": {
     "@fontsource-variable/golos-text": "^5.3.1",
     "@fontsource-variable/lora": "^5.3.1",
@@ -31,37 +37,5 @@
     "react-dom": "^19.3.1",
     "typescript": "^5.9.3",
     "zod": "^4.6.7"
-  },
-  "build": {
-    "afterAllArtifactBuild": "./portable.cjs",
-    "appId": "io.github.oleksgubanov.gamemasterscreen",
-    "productName": "Ширма мастера",
-    "files": [
-      "index.html",
-      "main.cjs",
-      "preload.cjs",
-      "package.json",
-      "LICENSE"
-    ],
-    "artifactName": "Ширма_мастера_${version}_Portable.${ext}",
-    "win": {
-      "target": [
-        "nsis",
-        "zip"
-      ]
-    },
-    "nsis": {
-      "oneClick": true,
-      "perMachine": false,
-      "artifactName": "Ширма_мастера_${version}_Setup.${ext}"
-    },
-    "directories": {
-      "app": "dist/studio"
-    }
-  },
-  "engines": {
-    "node": "24.18.0",
-    "npm": "11.16.0"
-  },
-  "packageManager": "npm@11.16.0"
+  }
 }
