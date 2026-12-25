@@ -1,0 +1,394 @@
+{
+  "node": "v24.18.0",
+  "os": "linux",
+  "electron": "45.8.2",
+  "errors": [],
+  "islands": {
+    "before": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      10
+    ],
+    "afterTree": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      10
+    ],
+    "joined": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      13
+    ],
+    "afterCut": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      10
+    ],
+    "trio": 2
+  },
+  "passage": {
+    "moved": true,
+    "remains": true,
+    "rejected": true,
+    "original": true
+  },
+  "fogCorner": [
+    "Дозорная"
+  ],
+  "seed": {
+    "nodes": 23,
+    "edges": 13,
+    "ops": 54,
+    "shots": 3,
+    "title": "В полночь дозорный спрятал ключ от маяка под старой лодк"
+  },
+  "image2400": {
+    "dialog": [
+      428,
+      679
+    ],
+    "scroll": [
+      2419,
+      899
+    ],
+    "image": [
+      2400,
+      600
+    ],
+    "doneVisible": false
+  },
+  "image512": {
+    "dialog": [
+      428,
+      679
+    ],
+    "scroll": [
+      531,
+      2347
+    ],
+    "image": [
+      512,
+      2048
+    ],
+    "doneVisible": false
+  },
+  "image256": {
+    "dialog": [
+      438,
+      555
+    ],
+    "scroll": [
+      438,
+      555
+    ],
+    "image": [
+      256,
+      256
+    ],
+    "doneVisible": true
+  },
+  "links": {
+    "count": 1,
+    "chips": 2,
+    "edges": 1,
+    "text": "Кто погасил свет в бухте?\nНа воде остался след.⚭ Дозорная⚭ Дозорная"
+  },
+  "rightClick": {
+    "inline": "Сейчас",
+    "palette": "Сейчас\n1",
+    "menu": 0
+  },
+  "archive": {
+    "chips": 2,
+    "label": "⚭ Дозорная",
+    "token": 1,
+    "public": [
+      "Краб"
+    ]
+  },
+  "web": {
+    "groups": 14,
+    "surfaces": 0
+  },
+  "tree": {
+    "links": 1,
+    "stillExists": true,
+    "sameZone": true
+  },
+  "canvases": [
+    "GM_ONLY",
+    "Кто погасил свет в бухте?\nНа воде остался след.⚭ Дозорная⚭ Дозорная"
+  ],
+  "libraries": {
+    "separate": [
+      "причал",
+      "Рыбак"
+    ],
+    "collapse": [
+      "причал",
+      "Рыбак"
+    ],
+    "merge": [
+      "причал",
+      ""
+    ]
+  },
+  "publicSize": [
+    960,
+    600
+  ],
+  "player": {
+    "gmClosed": 1,
+    "view": {
+      "titles": [
+        "GMS · Игроки",
+        "Дозорная",
+        "Краб"
+      ],
+      "doors": 1,
+      "leak": false,
+      "text": "Д\nК"
+    },
+    "cams": [
+      "translate(-1 -1.5) scale(1.25)",
+      "translate(0 0) scale(1)"
+    ]
+  },
+  "otherMap": {
+    "titles": [
+      "GMS · Игроки",
+      "Дозорная",
+      "Краб"
+    ],
+    "doors": 1,
+    "leak": false,
+    "text": "Д\nК"
+  },
+  "covered": {
+    "titles": [
+      "GMS · Игроки"
+    ],
+    "doors": 0,
+    "leak": false,
+    "text": ""
+  },
+  "shift": {
+    "fog": [
+      {
+        "x": 7,
+        "y": 4,
+        "w": 1,
+        "h": 1,
+        "cover": true
+      }
+    ],
+    "tool": "viewport cover"
+  },
+  "panels": [
+    1,
+    0,
+    0
+  ],
+  "oneChoice": {
+    "rows": 1,
+    "w": 438,
+    "h": 556
+  },
+  "picker": "Поставить в центре карты",
+  "moveDialog": "Сменить адрес?",
+  "typing": {
+    "query": "Шестерняtn",
+    "tools": 1,
+    "params": 1
+  },
+  "placement": {
+    "lamp": {
+      "x": 8.5,
+      "y": 5.5
+    },
+    "count": 1,
+    "delta": 1,
+    "cog": {
+      "x": 5.5,
+      "y": 6.5
+    }
+  },
+  "pin": "9",
+  "inventory": "Сумка → Рыбак",
+  "card": {
+    "titles": [
+      "GMS · Игроки"
+    ],
+    "doors": 0,
+    "leak": false,
+    "text": "Три белых огня"
+  },
+  "black": {
+    "titles": [
+      "GMS · Игроки"
+    ],
+    "doors": 0,
+    "leak": false,
+    "text": ""
+  },
+  "deck": {
+    "titles": [
+      "GMS · Игроки"
+    ],
+    "doors": 0,
+    "leak": false,
+    "text": "Три белых огня"
+  },
+  "clipboard": {
+    "control": false,
+    "match": false,
+    "toast": [
+      "Личный текст скопирован"
+    ],
+    "focus": true
+  },
+  "draftAfterSwitch": "",
+  "large": {
+    "size": {
+      "x": "-1.5",
+      "width": "4",
+      "outLeft": 46,
+      "hitAtCorner": true
+    },
+    "at": {
+      "x": 10.5,
+      "y": 7.5
+    },
+    "delta": 1,
+    "projection": [
+      "translate(7.5 4.5) scale(1)",
+      "translate(10.5 7.5) scale(4)"
+    ]
+  },
+  "sessions": {
+    "pendingAtToggle": 1,
+    "prev": 7,
+    "changed": 7,
+    "shots": 7,
+    "ops": 77,
+    "last": 74,
+    "seen": true,
+    "visits": 1,
+    "hp": 8
+  },
+  "restart": {
+    "windows": 1,
+    "blank": true,
+    "hp": 8,
+    "sessions": [
+      [
+        1,
+        "ended"
+      ],
+      [
+        2,
+        "active"
+      ]
+    ],
+    "cams": [
+      "translate(-1 -1.5) scale(1.25)",
+      "translate(0 0) scale(1)"
+    ],
+    "search": "",
+    "now": "Сейчас\n1",
+    "seq": 77
+  },
+  "cancel": {
+    "sessions": [
+      [
+        1,
+        "ended"
+      ],
+      [
+        2,
+        "cancelled"
+      ],
+      [
+        3,
+        "active"
+      ]
+    ],
+    "hp": 8,
+    "roll": false,
+    "story": true,
+    "conversation": true,
+    "deleteNature": "plan"
+  },
+  "zip": {
+    "assets": 3,
+    "ops": 80,
+    "shots": 10,
+    "hp": [
+      7,
+      8
+    ],
+    "bags": [
+      "Сумка → Рыбак",
+      "Сумка → Рыбак"
+    ]
+  },
+  "badFile": {
+    "copies": 2,
+    "open": 1,
+    "error": "Не удалось открыть ZIP. Проверьте версию, связи и ресурсы проекта."
+  },
+  "wrongHead": [
+    7,
+    70,
+    8
+  ],
+  "mismatch": {
+    "copies": 4,
+    "hp": [
+      7,
+      70,
+      8,
+      9
+    ],
+    "recorded": "HP · 10 → 9"
+  },
+  "scale": {
+    "rows": 523,
+    "nodes": 14088,
+    "blocks": 60,
+    "openMs": 310,
+    "searchMs": 125,
+    "matches": 1
+  }
+}
