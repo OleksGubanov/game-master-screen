@@ -1,0 +1,37 @@
+name: GMS Interface Lab Windows x64
+on:
+  push:
+    branches: [experiment/interface-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm run dist:win
+      - name: Launch GMS.exe
+        shell: pwsh
+        run: |
+          $p = Start-Process ./portable/GMS.exe -PassThru
+          try {
+            for ($i=0; $i -lt 40; $i++) {
+              Start-Sleep -Milliseconds 500
+              $p.Refresh()
+              if ($p.HasExited) { throw 'GMS closed early' }
+              if ($p.MainWindowTitle -eq 'GMS Interface Lab') { break }
+            }
+            if ($p.MainWindowTitle -ne 'GMS Interface Lab') { throw 'Missing master window' }
+          } finally { if (!$p.HasExited) { Stop-Process -Id $p.Id } }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GMS-Interface-Lab-0.1.0-win-x64
+          path: portable/
+          if-no-files-found: error
+          include-hidden-files: true
