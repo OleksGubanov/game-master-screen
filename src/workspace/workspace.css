@@ -77,7 +77,7 @@
 .pick-hint{border-top:1px solid var(--line);font-size:12px;color:var(--muted);justify-content:space-between;padding:7px 15px;min-height:37px;background:#161e27}
 .pick-hint kbd{color:var(--accent)}
 @media(max-width:840px){.pick-grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}}
-.clock-host{--clock-width:clamp(120px,100%,var(--ceiling-w));padding:var(--gutter);font-variant-numeric:tabular-nums}
+.clock-host{padding:var(--gutter);font-variant-numeric:tabular-nums}
 .clock-face{display:grid;justify-items:center;gap:8px;width:min(100%,420px)}
 .clock-label{min-width:0;width:100%;text-align:center;background:transparent;border-color:transparent;color:var(--muted)}
 .clock-label:focus,.clock-label:hover{border-color:var(--line);background:var(--ink)}
@@ -87,8 +87,31 @@
 .clock-host input[type=number]{width:60px}
 .clock-host:is([data-density=short],[data-density=narrow]) .primary span{display:none}
 .clock-host[data-density=short]{padding:4px}
-.clock-host[data-density=short] .clock-face{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;max-width:100%;gap:5px}
+.clock-host[data-density=short] .clock-face{width:min(100%,520px);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;max-width:100%;gap:5px}
 .clock-host[data-density=short] progress{display:none}
-.clock-host[data-density=short] .clock-label{width:115px}
+.clock-host[data-density=short] .clock-label{width:min(180px,100%);text-overflow:ellipsis}
 .clock-host[data-density=short] output{font-size:26px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--focus)}
+/* Keep the selected tab's controls reachable. Other tabs retain an icon and accessible name. */
+@container tabrow (width < 480px){
+ .gms-dock .dv-inactive-tab .tab{width:29px;gap:0;padding:0;justify-content:center}
+ .gms-dock .dv-inactive-tab .tab>svg{display:block}
+ .gms-dock .dv-inactive-tab .tab>span,.gms-dock .dv-inactive-tab .tab>button{display:none}
+}
+@container tabrow (width < 300px){
+ .gms-dock .tab{padding:0 3px 0 5px;max-width:102px}
+ .gms-dock .tab .tab-close{display:none}
+ .gms-dock .ws-actions{padding-inline:1px}
+ .gms-dock .ws-actions button{width:19px}
+}
+@container tabrow (width < 174px){
+ .gms-dock .tab{max-width:80px}.gms-dock .dv-inactive-tab .tab{width:24px}
+}
+.dock-target{font-size:14px;font-weight:600;text-shadow:0 1px 6px #112}
+.dock-target[data-side]:not([hidden])::before{content:attr(data-title);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:6px 13px;border-radius:var(--radius);background:#102c2a;border:1px solid #64d9bc;box-shadow:var(--shadow)}
+.dock-target:not([data-title])::before{display:none}
+.ws-tools-hint{background:var(--ink);padding:4px;color:var(--muted)}
+.ws-fold-empty{position:absolute;inset:0;visibility:visible;display:flex;align-items:center;justify-content:center}
+.ui-empty .ui-tools button{min-width:28px}
+.ui-empty>.ui-tools{gap:5px}
+.editor[data-mode=preferred]>.clock-host .clock-face{max-width:var(--ceiling-w);max-height:var(--ceiling-h)}

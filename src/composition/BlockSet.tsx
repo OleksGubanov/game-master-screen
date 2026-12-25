@@ -1,4 +1,5 @@
 import {useLayoutEffect,useRef,type ReactNode} from 'react'
+import {useIntrinsicRows} from '../workspace/useIntrinsicRows'
 import {SlidersHorizontal,Check} from 'lucide-react'
 import {Button,Field,Scroll,Tools,Toggle} from '../workspace/Primitives'
 import type {PanelProps} from '../panel'
@@ -11,6 +12,7 @@ export function BlockSet({p,blocks,render}:{p:PanelProps;blocks:Block[];render:(
  const chosen=Array.isArray(v.subset)?v.subset.filter(id=>top.some(b=>b.id===id)):undefined
  const items=chosen??top.map(b=>b.id)
  const root=useRef<HTMLDivElement>(null)
+ useIntrinsicRows(root)
  useLayoutEffect(()=>{if(root.current)root.current.scrollTop=v.offset??0},[p.pid,v.config])
  return <div ref={root} className="block-set" onScroll={e=>{if(!v.config)setView({offset:e.currentTarget.scrollTop})}}>
    {v.config?<Scroll className="block-options">

@@ -31,14 +31,19 @@ export function TextProp({p,n,field,title}:{p:PanelProps,n:Entity,field:'name'|'
  const props={'aria-label':title,value:text,onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>p.draft(k,e.target.value),onBlur:commit}
  return <label className="field">{title}{field==='description'?<textarea rows={3} {...props}/>:<input {...props} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>}</label>
 }
+export function HealthSummary({n,full=false}:{n:Entity;full?:boolean}){
+ const ratio=n.hp/n.maxHp
+ const gauge=<progress aria-label={'Здоровье · '+n.name} value={Math.max(0,n.hp)} max={n.maxHp}/>
+ if(!full)return <span className={'hp-mini'+(ratio<=.25?' low':'')} title={n.hp+' / '+n.maxHp}>{gauge}{n.hp}</span>
+ return <div className="line"><Heart/><strong>{n.hp} / {n.maxHp}</strong>{gauge}</div>
+}
 export function Health({n,p}:{n:Entity,p:PanelProps}){
  const [num,number]=useState('1')
  function adjust(sign:number){
   if(!Number.isFinite(+num)||+num<=0)return p.notify('Введите положительную величину')
   p.dispatch({type:'hp',id:n.id,delta:sign*Number(num)},n.name+' · '+(sign>0?'+':'−')+num+' HP')
  }
- return <div className="hp"><div className="line"><Heart/><strong>{n.hp} / {n.maxHp}</strong>
- <progress className="grow" value={Math.max(0,n.hp)} max={n.maxHp}/></div>
+ return <div className="hp"><HealthSummary n={n} full/>
  <div className="line"><button title="Урон" className="hurt" onClick={()=>adjust(-1)}><Minus/> Урон</button>
  <input type="number" className="grow" aria-label="Величина" min={0} value={num} onChange={e=>number(e.target.value)}/>
  <button className="on" title="Лечение" onClick={()=>adjust(1)}><Plus/>Лечение</button></div></div>

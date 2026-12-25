@@ -8,6 +8,7 @@ import {entity,lineage} from '../domain/project'
 import {studio as s} from '../studio'
 import {Glyph,navigate} from '../explore/shared'
 import {Health,Inventory,TextProp} from '../ui/properties'
+import {HealthSummary} from '../ui/properties'
 import {play,stopAudio} from '../ui/sound'
 import {catalog,collection,tally,fieldTypes,type Block} from './model'
 
@@ -59,7 +60,7 @@ function Chips({p,items,remove}:{p:PanelProps,items:Entity[],remove?:boolean}){
   return <div className="line wrap">{items.map(x=><div key={x.id} className="cb-chip">
     <button title={x.name} className={x.id===p.selected?'on':''} draggable onDragStart={e=>drag(e,x.id)}
       onClick={()=>remove||x.kind!=='person'?navigate(p,x):p.select(x.id)}>
-      <Glyph node={x}/>{x.name}{x.kind==='person'?' · '+x.hp:''}</button>
+      <Glyph node={x}/>{x.name}{x.kind==='person'&&<HealthSummary n={x}/>}</button>
     {remove&&<button title="Убрать из избранного" onClick={()=>s.star(x.id)}>×</button>}
   </div>)}{items.length===0&&<small>Пока пусто</small>}</div>
 }

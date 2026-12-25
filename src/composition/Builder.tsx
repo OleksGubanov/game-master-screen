@@ -107,7 +107,8 @@ function Composer({p,deck}:{p:PanelProps,deck:boolean}){
   }
   function grid(parent?:string,only?:string[]){
     const siblings=blocks.filter(b=>b.parent===parent&&(!only||only.includes(b.id)))
-    return <div className="cb-grid" data-items={Math.min(4,siblings.reduce((count,x)=>count+(x.span??1),0))}>{siblings.map((b,i)=>{
+    return <div className="cb-grid" data-items={Math.min(4,siblings.reduce((count,x)=>count+(x.span??1),0))}
+      data-unit={siblings.length>=5&&siblings.every(x=>!x.span||x.span===1)?Math.min(6,siblings.length):undefined}>{siblings.map((b,i)=>{
       const n=resolveTarget(w,b,base,p.selected,v.roles??{})
       const expanded=focus===b.id&&edit
       const replace=(patch:Partial<Block>,schema?:Command)=>commit(blocks.map(x=>x.id===b.id?{...x,...patch}:x),'Настроить · '+catalog[b.type],schema)

@@ -30,7 +30,7 @@ function Clock({view,setView}:PanelProps){
  const action=running?'Пауза':'Старт'
  return <div ref={ref} className="clock-host" data-density={mode}>
   <div className="clock-face">
-    <Field className="clock-label" aria-label="Название таймера" value={label} maxLength={72} onChange={e=>setView({label:e.target.value})}/>
+    <Field className="clock-label" aria-label="Название таймера" title={label} value={label} maxLength={72} onChange={e=>setView({label:e.target.value})}/>
     <Value aria-label="Осталось" className={remaining?'':'hurt'}>{String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0')}</Value>
     <Gauge value={remaining} max={total}/>
     <Tools>

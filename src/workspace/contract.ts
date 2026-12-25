@@ -33,7 +33,7 @@ export interface Descriptor {
   }
 }
 export const normalState:Descriptor['state']={
-  initial:()=>({}),save:value=>structuredClone(value),restore:value=>value
+  initial:()=>({}),save:value=>value,restore:value=>value
 }
 export function sizing(mode:SizeMode='stretch',width=360,height=280,compact:SizePolicy['compact']=['flow','scroll']):SizePolicy{
   return {mode,min:[122,74],prefer:[width,height],compact}

@@ -53,6 +53,8 @@ jobs:
           node tests/smoke.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node tests/vertical.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/workspace.cjs
 
       - name: Upload the tested ZIP without a second archive
         id: upload

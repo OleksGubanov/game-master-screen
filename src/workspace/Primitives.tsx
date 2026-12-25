@@ -25,10 +25,11 @@ export function useDensity(){
  const [mode,set]=useState('full')
  useEffect(()=>{
    const observer=new ResizeObserver(([entry])=>{
-    const {width:w,height:h}=entry.contentRect
-    set(h<140?'short':w<270?'narrow':w<480?'compact':'full')
+    // Compact mode changes padding, so measuring contentRect can oscillate on the boundary.
+    const {inlineSize:w,blockSize:h}=entry.borderBoxSize[0]
+    set(h<185?'short':w<270?'narrow':w<480?'compact':'full')
    })
-   if(ref.current)observer.observe(ref.current)
+   if(ref.current)observer.observe(ref.current,{box:'border-box'})
    return ()=>observer.disconnect()
  },[])
  return {ref,mode}

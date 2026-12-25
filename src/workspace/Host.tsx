@@ -6,6 +6,7 @@ import {studio as s,useStudio} from '../studio'
 import type {PanelProps} from '../panel'
 import {Content,Mount,Nested} from './bridge'
 import {DockAdapter,anchor} from './adapter'
+import {normalState} from './contract'
 import type {ChildHost,PickRequest,Place,Registry} from './contract'
 import {dragTab} from './drag'
 import {Picker} from './Picker'
@@ -29,7 +30,11 @@ function Panel({api,params}:IDockviewPanelProps){
  return <Frame.Provider value={api.id}>
   <div className="editor" data-editor={def.id} data-pid={pid} data-container={api.id} data-mode={def.size.mode}
     data-compact={def.size.compact.join(' ')} style={sizeVars(def.size)}>
-   <Boundary key={studio.epoch+pid}><View {...panel}/></Boundary>
+   <Boundary key={studio.epoch+pid}><View {...panel} setView={patch=>{
+    if(def.state===normalState)return panel.setView(patch)
+    const state=s.project.workspace.views[pid]??{}
+    panel.setView(def.state.save({...state,...patch}))
+   }}/></Boundary>
   </div>
  </Frame.Provider>
 }
@@ -61,7 +66,7 @@ function Tab({api,params,containerApi}:IDockviewPanelHeaderProps){
   const rect=anchor(tab)
   requestAnimationFrame(()=>host.pick(id,mode,rect))
  }
- return <div className="tab" data-frame={id} data-tab={def.id}
+ return <div className="tab" title={name} aria-label={name} data-frame={id} data-tab={def.id}
    onPointerDown={e=>dragTab(e,api,containerApi)}
    onDoubleClick={e=>{if(!(e.target as Element).closest('button'))host.zoom(id)}}
    onContextMenu={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.querySelector('button')?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}))}}>
@@ -133,6 +138,7 @@ function Host(options:ConstructorParameters<typeof DockAdapter>[0]){
     <DockviewReact className="dockview-theme-dark gms-dock" components={components} defaultTabComponent={Tab}
       rightHeaderActionsComponent={GroupActions} watermarkComponent={Vacant}
       disableDnd disableFloatingGroups onReady={e=>host.start(e.api)}/>
+    {allHidden&&<div className="ws-fold-empty"><button onClick={()=>host.unfold([...host.folded].at(-1)!)}><ChevronsUp/>Вернуть последнюю группу</button></div>}
    </div>
    {host.folded.size>0&&<div className="dock-rail">
     {[...host.folded].map(group=>{

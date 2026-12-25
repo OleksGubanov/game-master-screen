@@ -7,6 +7,7 @@ const common={bundle:true,legalComments:'inline',metafile:true,minify:true}
 const node={...common,platform:'node',target:'node24',external:['electron'],format:'cjs'}
 await build({...node,entryPoints:['src/domain/project.ts'],outfile:'dist/test/domain.cjs'})
 if(process.argv.includes('--domain'))process.exit()
+await build({...node,entryPoints:['src/workspace/layout.ts','src/workspace/contract.ts'],outdir:'dist/test',outExtension:{'.js':'.cjs'}})
 rmSync(outdir,{recursive:true,force:true});mkdirSync(outdir,{recursive:true})
 const modules=readdirSync('desktop')
 const jobs=[build({...node,entryPoints:modules.filter(f=>f.endsWith('.ts')).map(f=>'desktop/'+f),outdir,outExtension:{'.js':'.cjs'}}),

@@ -128,6 +128,7 @@ export class DockAdapter{
    if(!this.allowed.has(type))throw Error('Недопустимый тип панели')
    if(this.api.panels.length>=128){s.notify('В одной области допустимо до 128 вкладок');return ''}
    const {name,size}=this.options.registry.get(type)!
+   if(!ref&&this.folded.size&&this.folded.size===this.api.groups.length)this.unfold([...this.folded].at(-1)!)
    if(initial)this.initialize(instance,type,initial)
    if(this.api.hasMaximizedGroup()&&dir!=='within')this.api.exitMaximizedGroup()
    const proportional=size.mode==='proportional'||size.mode==='stretch'
@@ -175,6 +176,7 @@ export class DockAdapter{
     return
    }
    const active=this.api.activePanel
+   if(active&&this.folded.has(active.group.id))this.reveal(active)
    if(active?.params?.editor==='blank'&&!fresh)return this.replace(active.id,type,target?{target}:{})
    const source=active&&this.options.registry.get(active.params?.editor)
    const dest=this.options.registry.get(type)!

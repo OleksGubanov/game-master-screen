@@ -44,7 +44,8 @@ export function dragTab(e:ReactPointerEvent,source:DockviewPanelApi,api:Dockview
      }
      if(group===source.group&&group.panels.length===1)continue
      Object.assign(ghost.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'})
-     ghost.textContent=width>105&&height>40?captions[side]:''
+     if(width>105&&height>40)ghost.dataset.title=captions[side]
+     else delete ghost.dataset.title
      ghost.dataset.side=side
      return {group,position:side,index}
    }

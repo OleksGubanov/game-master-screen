@@ -84,3 +84,30 @@
  .cb-tile .hp .line input{flex-basis:35px}
  .cb-tile .hp .line{gap:4px}
 }
+/* Let each column advance as soon as a short block ends. Keep source order in edit mode. */
+.block-set>.cb-grid[data-measured]{grid-auto-flow:row dense;grid-auto-rows:2px;row-gap:0}
+.block-set>.cb-grid[data-measured]>.cb-tile{grid-row-end:span var(--rows,50)}
+.cb-tile[data-kind=dice] button{width:fit-content}
+.cb-tile[data-kind=stars] .cb-chip{max-width:100%}
+.cb-chip button:first-child{flex:1 1 60px;min-width:0}
+.cb-tile .cb-chip{flex:0 1 auto}
+@container blockset (width >= 1220px) {
+ .block-set>.cb-grid[data-unit]{--columns:5}
+}
+@container blockset (width >= 1430px){
+ .block-set>.cb-grid[data-unit="6"]{--columns:6}
+}
+.hp-mini{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.hp-mini.low{color:var(--danger)}
+.cb .hp-mini progress{width:28px;min-width:12px;height:6px;accent-color:currentColor}
+.hp .line>progress{flex:1 1 45px;min-width:0}
+.hp .line:has(progress)+.line{margin-top:6px}
+@container tile (width < 234px){
+ .cb-chip .hp-mini progress{display:none}
+}
+.cb .cb-caption button{min-height:22px;padding-inline:3px;font-size:max(12px,1em)}
+.cb .cb-tile[data-kind="dice"] button:not([title]){min-height:var(--control,27px);font-size:max(12px,1em)}
+.cb .cb-tile[data-kind="stars"]>.cb-caption+div>.line{display:grid;gap:3px}
+.cb .cb-tile[data-kind="stars"] .cb-chip button:first-child{text-align:left;justify-content:flex-start}
+.cb .cb-tile[data-kind="stars"] .cb-chip button{padding-block:3px}
+.cb .cb-tile[data-kind="stars"] .cb-chip:last-child{margin-bottom:4px}

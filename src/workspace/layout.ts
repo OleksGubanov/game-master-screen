@@ -11,6 +11,7 @@ export function restore(raw:unknown,allowed:Set<string>,parents:string[]):Stored
   if(!raw||typeof raw!=='object'||!('grid' in raw))return
   const obj=structuredClone(raw) as StoredLayout
   if(obj.popoutGroups?.length||obj.floatingGroups?.length||obj.edgeGroups||obj.grid.root?.type!=='branch'||!obj.panels)throw Error('Неизвестный тип рамки')
+  if(!['VERTICAL','HORIZONTAL'].includes(obj.grid.orientation)||![obj.grid.width,obj.grid.height].every(n=>Number.isFinite(n)&&n>0))throw Error('Неверная геометрия среды')
   const visited=new Set<string>(),groups=new Set<string>(),instances=new Set(parents)
   const frames=Object.entries(obj.panels)
   if(frames.length>128||parents.length>16)throw Error('Превышен предел рамок')
