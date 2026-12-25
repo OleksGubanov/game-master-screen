@@ -69,7 +69,7 @@ run(async({app,page:p,errors},restart,root)=>{
  a.equal(await p.locator('.ex-library input[type=search]').count(),2)
  a.deepEqual(errors,[])
  await app.close()
- a.ok(fs.statSync(path.join(root,'GMS-Consolidation-02','studio.sqlite')).size>0)
+ a.ok(fs.statSync(path.join(root,'GMS-Consolidation-03','studio.sqlite')).size>0)
  const {app:app2,page:page,errors:more}=await restart()
  await page.locator('.ex-note .tiptap').first().waitFor()
  const restored=await payload(page)

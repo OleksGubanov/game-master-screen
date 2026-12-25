@@ -9,7 +9,7 @@ import {studio as s,useStudio} from './studio'
 import {kinds,type Kind} from './domain/types'
 import {changeMode,modes,type Mode} from './domain/project'
 import {makeMap,makeZone} from './canvas/model'
-import {Workbench,editors,names,spaces} from './ui/workbench'
+import {Workbench,editors,names,spaces,NewEditor} from './ui/workbench'
 import {labels} from './ui/broadcast'
 import {navigate} from './explore/shared'
 import {entity} from './domain/project'
@@ -82,17 +82,16 @@ function Workspaces(){
 function Overlay(){
  const k=s.overlay
  if(!k)return null
+ if(k==='editors')return <NewEditor/>
  const title={files:'Проекты',create:'Новый объект',commands:'Команды',editors:'Открыть новый экземпляр',settings:'Рабочая среда'}[k]
  return <div className="veil" onMouseDown={e=>{if(e.target===e.currentTarget)s.modal('')}}><div className="dialog" role="dialog" aria-label={title}>
  <div className="dialog-title"><strong>{title}</strong><button title="Закрыть" onClick={()=>s.modal('')}><X/></button></div>
- {k==='files'?<Files/>:k==='create'?<Create/>:k==='commands'?<Commands/>:k==='editors'?<div className="catalog">
- {names.map(key=>{const [label,I]=editors[key];return <button key={key} onClick={()=>{s.modal('');s.openPanel?.(key,undefined,true)}}><I/>{label}</button>})}
- </div>:<>
+ {k==='files'?<Files/>:k==='create'?<Create/>:k==='commands'?<Commands/>:<>
  <label className="field">Размер текста<select value={s.project.workspace.scale} onChange={e=>s.workspace({scale:+e.target.value})}>
  {[.9,1,1.1,1.2,1.4].map(x=><option key={x} value={x}>{Math.round(x*100)}%</option>)}</select></label>
  <Workspaces/><button onClick={()=>{s.resetLayout?.();s.modal('')}}>Стандартная раскладка текущего пространства</button>
  <p className="dim">Вкладки перетаскиваются к краю или в центр панели. Меню рядом с названием позволяет открыть второй экземпляр. Ctrl+K открывает команды, F10 гасит экран игроков.</p>
- <p className="dim">GMS Consolidation 0.2.0 · GPL-3.0-only · Уведомления в THIRD-PARTY.txt</p></>}
+ <p className="dim">GMS Consolidation 0.3.0 · GPL-3.0-only · Уведомления в THIRD-PARTY.txt</p></>}
  </div></div>
 }
 function Desktop(){
@@ -123,6 +122,7 @@ function Desktop(){
  <nav>{Object.entries({...spaces,...Object.fromEntries(Object.keys(w.layouts).filter(k=>k.startsWith('space-')).map(k=>[k,k.slice(6)]))}).map(([key,name])=><button key={key} className={w.space===key?'active':''} onClick={()=>{
   if(w.space!==key){s.saveLayout?.();s.workspace({space:key})}
  }}>{name}</button>)}</nav>
+ <button title="Новое пространство" onClick={()=>s.modal('settings')}><Plus/></button>
  <button title="Добавить редактор" onClick={()=>s.modal('editors')}><PanelTopOpen/></button>
  <button title="Команды · Ctrl+K" onClick={()=>s.modal('commands')}><Command/></button>
  <button title="Настройки" onClick={()=>s.modal('settings')}><Settings2/></button>

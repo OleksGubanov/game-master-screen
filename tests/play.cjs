@@ -19,7 +19,7 @@ async function launch(root){
   page=await app.firstWindow({timeout:30000})
   if(packaged){
    const actual=await app.evaluate(({app})=>[app.isPackaged,process.arch,process.execPath,app.getAppPath(),app.getPath('userData')])
-   assert.deepEqual(actual,[true,'x64',packaged,path.join(path.dirname(packaged),'resources','app'),path.join(root,'GMS-Consolidation-02')])
+   assert.deepEqual(actual,[true,'x64',packaged,path.join(path.dirname(packaged),'resources','app'),path.join(root,'GMS-Consolidation-03')])
    console.log('OK · запуск из распакованной папки',actual[2],actual[1])
   }
  }catch(err){await app.close().catch(()=>{});throw err}

@@ -9,7 +9,7 @@ import { fileLimit, fileName, keySchema } from './media'
 import { projectName } from './archive'
 import { atomicWrite } from './storage'
 
-const folder = resolve(process.env.GMS_PROFILE_ROOT || app.getPath('appData'), 'GMS-Consolidation-02')
+const folder = resolve(process.env.GMS_PROFILE_ROOT || app.getPath('appData'), 'GMS-Consolidation-03')
 mkdirSync(join(folder,'chromium'),{recursive:true,mode:0o700})
 app.setPath('userData',folder)
 app.setPath('sessionData',join(folder,'chromium'))

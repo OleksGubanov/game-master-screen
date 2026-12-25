@@ -26,7 +26,7 @@ test('13 редакторов · размеры контейнеров, полн
  w.schemas={number:'number',string:'string',boolean:'boolean'}
  w.sheets[1].blocks=Object.keys(catalog).map(type=>({type,id:type,field:fieldTypes(type)}))
  for(let i=0;i<32;i++)w.sheets[1].blocks.push({type:'counter',id:'more'+i,field:'number'})
- window.count=w.sheets[1].blocks.length
+ window.count=w.sheets[1].blocks.length;window.registered=names.length
  window.studio=s
  function Test(){useStudio();return names.map(k=>{
  const Editor=editors[k][2]
@@ -48,7 +48,7 @@ test('13 редакторов · размеры контейнеров, полн
  await page.addStyleTag({content:files.find(f=>f.path.endsWith('css')).text})
  await page.addStyleTag({content:'#root{overflow:auto}.editor{width:var(--w,1000px);height:var(--h,600px)}*{transition:none!important;animation:none!important}'})
  await page.addScriptTag({content:files.find(f=>f.path.endsWith('js')).text})
- await page.waitForFunction(()=>document.querySelectorAll('[data-editor]').length===13&&document.querySelectorAll('[data-editor=deck] article').length===window.count)
+ await page.waitForFunction(()=>document.querySelectorAll('[data-editor]').length===window.registered&&document.querySelectorAll('[data-editor=deck] article').length===window.count)
  const deck=page.locator('[data-editor=deck]')
  async function resize(w,h){
   const problems=await page.evaluate(async([w,h])=>{

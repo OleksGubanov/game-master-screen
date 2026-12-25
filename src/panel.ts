@@ -1,5 +1,5 @@
 import type {Entity,World,Kind,Command} from './domain/types'
-export type Editor='note'|'map'|'graph'|'tree'|'library'|'card'|'inspector'|'sheet'|'deck'|'audio'|'history'|'show'|'session'
+export type Editor=string
 export type View={target?:string;pinned?:boolean;[key:string]:any}
 export interface PanelProps {
  pid:string; projectId:string; world:World; selected:string;view:View; setView:(patch:View)=>void;select:(id:string)=>void
