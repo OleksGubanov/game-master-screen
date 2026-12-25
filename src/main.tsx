@@ -18,7 +18,7 @@ function Logo(){return <span className="mark"><Layers3/>GMS</span>}
 function Files(){
  const [name,setName]=useState('')
  return <div className="file-screen">
-  {!s.info&&<div className="intro"><Logo/><h1>Миры и приключения</h1><p>Локальная студия мастера · Foundation</p></div>}
+  {!s.info&&<div className="intro"><Logo/><h1>Миры и приключения</h1><p>Локальная студия мастера · Consolidation</p></div>}
   <form className="line" onSubmit={e=>{e.preventDefault();if(name.trim())s.createProject(name)}}>
    <input className="grow" value={name} onChange={e=>setName(e.target.value)} placeholder="Название мира" maxLength={170}/>
    <button className="primary" disabled={!name.trim()}><Plus/>Создать мир</button>
@@ -82,7 +82,7 @@ function Overlay(){
  {[.9,1,1.1,1.2,1.4].map(x=><option key={x} value={x}>{Math.round(x*100)}%</option>)}</select></label>
  <button onClick={()=>{s.resetLayout?.();s.modal('')}}>Стандартная раскладка текущего пространства</button>
  <p className="dim">Вкладки перетаскиваются к краю или в центр панели. Меню рядом с названием позволяет открыть второй экземпляр. Ctrl+K открывает команды, F10 гасит экран игроков.</p>
- <p className="dim">GMS Foundation 0.1.0 · GPL-3.0-only · Уведомления в THIRD-PARTY.txt</p></>}
+ <p className="dim">GMS Consolidation 0.2.0 · GPL-3.0-only · Уведомления в THIRD-PARTY.txt</p></>}
  </div></div>
 }
 function Desktop(){

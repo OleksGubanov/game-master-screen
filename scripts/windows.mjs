@@ -26,23 +26,23 @@ for(const f of ['GMS.exe','resources.pak','icudtl.dat','ffmpeg.dll','v8_context_
  assert.ok(files[f]?.length,'Отсутствует файл '+f)
 assert.equal(json('dist/app/package.json').main,'main.cjs')
 files['START.txt']=Buffer.from([
- 'GMS Foundation '+version+' · Windows 10/11 x64',
+ 'GMS Consolidation '+version+' · Windows 10/11 x64',
  '',
  '1. Распакуйте весь ZIP в отдельную папку. Оставьте GMS.exe рядом с файлами и папками из архива.',
  '2. Запустите GMS.exe. Установка дополнительных программ не требуется.',
- '3. Нажмите «Демо · Вересковый мёд». Эта кнопка создаёт новую учебную копию.',
+ '3. Для своего мира выберите «Импорт проекта». Кнопка «Демо» открывает отдельный учебный пример.',
  '4. Для сохранения нажмите Ctrl+S и дождитесь надписи «Сохранено».',
  '',
  'При следующем запуске откроется последний мир. Список миров доступен по Ctrl+O.',
- 'Проекты и медиа хранятся в %APPDATA%\\GMS-Foundation-01 отдельно от программы.',
+ 'Проекты и медиа хранятся в %APPDATA%\\GMS-Consolidation-02 отдельно от программы.',
  'Для переноса на другой компьютер используйте «Экспорт ZIP» и «Импорт проекта» в меню миров.',
  'Экспорт содержит в том числе закрытые материалы мастера.',
  '',
  'Лицензия GMS и уведомления библиотек находятся в resources\\app\\LICENSE и resources\\app\\THIRD-PARTY.txt.',
- 'Исходный код https://github.com/OleksGubanov/game-master-screen/tree/'+(process.env.GITHUB_SHA||'experiment/foundation-implementation'),
+ 'Исходный код https://github.com/OleksGubanov/game-master-screen/tree/'+(process.env.GITHUB_SHA||'experiment/consolidation'),
  '',
 ].join('\r\n'))
 mkdirSync('artifacts',{recursive:true})
-const dest='artifacts/GMS-Foundation-'+version+'-win-x64.zip'
+const dest='artifacts/GMS-Consolidation-'+version+'-win-x64.zip'
 writeFileSync(dest,zipSync(files,{level:5}))
 console.log(dest,createHash('sha256').update(readFileSync(dest)).digest('hex'))

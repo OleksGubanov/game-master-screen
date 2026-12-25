@@ -42,7 +42,7 @@ if (!process.versions.electron) {
       }
       throw Error('Не дождались ' + expression)
     }
-    assert.equal(app.getPath('userData'),join(root,'GMS-Foundation-01'))
+    assert.equal(app.getPath('userData'),join(root,'GMS-Consolidation-02'))
     assert.deepEqual(await js('[typeof require, typeof process, location.href,window.isSecureContext]'),
       ['undefined','undefined','gms://master/index.html',true])
     assert.deepEqual(await js('host.list()'),[])
