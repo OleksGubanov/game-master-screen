@@ -80,7 +80,7 @@ test('AC-03 · транзакция отображает курсор при в�
 // Opt-in browser integration. The real main-process persistence is exercised by
 // the Electron smoke suite. Here the host only acknowledges saves in memory.
 test('AC-03,08 · два Полотна, Дерево, Библиотека и Паутина в Chromium', {
-  skip: !process.env.GMS_TEST_BROWSER
+  skip: !process.env.GMS_TEST_BROWSER, timeout: 90000
 }, async t => {
   const files = buildSync({
     stdin: { contents:`
@@ -100,7 +100,7 @@ test('AC-03,08 · два Полотна, Дерево, Библиотека и �
         }
         createRoot(document.querySelector('#root')).render(<App/>)
       }
-      main()
+      window.demoReady=main()
     `, resolveDir: root, loader:'tsx'}, bundle:true, jsx:'automatic', write:false, outdir:'test-bundle', define:{'process.env.NODE_ENV':'"production"'}
   }).outputFiles
   const browser = await require('playwright-core').chromium.launch({executablePath:process.env.GMS_TEST_BROWSER,headless:true})
@@ -120,6 +120,7 @@ test('AC-03,08 · два Полотна, Дерево, Библиотека и �
   await page.evaluate(()=>window.host={save:async()=>1,media:()=> 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='})
   await page.addStyleTag({content:files.find(f=>f.path.endsWith('.css')).text})
   await page.addScriptTag({content:files.find(f=>f.path.endsWith('.js')).text})
+  await page.evaluate(()=>window.demoReady)
   const notes=page.locator('.ex-note .tiptap')
   await notes.first().waitFor()
   assert.equal(await notes.nth(1).getAttribute('contenteditable'),'false')

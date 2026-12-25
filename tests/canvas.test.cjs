@@ -126,7 +126,7 @@ test('Переиспользуемый стиль сохраняет текст 
 })
 
 const chrome=process.env.CHROMIUM_PATH||require('playwright-core').chromium.executablePath()
-test('Chromium · жесты на карте, пиксели под туманом, карточка и PNG', {skip:!existsSync(chrome),timeout:45000},async t=>{
+test('Chromium · жесты на карте, пиксели под туманом, карточка и PNG', {skip:!existsSync(chrome),timeout:90000},async t=>{
   const browser=await require('playwright-core').chromium.launch({executablePath:chrome,headless:true})
   t.after(()=>browser.close())
   const page=await browser.newPage({viewport:{width:900,height:660}})
@@ -143,7 +143,7 @@ test('Chromium · жесты на карте, пиксели под тумано
     const media={}
     let key=0
     const root=createRoot(document.getElementById('root'))
-    demo(async(name,bytes)=>{
+    window.demoReady=demo(async(name,bytes)=>{
       const id=(++key).toString().padStart(64,'0')
       media[id]=URL.createObjectURL(new Blob([bytes],{type:'image/png'}))
       return {key:id,mime:'image/png',size:bytes.length,name}
@@ -186,6 +186,9 @@ test('Chromium · жесты на карте, пиксели под тумано
   }
   const button=title=>page.locator('button[title="'+title+'"]')
   try {
+    // Six maps and five portraits are encoded before React mounts the board.
+    // Surface any generation error directly, outside the UI action timeout.
+    await page.evaluate(()=>window.demoReady)
     await page.waitForSelector('[data-canvas="map"] canvas')
     await page.waitForFunction(()=>{
       const c=document.querySelector('canvas')
@@ -242,7 +245,8 @@ test('Chromium · жесты на карте, пиксели под тумано
     a.equal(await page.evaluate(()=>document.body.scrollWidth),330)
     a.deepEqual(errors,[])
   } catch(error) {
-    t.diagnostic(JSON.stringify(errors))
+    const board=await page.locator('#root').innerText().catch(()=>'')
+    t.diagnostic(JSON.stringify({errors,board:board.slice(0,400)}))
     throw error
   }
 })
