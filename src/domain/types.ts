@@ -5,7 +5,7 @@ export const kinds:Record<Kind,string>={person:'Персонаж',item:'Пред
 export type Address={zone:string,x:number,y:number}|{owner:string,slot?:string}|null
 export type Scalar=string|number|boolean
 export type Entity={
- id:string;kind:Kind;name:string;role:string;tags:string[];description:string;fields:Record<string,Scalar>;visible:boolean;address:Address;
+ id:string;kind:Kind;name:string;role:string;category?:string;tags:string[];description:string;fields:Record<string,Scalar>;visible:boolean;address:Address;
  hp:number;maxHp:number;size:number;image?:string;crop?:{x:number;y:number;scale:number};rotation?:number;team?:string;party?:string;archived?:boolean
  file?:{key:string;mime:string;name:string;size:number}
  doc?:JSONContent

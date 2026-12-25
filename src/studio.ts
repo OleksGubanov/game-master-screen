@@ -57,6 +57,7 @@ class Studio {
   host.onOutput(state=>{this.output=state;this.remember();this.emit()})
   host.onClose(async()=>{
    if(this.busy)return this.notify('Дождитесь окончания операции и закройте окно ещё раз')
+   ;(document.activeElement as HTMLElement)?.blur?.()
    this.hide()
    this.saveLayout?.()
    this.busy='Завершение работы';this.emit()
@@ -236,7 +237,7 @@ class Studio {
  hide=()=>{
   this.pending=undefined
   this.prepared=undefined
-  this.output={state:this.output.state==='offline'?'offline':'black',seq:this.output.seq}
+  this.output={state:this.output.state==='offline'?'offline':'loading',seq:this.output.seq}
   host.hide().catch(this.error);this.emit()
  }
  prepare=(png:string,source:string,w=this.project.world)=>{

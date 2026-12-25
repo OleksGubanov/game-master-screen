@@ -28,3 +28,10 @@ test('Отклоняются цикл, повтор, скрипт, потеря�
  a.throws(()=>commit(seed,{type:'batch',commands:[value(5),view([g,g])]}))
  a.equal(seed.world.nodes[hero.id].fields[key],undefined)
 })
+test('Проверка состояния экземпляров и границы длины журнала',()=>{
+ const p=read(commit(seed,value(5),'Я'.repeat(900)))
+ a.equal(p.ops.at(-1).label.length,500)
+ for(const entry of [{shelves:[null]},{playlists:[{id:'broken',items:1}]},{selection:'all'},{roles:[]}]){
+  a.throws(()=>read({...p,workspace:{...p.workspace,views:{panel:entry}}}))
+ }
+})

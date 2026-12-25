@@ -1,9 +1,8 @@
 import {useEffect} from 'react'
-import {RefreshCw,Monitor,EyeOff,Play,Star,Plus,AudioLines,FileText} from 'lucide-react'
+import {RefreshCw,Monitor,EyeOff,Play} from 'lucide-react'
 import {studio as s} from '../studio'
-import {drag,dropped,type PanelProps} from '../panel'
-import {Glyph,navigate} from '../explore/shared'
-import {Health} from './properties'
+import type {PanelProps} from '../panel'
+import {navigate} from '../explore/shared'
 export const labels={offline:'Нет связи',black:'Погашено',loading:'Ожидание',confirmed:'Кадр подтверждён'}
 export function Broadcast(p:PanelProps){
  useEffect(()=>{s.refreshDisplays()},[])

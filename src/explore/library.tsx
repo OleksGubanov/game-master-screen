@@ -40,6 +40,12 @@ function Details({ node, p }: { node: Entity; p: PanelProps }) {
       <button onClick={() => { p.replace(node.id, pending).catch(e => p.notify(String(e))); setPending(undefined) }}>Заменить везде</button>
       <button onClick={() => setPending(undefined)}>Отмена</button>
     </div> : edit ? <div className="ex-fly">
+      <div className="ex-bar">
+        <input key={node.category} className="ex-grow" aria-label="Категория" placeholder="Категория" defaultValue={node.category??''} maxLength={120}
+          onBlur={e=>{const category=e.target.value.trim()
+            if(category!==(node.category??''))p.patch(node.id,{category},'Категория материала')
+          }}/>
+      </div>
       <form className="ex-bar" onSubmit={e => {
         e.preventDefault()
         if (tag.trim() && p.patch(node.id, { tags: [...new Set([...node.tags, tag.trim()])] }, 'Тег')) setTag('')
@@ -173,6 +179,10 @@ export function LibraryEditor(p: PanelProps) {
         const next={id:id(),name,filters,compact:!!view.compact,sort:view.sort??''}
         setView({shelves:[...shelves,next],shelf:next.id,shelfName:''})
       }}>
+        <select aria-label="Фильтр по категории" value={filters.category??''} onChange={e=>filter({category:e.target.value})}>
+          <option value="">Все категории</option>
+          {[...new Set(Object.values(world.nodes).map(n=>n.category).filter(Boolean))].map(k=><option key={k}>{k}</option>)}
+        </select>
         <select aria-label="Порядок в библиотеке" value={view.sort??''} onChange={e=>setView({sort:e.target.value,libScroll:0})}>
           <option value="">Все совпадения</option><option value="name">По имени</option>
           <option value="recent">Недавно открытые</option><option value="dupes">Одинаковые файлы</option>

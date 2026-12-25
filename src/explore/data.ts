@@ -60,7 +60,7 @@ export function folderName(folders: Folder[], id: string) {
   return path.reverse().join(' / ')
 }
 
-export type Filters = { query?: string; kind?: string; format?: string; folder?: string; tags?: string[]; anyTag?: boolean; archive?: boolean }
+export type Filters = { category?:string; query?: string; kind?: string; format?: string; folder?: string; tags?: string[]; anyTag?: boolean; archive?: boolean }
 const normalize = (s: string) => s.toLocaleLowerCase('ru').replaceAll('ё', 'е')
 export function searchIndex(nodes: Entity[]) {
   const index = new MiniSearch({
@@ -69,7 +69,7 @@ export function searchIndex(nodes: Entity[]) {
   })
   index.addAll(nodes.map(n => ({
     id: n.id, name: n.name, role: n.role,
-    terms: [kinds[n.kind], n.file?.name, ...n.tags, ...Object.values(n.fields)].join(' '),
+    terms: [kinds[n.kind], n.category, n.file?.name, ...n.tags, ...Object.values(n.fields)].join(' '),
     body: n.description + ' ' + documentText(n.doc)
   })))
   return index
@@ -86,7 +86,7 @@ export function filterNodes(world: World, filters: Filters, index?: MiniSearch) 
     ids = new Set(world.links.filter(l => family.has(l.parent)).map(l => l.target))
   }
   return list.filter(n => n && Boolean(n.archived) === Boolean(archive) &&
-    (!ids || ids.has(n.id)) && (!kind || n.kind === kind) &&
+    (!filters.category || n.category===filters.category) && (!ids || ids.has(n.id)) && (!kind || n.kind === kind) &&
     (!format || resourceType(n) === format) &&
     (!tags?.length || (anyTag ? tags.some(t => n.tags.includes(t)) : tags.every(t => n.tags.includes(t)))))
 }

@@ -19,7 +19,7 @@ const scalar=z.union([z.number(),z.string(),z.boolean()])
 const address=z.union([z.strictObject({zone:key,x:z.number(),y:z.number()}),z.strictObject({owner:key,slot:name.optional()}),z.null()])
 const file=z.strictObject({key:z.string().regex(/^[0-9a-f]{64}$/),name,mime:name,size:z.int().positive()})
 const node=z.strictObject({
- id:key,kind:z.enum(Object.keys(kinds) as [Kind,...Kind[]]),name,role:z.string(),tags:z.array(z.string()),description:z.string(),fields:z.record(field,scalar),visible:z.boolean(),address,
+ id:key,kind:z.enum(Object.keys(kinds) as [Kind,...Kind[]]),name,role:z.string(),category:z.string().max(120).optional(),tags:z.array(z.string()),description:z.string(),fields:z.record(field,scalar),visible:z.boolean(),address,
  hp:z.number(),maxHp:z.number().positive(),size:z.number().min(.1).max(100),image:key.optional(),crop:z.strictObject({x:z.number().min(0).max(1),y:z.number().min(0).max(1),scale:z.number().min(.01).max(100)}).optional(),rotation:z.number().optional(),team:key.optional(),party:key.optional(),archived:z.boolean().optional(),file:file.optional(),doc:z.record(z.string(),z.any()).optional(),canvas:canvasSchema.optional()
 })
 const edge=z.strictObject({id:key,from:key,to:key,label:name,directed:z.boolean()})
@@ -238,9 +238,19 @@ function same(a:any,b:any):boolean{
  const keys=Object.keys(a).filter(k=>a[k]!==undefined)
  return keys.length===Object.keys(b).filter(k=>b[k]!==undefined).length&&keys.every(k=>Object.hasOwn(b,k)&&same(a[k],b[k]))
 }
+const filter=z.object({query:z.string().optional(),tags:z.array(z.string()).optional(),category:z.string().optional()})
+const viewShape=z.object({
+    target:z.string().optional(),pinned:z.boolean().optional(),sheet:z.string().optional(),
+    roles:z.record(field,z.string()).optional(),
+    filters:filter.optional(),recent:z.array(key).optional(),
+    shelves:z.array(z.object({id:key,name,filters:filter,compact:z.boolean(),sort:z.string()})).optional(),
+    playlists:z.array(z.object({id:key,name,items:z.array(key)})).optional(),
+    selection:z.array(key).optional()
+})
 export function validateProject(data:unknown):Project{
  walk(data)
  const p=project.parse(data) as Project
+ for(const view of Object.values(p.workspace.views))viewShape.parse(view)
  integrity(p.base)
  unique([...p.ops,...p.branches,...p.shots])
  check(p.sessions.filter(s=>s.status==='open').length<=1)

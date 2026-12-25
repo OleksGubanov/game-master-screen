@@ -64,12 +64,17 @@ function Panel({api,params}:IDockviewPanelProps){
 }
 function Tab({api,params,containerApi}:IDockviewPanelHeaderProps){
  const type=params.editor as Editor,[title,Icon]=editors[type]
+ function duplicate(dir:'right'|'below'){
+  const state=structuredClone(studio.project.workspace.views[api.id]??{})
+  const pid=add(containerApi,type,api.id,dir)
+  studio.view(pid,{...state,edit:false,focusBlock:''})
+ }
  return <div className="tab" data-tab={type}>
   <Icon size={14}/><span>{title}</span>
   <Menu.Root><Menu.Trigger aria-label={'Настроить · '+title}><ChevronDown size={12}/></Menu.Trigger>
    <Menu.Portal><Menu.Content className="menu" sideOffset={5}>
-    <Menu.Item onSelect={()=>add(containerApi,type,api.id,'right')}><Columns2/>Ещё экземпляр справа</Menu.Item>
-    <Menu.Item onSelect={()=>add(containerApi,type,api.id,'below')}><Rows2/>Ещё экземпляр снизу</Menu.Item>
+    <Menu.Item onSelect={()=>duplicate('right')}><Columns2/>Ещё экземпляр справа</Menu.Item>
+    <Menu.Item onSelect={()=>duplicate('below')}><Rows2/>Ещё экземпляр снизу</Menu.Item>
     <Menu.Item onSelect={()=>containerApi.hasMaximizedGroup()?containerApi.exitMaximizedGroup():containerApi.maximizeGroup(containerApi.getPanel(api.id)!)}><Maximize2/>Развернуть / вернуть</Menu.Item>
     <Menu.Separator/>
     {names.map(k=>{const [name,I]=editors[k];return <Menu.Item key={k} onSelect={()=>add(containerApi,k,api.id)}><I/>Добавить · {name}</Menu.Item>})}
@@ -104,7 +109,13 @@ export function Workbench({space}:{space:string}){
    if(found){
     if(target)studio.view(found.id,{target})
     found.api.setActive()
-   }else add(api,type,api.activePanel?.id,type==='inspector'||type==='show'?'right':'within',type==='inspector'||type==='show'?320:undefined,undefined,false,target)
+   }else{
+    // Opening a handout from the console must leave the console accessible.
+    const active=api.activePanel,fromDeck=active?.params?.editor==='deck'&&!fresh
+    const work=fromDeck?api.panels.find(x=>['map','note','card'].includes(x.params?.editor)):active
+    const side=type==='inspector'||type==='show'||(fromDeck&&!work)
+    add(api,type,work?.id??active?.id,side?'right':'within',side?320:undefined,undefined,false,target)
+   }
   }
   studio.saveLayout=save
   studio.resetLayout=()=>{
