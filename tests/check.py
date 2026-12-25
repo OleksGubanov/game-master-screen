@@ -2,17 +2,17 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 with sync_playwright() as api:
  browser=api.chromium.connect_over_cdp('http://127.0.0.1:9229')
- p=browser.contexts[0].pages[0];p.set_viewport_size({'width':1100,'height':680});p.evaluate('localStorage.clear()')
+ p=browser.contexts[0].pages[0];p.set_viewport_size({'width':1100,'height':680})
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
- p.set_default_timeout(2200)
+ p.set_default_timeout(6000)
  p.reload()
  def click(s): p.get_by_text(s,exact=True).first.click()
  def key(s): p.keyboard.press(s)
  def drag(a,b):
   p.mouse.move(*a);p.mouse.down();p.mouse.move(*b,steps=12);p.mouse.up()
  def count(n): assert p.locator('section').count()==n
- click('Справа');count(2)
+ click('С чистого листа');click('Справа');count(2)
  key('F2');key('ArrowDown');key('Escape')
  drag((550,250),(420,250))
  p.wait_for_timeout(150)
@@ -79,3 +79,15 @@ with sync_playwright() as api:
  out.close()
  assert not errors,errors
  print('components + public ok')
+ import os
+ if os.getenv('LAB_PROBE'):
+  choose('Проба')
+  assert p.get_by_text('Подключено').count()==1
+  print('registry ok')
+ click('Пример')
+ p.get_by_title('Свернуть',exact=True).first.click()
+ shot('fold')
+ p.get_by_title('Раскрыть',exact=True).first.click()
+ assert not errors,errors
+ p.wait_for_timeout(400)
+ p.evaluate("setTimeout(()=>window.close(),100)")

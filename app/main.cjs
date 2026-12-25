@@ -1,6 +1,6 @@
 const {app,BrowserWindow,ipcMain,Menu,screen}=require('electron')
 const path=require('node:path')
-app.setPath('userData',path.join(app.getPath('appData'),'GMS-Interface-Lab'))
+app.setPath('userData',path.join(app.getPath('appData'),process.argv.includes('--lab-test')?'GMS-Interface-Lab-QA':'GMS-Interface-Lab'))
 let master,player
 function create(options,page,prefs={}){
  const win=new BrowserWindow({...options,backgroundColor:'#171a20',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,...prefs}})

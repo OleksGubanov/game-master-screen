@@ -110,3 +110,13 @@ input{accent-color:var(--accent)}
 .settings{width:245px;align-items:stretch;padding:6px;gap:10px}
 .settings label{display:grid;grid-template-columns:42% 58%;align-items:center}
 @container (width < 190px){.fold header time{display:block;font-size:11px}.fold .grip{font-size:0}}
+.toolbar{width:100%;flex-wrap:nowrap}
+.x>section.fold{height:100%;grid-template-rows:100%;width:30px}
+.x>section.fold header{flex-direction:column;padding:4px 0;gap:3px}
+.x>section.fold .grip{writing-mode:vertical-rl;font-size:12px}
+.x>section.fold time{writing-mode:vertical-rl;margin-bottom:6px}
+.x>section.fold header .collapse{display:flex}
+.x>section.fold header .corner{display:none}
+.x>section.fold header .picker svg+svg{display:none}
+.x>section.fold header button{padding:0 4px}
+@container (height<120px){.x>section.fold header time{display:none}}
