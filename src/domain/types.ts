@@ -19,7 +19,7 @@ export type World={nodes:Record<string,Entity>;edges:Edge[];folders:Folder[];lin
 export const id=()=>crypto.randomUUID() as string
 export type Command=
  |{type:'create';node:Entity}
- |{type:'patch';id:string;patch:Partial<Entity>}
+ |{type:'patch';id:string;patch:Partial<Entity>;clear?:('image'|'team'|'party'|'crop'|'file'|'doc'|'rotation'|'canvas'|'archived')[]}
  |{type:'move';ids:string[];to:Address;via?:string}
  |{type:'hp';id:string;delta:number}
  |{type:'edge';edge:Edge}

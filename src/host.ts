@@ -2,7 +2,7 @@ export type FileInfo={key:string;mime:string;name:string;size:number}
 export type ProjectInfo={id:string;name:string;modified:number;revision:number}
 export type Loaded={info:ProjectInfo;data:unknown}
 export type DisplayInfo={id:string;label:string;primary:boolean}
-export type Output={state:'black'|'offline'|'loading'|'confirmed';seq:number;display?:string}
+export type Output={png?:string;state:'black'|'offline'|'loading'|'confirmed';seq:number;display?:string}
 export interface Host{
  list():Promise<ProjectInfo[]>
  create(name:string,data:unknown):Promise<Loaded>
