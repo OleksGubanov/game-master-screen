@@ -185,7 +185,7 @@ export function commit(p:Project,input:Command,label?:string,source?:string):Pro
  const branch=p.branches.find(b=>b.id===p.active)!
  const fork=branch.tip!==p.head
  const active=fork?id():p.active
- const op:Op={id:id(),prev:p.head,at:Date.now(),mode:p.mode,session:p.sessions.find(s=>s.status==='open')?.n,label:label||descriptions[c.type],command:c,source}
+ const op:Op={id:id(),prev:p.head,at:Date.now(),mode:p.mode,session:p.sessions.find(s=>s.status==='open')?.n,label:label?.trim().slice(0,500)||descriptions[c.type],command:c,source}
  const prev=p.ops.at(-1)
  // Consecutive edits on one document between boundaries form one history group.
  const merge=!fork&&!source&&prev&&prev.id===p.head&&prev.mode===p.mode&&prev.session===op.session&&prev.at+900>op.at&&

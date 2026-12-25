@@ -1,3 +1,4 @@
+import {operations,invoke} from './actions'
 import '@fontsource-variable/golos-text'
 import 'dockview-react/dist/styles/dockview.css'
 import './style.css'
@@ -54,11 +55,6 @@ function Create(){
  <div className="line"><input autoFocus className="grow" value={name} onChange={e=>set(e.target.value)} placeholder="Имя объекта"/>
  <button type="submit" className="primary" disabled={!name.trim()}><Plus/>Создать</button></div></form>
 }
-const operations=[
- ['Создать объект','Ctrl+N',()=>s.modal('create')],['Сохранить мир','Ctrl+S',s.save],['Мои миры','Ctrl+O',()=>s.modal('files')],
- ['Отменить действие мира','Ctrl+Z',()=>s.change(undo,true)],['Повторить действие мира','Ctrl+Y',()=>s.change(redo,true)],
- ['Новый редактор','',()=>s.modal('editors')],['Погасить экран','F10',s.hide],['Настройки','',()=>s.modal('settings')]
-] as const
 function Commands(){
  const [term,set]=useState('')
  const match=(text:string)=>text.toLocaleLowerCase().includes(term.toLocaleLowerCase().trim())
@@ -105,11 +101,11 @@ function Desktop(){
  useEffect(()=>{
   function shortcut(e:KeyboardEvent){
    if(e.isComposing)return
-   if(e.key==='F10'){e.preventDefault();s.hide();return}
+   if(e.key==='F10'){e.preventDefault();invoke('hide');return}
    if(e.key==='Escape'&&s.overlay){s.modal('');return}
    if(!(e.ctrlKey||e.metaKey)||s.busy)return
    if(e.code==='KeyK'){e.preventDefault();s.modal('commands');return}
-   if(e.code==='KeyS'){e.preventDefault();(document.activeElement as HTMLElement)?.blur?.();s.save();return}
+   if(e.code==='KeyS'){e.preventDefault();invoke('save');return}
    const typing=(e.target as Element)?.closest?.('input,textarea,[contenteditable=true]')
    if(typing&&['KeyZ','KeyY'].includes(e.code))return
    const key='Ctrl+'+(e.shiftKey&&e.code==='KeyZ'?'Y':e.code.replace('Key',''))
@@ -122,9 +118,9 @@ function Desktop(){
  <header className="top"><Logo/>
  <button className="worldname" title={s.info?.name} onClick={()=>s.modal('files')}><span>{s.info?.name}</span><ChevronDown/></button>
  <button title="Создать объект · Ctrl+N" onClick={()=>s.modal('create')}><FilePlus2/></button>
- <button title="Сохранить · Ctrl+S" onClick={s.save}><Save/></button>
- <button title="Отменить действие мира" disabled={!p.head} onClick={()=>s.change(undo,true)}><Undo2/></button>
- <button title="Повторить действие мира" disabled={p.head===p.branches.find(x=>x.id===p.active)?.tip} onClick={()=>s.change(redo,true)}><Redo2/></button>
+ <button title="Сохранить · Ctrl+S" onClick={()=>invoke('save')}><Save/></button>
+ <button title="Отменить действие мира" disabled={!p.head} onClick={()=>invoke('undo')}><Undo2/></button>
+ <button title="Повторить действие мира" disabled={p.head===p.branches.find(x=>x.id===p.active)?.tip} onClick={()=>invoke('redo')}><Redo2/></button>
  <nav>{Object.entries({...spaces,...Object.fromEntries(Object.keys(w.layouts).filter(k=>k.startsWith('space-')).map(k=>[k,k.slice(6)]))}).map(([key,name])=><button key={key} className={w.space===key?'active':''} onClick={()=>{
   if(w.space!==key){s.saveLayout?.();s.workspace({space:key})}
  }}>{name}</button>)}</nav>
@@ -141,7 +137,7 @@ function Desktop(){
  <span className="grow"><Boxes/>{p.world.nodes[w.selected]?.name||'Нет выделения'}</span>
  <button onClick={()=>s.open('session')}>{p.sessions.some(x=>x.status==='open')?'Сессия №'+p.sessions.length:'Сессионник'}</button>
  <button className={s.output.state==='confirmed'?'on':''} onClick={()=>s.open('show')}>{labels[s.output.state]}</button>
- <button data-save className={s.problem?'hurt':''} title={s.problem||'Сохранить'} onClick={s.save}><CheckCircle2/>{s.status}</button>
+ <button data-save className={s.problem?'hurt':''} title={s.problem||'Сохранить'} onClick={()=>invoke('save')}><CheckCircle2/>{s.status}</button>
  </footer>
  <Overlay/></div>
 }

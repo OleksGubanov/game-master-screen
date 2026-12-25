@@ -1,3 +1,4 @@
+import {actions,actionIDs,type Action} from '../domain/actions'
 import {useLayoutEffect,useRef,useState,type DragEvent} from 'react'
 import {ArrowUp,ArrowDown,Check,Copy,GripVertical,Plus,SlidersHorizontal,Trash2,Settings2} from 'lucide-react'
 import type {PanelProps} from '../panel'
@@ -19,6 +20,9 @@ function Settings({p,b,blocks,change}:Config){
   return <div className="cb-settings">
     <label>Подпись<input aria-label="Подпись блока" maxLength={250} defaultValue={b.label??''} placeholder={catalog[b.type]}
       onBlur={e=>{if(e.target.value!==(b.label??''))change({label:e.target.value})}}/></label>
+    {b.type==='command'&&<label>Команда<select aria-label="Команда блока" value={b.action??'sheet'} onChange={e=>change({action:e.target.value as Action})}>
+      {actionIDs.map(k=><option key={k} value={k}>{actions[k][0]}</option>)}
+    </select></label>}
     {!independent.has(b.type)&&<>
       <label>Источник<select aria-label="Источник" value={b.source??'context'} onChange={e=>change({source:e.target.value as Block['source'],target:undefined})}>
         {Object.entries(sources).map(([k,v])=><option key={k} value={k}>{v}</option>)}

@@ -33,3 +33,9 @@
 @container (width < 720px){.cb-grid,.cb-tile .cb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cb-tile{grid-column:span min(2,var(--span))}}
 @container (width < 455px){.cb-grid,.cb-tile .cb-grid{grid-template-columns:minmax(0,1fr)}.cb-tile{grid-column:1/-1;padding:7px}}
 @container (width < 240px){.cb-tile .field{grid-template-columns:minmax(0,1fr)}.cb-options button{flex:1 1 75px}.cb-tile :is(button,select){padding-inline:4px}.cb-tile .hp input{flex-basis:38px}}
+.cb-tile:is([data-kind="score"],[data-kind="list"],[data-kind="members"],[data-kind="log"]){max-height:clamp(190px,55cqh,520px);overflow:auto}
+.cb-tile.configuring{max-height:none}
+.cb-tile .cb-caption button{max-width:100%}
+.cb-tile[data-kind="score"] .line>.grow{flex:1 1 95px;justify-content:start;text-align:left}
+.cb-tile[data-kind="score"] .line{gap:3px}
+.cb-tile[data-kind="score"] .line+.line{margin-top:3px}

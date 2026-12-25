@@ -1,9 +1,10 @@
+import {actionIDs,type Action} from '../domain/actions'
 import { z } from 'zod'
 import type { Entity, Template, World } from '../domain/types'
 
 // Ordered siblings and explicit parents. Object values never live in the layout.
 export const catalog = {
-  group:'Контейнер', heading:'Заголовок', identity:'Имя и роль', photo:'Изображение',
+  command:'Команда',group:'Контейнер', heading:'Заголовок', identity:'Имя и роль', photo:'Изображение',
   notes:'Заметки', input:'Поле', flag:'Флажок', counter:'Счётчик', gauge:'Шкала',
   health:'Здоровье', inventory:'Инвентарь', dice:'Проверка', timer:'Таймер',
   members:'Участники', related:'Связи', list:'Коллекция', score:'Итог проверок',
@@ -22,6 +23,7 @@ export const blockSchema = z.strictObject({
   parent:ref.optional(), span:z.int().min(1).max(4).optional(), height:z.int().min(0).max(1000).optional(),
   label:title.optional(), compact:z.boolean().optional(),
   source:z.enum(Object.keys(sources) as [keyof typeof sources,...(keyof typeof sources)[]]).optional(),
+  action:z.enum(actionIDs as [Action,...Action[]]).optional(),
   target:ref.optional(), field:field.optional(), tag:title.optional(),
   limit:z.int().min(1).max(86400).optional(), step:z.int().min(1).max(10000).optional(),
   modifier:z.int().min(-1000).max(1000).optional()

@@ -1,3 +1,5 @@
+import {actions} from '../domain/actions'
+import {invoke} from '../actions'
 import {useEffect,useState} from 'react'
 import {ArrowUpRight,Play,Pause,RotateCcw,Plus,Minus,Dices,Star,MonitorOff} from 'lucide-react'
 import {drag,dropped,type PanelProps} from '../panel'
@@ -71,6 +73,10 @@ export function Contents({p,b,n}:Props){
   const {world:w}=p,field=b.field
   const live=n&&!n.archived?n:undefined
   const items=()=>collection(w,b.tag)
+  if(b.type==='command'){
+    const action=b.action??'sheet'
+    return <button className={action==='hide'?'blackout':'on'} onClick={()=>invoke(action,live?.id)}>{actions[action][0]}</button>
+  }
   if(b.type==='heading')return <h3>{b.label||catalog.heading}</h3>
   if(b.type==='log')return <>{lineage(s.project,s.project.head).slice(-5).reverse().map(op=><p key={op.id}>{op.label}</p>)}<button onClick={()=>p.open('session')}>Встреча</button></>
   if(b.type==='broadcast')return <div className="line wrap">

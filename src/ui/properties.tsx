@@ -16,7 +16,7 @@ export function Target({p,n}:{p:PanelProps,n?:Entity}){
    <option value="">Выберите объект</option>
    {Object.values(p.world.nodes).map(x=><option key={x.id} value={x.id}>{x.name} · {kinds[x.kind]}</option>)}
   </select>
-  {n&&<button title="На Пульт" className={studio.project.workspace.stars.includes(n.id)?'on':''} onClick={()=>studio.star(n.id)}><Star/></button>}
+  {n&&<button title="В избранное хотбара" className={studio.project.workspace.stars.includes(n.id)?'on':''} onClick={()=>studio.star(n.id)}><Star/></button>}
  </div>
 }
 export function TextProp({p,n,field,title}:{p:PanelProps,n:Entity,field:'name'|'description'|'tags'|'role',title:string}){
@@ -78,7 +78,7 @@ export function Field({p,n,field}:{p:PanelProps,n:Entity,field:string}){
    if(v===value||typeof v!==kind)return
    const current=studio.project.world.nodes[n.id]
    if(current&&studio.info?.id===p.projectId&&current.fields[field]===n.fields[field])
-    p.patch(n.id,{fields:{...current.fields,[field]:v}},n.name+' · '+field)
+    p.dispatch({type:'value',id:n.id,field,value:v},n.name.slice(0,170)+' · '+field.slice(0,180))
   }}/></div>
 }
 function Details({p,n}:{p:PanelProps,n:Entity}){

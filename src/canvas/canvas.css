@@ -70,3 +70,8 @@
  .gms-canvas .cv-shelf{grid-column:1;grid-row:1}
  .gms-canvas .cv-bar>select{min-width:60px}
 }
+.gms-canvas .cv-status{min-width:0;overflow:hidden}
+.gms-canvas .cv-status span:last-child{max-width:100%;min-width:0}
+.gms-canvas .cv-panel :is(b,small,label,button,summary){overflow-wrap:anywhere;white-space:normal}
+.gms-canvas .cv-panel .cv-layer{flex-wrap:nowrap;overflow:auto}
+.gms-canvas .cv-panel .cv-layer>span{min-width:52px}
