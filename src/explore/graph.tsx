@@ -190,7 +190,13 @@ export function GraphEditor(p: PanelProps) {
       </div>
     </div>
     {edge ? <div className="ex-bar">
-      <button onClick={() => center(edge.from)}>{world.nodes[edge.from]?.name}</button>{edge.label}{edge.directed ? ' → ' : ' ↔ '}
+      <button onClick={() => center(edge.from)}>{world.nodes[edge.from]?.name}</button>
+      <input className="ex-grow" aria-label="Название связи" key={edge.id+edge.label} defaultValue={edge.label} maxLength={500}
+        onBlur={ev=>{const label=ev.target.value.trim()
+          if(label&&label!==edge.label)p.dispatch({type:'batch',commands:[{type:'unlink',id:edge.id},{type:'edge',edge:{...edge,label}}]},'Изменить связь')
+          if(!label)ev.target.value=edge.label
+        }}/>
+      <button title="Направленность" onClick={()=>p.dispatch({type:'batch',commands:[{type:'unlink',id:edge.id},{type:'edge',edge:{...edge,directed:!edge.directed}}]},'Направленность связи')}>{edge.directed?'→':'↔'}</button>
       <button onClick={() => center(edge.to)}>{world.nodes[edge.to]?.name}</button>
       <button onClick={() => { if (p.dispatch({ type: 'unlink', id: edge.id })) setView({ edgeId: '' }) }}><Unlink/>Убрать связь</button>
     </div> : at && <div className="ex-bar">

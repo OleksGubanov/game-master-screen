@@ -26,6 +26,7 @@ const map = z.strictObject({
   type: z.literal('map'), zone: ref, background: ref.optional(), x: coord, y: coord,
   scale: z.number().min(0.01).max(100), fit: z.enum(['cover','contain','stretch']),
   layers: z.array(layer).length(6).refine(ls => new Set(ls.map(l=>l.kind)).size===6),
+  ink:z.array(z.strictObject({points:z.array(z.tuple([coord,coord])).min(2).max(10000),visible:flag})).max(1000).optional(),
   fog: z.array(z.array(ring).min(1).max(10000)).max(10000)
 })
 const style = z.strictObject({
@@ -34,7 +35,7 @@ const style = z.strictObject({
 const cardLayer = z.strictObject({
   id: ref, kind: z.enum(['title','text','image','block']), ...access,
   x: coord, y: coord, width: length, height: length, rotation: z.number().min(-3600).max(3600),
-  text: z.string().max(16000), fontSize: z.number().min(6).max(512),
+  binding:z.literal('name').optional(), text: z.string().max(16000), fontSize: z.number().min(6).max(512),
   color: color.optional(), asset: ref.optional(), align: z.enum(['left','center','right'])
 })
 const card = z.strictObject({

@@ -122,3 +122,5 @@
   .ex .ex-lib-tools > .ex-bar { flex:1 }
   .ex .ex-lib-tools > .ex-bar + .ex-bar { padding-left:0 }
 }
+.ex .ex-shelves{max-height:74px;overflow:auto}
+.ex .ex-shelves button{white-space:normal;overflow-wrap:anywhere}

@@ -1,6 +1,6 @@
 import {useMemo,useRef,useState} from 'react'
 import {Stage,Layer,Shape,Circle,Line,Group,Rect} from 'react-konva'
-import {MousePointer2,Hand,UserPlus,MapPinPlus,DoorOpen,Brush,Eraser,Pentagon,PenTool,Magnet,Monitor,Plus,Eye,Check,X} from 'lucide-react'
+import {Pencil,MousePointer2,Hand,UserPlus,MapPinPlus,DoorOpen,Brush,Eraser,Pentagon,PenTool,Magnet,Monitor,Plus,Eye,Check,X} from 'lucide-react'
 import {dropped,type PanelProps} from '../panel'
 import {entity} from '../domain/project'
 import {id,kinds,type Entity,type Command} from '../domain/types'
@@ -14,12 +14,12 @@ import {Options,requireImages,useBoard,usePictures} from './shared'
 const tools={
   pick:[MousePointer2,'Выбор · Shift для группы'],pan:[Hand,'Панорама · средняя кнопка'],
   place:[UserPlus,'Разместить объект'],point:[MapPinPlus,'Точка интереса'],door:[DoorOpen,'Новый проход'],
-  cover:[Brush,'Закрыть туманом'],reveal:[Eraser,'Открыть область'],poly:[Pentagon,'Контур тумана'],edit:[PenTool,'Вершины тумана']
+  ink:[Pencil,'Нарисовать линию · I'],cover:[Brush,'Закрыть туманом'],reveal:[Eraser,'Открыть область'],poly:[Pentagon,'Контур тумана'],edit:[PenTool,'Вершины тумана']
 } as const
 type Tool=keyof typeof tools
 type Pick={screen:XY,point:XY,kind:'place'|'point'|'door'|'new'}
 type Stroke={
-  start:XY,screen:XY,camera:Camera,mode:'pan'|'cover'|'reveal'|'drag'|'edit',
+  start:XY,screen:XY,camera:Camera,mode:'pan'|'ink'|'cover'|'reveal'|'drag'|'edit',
   marker?:Marker,vertex?:[number,number,number],map:MapData,zone:ZoneData
 }
 function createMap(p:PanelProps,zone?:string,existing?:Entity) {
@@ -163,6 +163,7 @@ function Board({p,e,c,z,chooser}:{p:PanelProps,e:Entity,c:MapData,z:ZoneData,cho
     if(ev.button===2) return pop('place',screen,bounded(point))
     if(distance(bounded(point),point)>0) return begin('pan')
     if(tool==='place'||tool==='point'||tool==='door') return pop(tool,screen,point)
+    if(tool==='ink'){outline([point]);return begin('ink')}
     if(tool==='poly'||tool==='cover'||tool==='reveal'||tool==='edit') {
       if(!validLayer('fog')) return
       if(tool==='poly') {outline([...trail,point]);return}
@@ -181,7 +182,7 @@ function Board({p,e,c,z,chooser}:{p:PanelProps,e:Entity,c:MapData,z:ZoneData,cho
     if(marker.kind==='portals') setView({door:k,tools:true})
     else {
       const group=ev.shiftKey||ev.ctrlKey||ev.metaKey
-      const selection=group?(ids.includes(k)?ids.filter(a=>a!==k):[k,...ids]):[k]
+      const selection=group?(ids.includes(k)?ids.filter(a=>a!==k):[k,...ids]):ids.includes(k)?ids:[k]
       setView({selection,door:null})
       p.select(k)
       if(group) return
@@ -202,7 +203,7 @@ function Board({p,e,c,z,chooser}:{p:PanelProps,e:Entity,c:MapData,z:ZoneData,cho
       board.move({...s.camera,x:s.camera.x+pos.x-s.screen.x,y:s.camera.y+pos.y-s.screen.y})
     } else if(s.mode==='drag') ghostAt(dragPoint(s,q))
     else if(s.mode==='edit') ghostAt(bounded(q))
-    else if(!trail.length || distance(trail.at(-1)!,q)>Math.max(1,radius*.15)) outline([...trail,bounded(q)])
+    else if(!trail.length || distance(trail.at(-1)!,q)>(s.mode==='ink'?2/camera.zoom:Math.max(1,radius*.15))) outline([...trail,bounded(q)])
   }
   function pointerUp(ev:React.PointerEvent) {
     const s=stroke.current
@@ -212,7 +213,9 @@ function Board({p,e,c,z,chooser}:{p:PanelProps,e:Entity,c:MapData,z:ZoneData,cho
     const q=bounded(at(ev))
     try {
       if(s.map!==c||s.zone!==z) return notify('Карта изменилась, повторите действие')
-      if(s.mode==='drag') {
+      if(s.mode==='ink'){
+        if(!player&&trail.length)update({ink:[...c.ink??[],{visible:!!view.sharedInk,points:[...trail,q].map(a=>[a.x,a.y] as [number,number])}]},'Линия на карте')
+      }else if(s.mode==='drag') {
         if(distance(s.screen,relative(ev))<3||!s.marker?.id||!editable(s.marker.kind)) return
         const pos=dragPoint(s,q)
         if(s.marker.kind==='portals') changeDoor(pos)
@@ -220,7 +223,13 @@ function Board({p,e,c,z,chooser}:{p:PanelProps,e:Entity,c:MapData,z:ZoneData,cho
           const n=w.nodes[s.marker.id]
           const prev=n.address
           if(!prev||!('zone' in prev)||prev.zone!==c.zone||distance(prev,s.marker)>1e-5) return notify('Объект уже перемещён')
-          p.dispatch({type:'move',ids:[n.id],to:{zone:c.zone,...pos}},'Передвинуть · '+n.name)
+          const moving=ids.includes(n.id)?selected:[n]
+          if(moving.some(x=>!editable(x.kind==='point'?'points':'tokens')))return notify('Слой скрыт или заблокирован')
+          const commands:Command[]=moving.map(x=>{
+            const a=x.address as {zone:string,x:number,y:number}
+            return {type:'move',ids:[x.id],to:{zone:c.zone,x:a.x+pos.x-prev.x,y:a.y+pos.y-prev.y}}
+          })
+          p.dispatch(commands.length===1?commands[0]:{type:'batch',commands},'Передвинуть · '+moving.length)
         }
       } else if(s.mode==='edit'&&s.vertex&&editable('fog')) {
         const [i,j,k]=s.vertex
@@ -239,7 +248,9 @@ function Board({p,e,c,z,chooser}:{p:PanelProps,e:Entity,c:MapData,z:ZoneData,cho
   }
   function keydown(ev:React.KeyboardEvent) {
     if(ev.target!==ref.current) return
-    if(ev.key==='Escape') cancel()
+    if(ev.key==='Escape'){cancel();setView({selection:[],door:null})}
+    const keys:Record<string,Tool>={KeyV:'pick',KeyI:'ink',KeyH:'pan',KeyB:'cover',KeyR:'reveal',KeyP:'point'}
+    if(!player&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey&&keys[ev.code]){cancel();setView({tool:keys[ev.code]})}
     if(ev.key==='Enter'&&tool==='poly') commitPolygon()
     if(ev.key==='Backspace'&&tool==='poly') outline(trail.slice(0,-1))
     if(ev.key==='Home') board.move(null)
@@ -265,6 +276,10 @@ function Board({p,e,c,z,chooser}:{p:PanelProps,e:Entity,c:MapData,z:ZoneData,cho
       <button title="Вид игроков" disabled={!canShow} aria-pressed={player} onClick={()=>{cancel();setView({player:!player})}}><Eye/></button>
       <button title="Подготовить кадр для экрана игроков" onClick={preview}><Monitor/>Кадр</button>
     </div>
+    {!player&&tool==='ink'&&<div className="cv-bar">
+      <label><input type="checkbox" checked={!!view.sharedInk} onChange={ev=>setView({sharedInk:ev.target.checked})}/>Новые линии видны игрокам</label>
+      <button disabled={!c.ink?.length} onClick={()=>update({ink:c.ink?.slice(0,-1)},'Убрать линию')}>Убрать последнюю</button>
+    </div>}
     {!player&&tool==='poly'&&<div className="cv-bar">
       <label><input type="checkbox" checked={clear} onChange={()=>erase(!clear)}/>Рассеять туман</label>
       <button disabled={trail.length<3} onClick={commitPolygon}><Check/>Завершить</button>
@@ -292,7 +307,7 @@ function Board({p,e,c,z,chooser}:{p:PanelProps,e:Entity,c:MapData,z:ZoneData,cho
                 {ghost&&<Circle {...ghost} radius={indicator?.r??(placing?placing*z.cell/2:6/camera.zoom)} stroke="#82eeda" strokeWidth={2/camera.zoom} fill="#5fd4bf4d"/>}
                 {(tool==='cover'||tool==='reveal')&&cursor&&<Circle {...cursor} radius={radius} stroke="#d3e6f9" strokeWidth={1/camera.zoom}/>}
                 {!!trail.length&&<Line points={[...trail,...(cursor?[cursor]:[])].flatMap(p=>[p.x,p.y])} stroke={tool==='cover'?'#0e1726':'#5fd4bf'}
-                  lineJoin="round" lineCap="round" opacity={.57} strokeWidth={tool==='poly'?3/camera.zoom:radius*2}/>}
+                  lineJoin="round" lineCap="round" opacity={.57} strokeWidth={tool==='ink'||tool==='poly'?3/camera.zoom:radius*2}/>}
                 {tool==='edit'&&editable('fog')&&c.fog.flat(1).map((ring,i)=>ring.slice(1).map(([x,y],j)=>
                   <Circle key={i+'-'+j} x={x} y={y} radius={4/camera.zoom} fill="#5fd4bf"/>))}
               </>}

@@ -26,8 +26,23 @@ export function Broadcast(p:PanelProps){
    <button className="blackout grow" onClick={s.hide}><EyeOff/>Погасить</button>
   </div>
   {!s.prepared&&<small>В Карте или Карточках нажмите «Кадр». Для портрета выберите «Подготовить изображение» в Свойствах.</small>}
-  {!!s.shown.length&&<h4>Источники показов</h4>}
-  {s.shown.map(id=>p.world.nodes[id]&&<button key={id} className="ref" onClick={()=>navigate(p,p.world.nodes[id])}>{p.world.nodes[id].name}</button>)}
+  <div className="line wrap">
+   <button onClick={s.queue} disabled={!s.prepared}>В запас</button>
+   <button onClick={()=>{s.reserve=[];s.emit()}} disabled={!s.reserve.length}>Очистить запас</button>
+  </div>
+  {!!s.reserve.length&&<h4>Запас · подготовить без показа</h4>}
+  {s.reserve.map((f,i)=><div className="line wrap" key={i}>
+    <button className="grow" onClick={()=>s.recall(f)}>{i+1} · {f.caption}</button>
+    <button title="Справа от подготовленного кадра" disabled={!s.prepared} onClick={()=>s.pair(f)}>Рядом</button>
+    <button title="Убрать из запаса" onClick={()=>{s.reserve=s.reserve.filter((_,j)=>i!==j);s.emit()}}>×</button>
+  </div>)}
+  {!!s.history.length&&<h4>Подтверждённые показы</h4>}
+  {s.history.map((f,i)=><button key={i} className="ref" onClick={()=>s.recall(f)}>{f.caption}</button>)}
+  <details><summary>Быстрый выбор</summary>
+   {Object.values(p.world.nodes).filter(x=>x.visible&&!x.archived&&(
+    x.canvas?.type==='map'||x.canvas?.type==='card'&&!x.canvas.recipient||x.kind==='person'&&x.image
+   )).map(x=><button key={x.id} className="ref" onClick={()=>x.kind==='person'?s.image(x):navigate(p,x)}>{x.name}</button>)}
+  </details>
   </div>
  </div>
 }

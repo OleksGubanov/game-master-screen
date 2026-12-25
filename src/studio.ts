@@ -7,7 +7,7 @@ import type {Editor,PanelProps,View} from './panel'
 import {demo} from './demo'
 
 export type Overlay='files'|'create'|'commands'|'editors'|'settings'|''
-type Frame={png:string;source:string;world:World}
+type Frame={png:string;source:string;caption:string}
 const defaultOutput:Output={state:'offline',seq:0}
 export const reason=(e:any)=>String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'').slice(0,300)
 const host=window.host
@@ -24,7 +24,16 @@ class Studio {
  displays:DisplayInfo[]=[]
  output:Output=defaultOutput
  prepared?:Frame
- shown:string[]=[]
+ reserve:Frame[]=[]
+ history:Frame[]=[]
+ private pending?:{seq:number;frame:Frame}
+ private remember(){
+  if(this.output.state==='confirmed'&&this.pending?.seq===this.output.seq){
+   const frame=this.pending.frame
+   this.history=[frame,...this.history.filter(x=>x.png!==frame.png)].slice(0,6)
+   this.pending=undefined
+  }
+ }
  monitor=''
  fullscreen=true
  epoch=0
@@ -45,7 +54,7 @@ class Studio {
  modal=(o:Overlay)=>{this.overlay=o;this.emit()}
  error=(e:unknown)=>this.notify(reason(e))
  async startup(){
-  host.onOutput(state=>{this.output=state;this.emit()})
+  host.onOutput(state=>{this.output=state;this.remember();this.emit()})
   host.onClose(async()=>{
    if(this.busy)return this.notify('Дождитесь окончания операции и закройте окно ещё раз')
    this.hide()
@@ -66,10 +75,10 @@ class Studio {
  }
  private attach(loaded:Loaded){
   const data=validateProject(loaded.data)
-  this.hide()
+  this.retire()
   this.info=loaded.info;this.project=data;this.generation++;this.epoch++
   this.projects=[loaded.info,...this.projects.filter(x=>x.id!==loaded.info.id)]
-  this.dirty=false;this.shown=[];this.overlay='';this.problem='';this.status='Сохранено'
+  this.dirty=false;this.overlay='';this.problem='';this.status='Сохранено'
   localStorage.setItem('last',loaded.info.id);this.emit()
  }
  navigate=(job:()=>Promise<Loaded|null>)=>this.task('Открытие мира',async()=>{
@@ -124,18 +133,18 @@ class Studio {
  change=(fn:(p:Project)=>Project,jump=false)=>{
   try{
    const before=this.project,p=fn(before)
-   if(jump){this.epoch++;this.hide()}
-   else if(before.world!==p.world&&this.affectsFrame(before.world,p.world)){this.hide()}
+   if(jump){this.epoch++;this.retire()}
+   else if(before.world!==p.world&&this.affectsFrame(before.world,p.world)){this.retire()}
    this.update(p);return true
   }catch(err){this.error(err);return false}
  }
  // A stale frame is retired before rendering another revision, including paused views.
  private affectsFrame(a:World,b:World){
-  if(!this.prepared&&!['confirmed','loading'].includes(this.output.state))return false
+  if(!this.history.length&&!this.reserve.length&&!this.prepared&&!['confirmed','loading'].includes(this.output.state))return false
   return Object.values(b.nodes).some(n=>{
    const old=a.nodes[n.id]
    if(n===old)return false
-   if(!old)return n.visible
+   if(!old)return n.visible||!!n.canvas
    return old.visible!==n.visible||old.archived!==n.archived||old.image!==n.image||old.file!==n.file||old.canvas!==n.canvas||
     (n.visible&&(old.name!==n.name||old.size!==n.size||old.crop!==n.crop||old.rotation!==n.rotation||old.address!==n.address))
   })
@@ -196,7 +205,36 @@ class Studio {
  }
  open=(e:Editor,target?:string)=>this.openPanel?.(e,target)
  savePNG=(png:string,name:string,copy=false)=>{host.savePNG(png,name,copy).then(ok=>{if(ok)this.notify(copy?'PNG в буфере обмена':'PNG сохранён')}).catch(this.error)}
+ private retire(){
+  this.reserve=[];this.history=[];this.hide()
+ }
+ queue=()=>{
+  if(!this.prepared)return
+  if(this.reserve.length>=8)return this.notify('В запасе уже восемь кадров')
+  this.reserve=[...this.reserve,this.prepared];this.emit()
+ }
+ recall=(frame:Frame)=>{
+  if(!this.reserve.includes(frame)&&!this.history.includes(frame))return
+  this.prepared=frame;this.emit()
+ }
+ pair=async(frame:Frame)=>{
+  const f=this.prepared,w=this.project.world
+  if(!f||!this.reserve.includes(frame))return
+  try{
+   const images=await Promise.all([f,frame].map(async x=>{const i=new Image();i.src=x.png;await i.decode();return i}))
+   if(this.prepared!==f||this.project.world!==w||!this.reserve.includes(frame))return
+   const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080
+   const ctx=canvas.getContext('2d',{alpha:false})!
+   images.forEach((img,i)=>{
+    const k=Math.min(960/img.width,1080/img.height)
+    ctx.drawImage(img,i*960+(960-img.width*k)/2,(1080-img.height*k)/2,img.width*k,img.height*k)
+   })
+   this.prepared={png:canvas.toDataURL(),source:f.source,caption:(f.caption+' · '+frame.caption).slice(0,160)}
+   this.emit()
+  }catch(e){this.error(e)}
+ }
  hide=()=>{
+  this.pending=undefined
   this.prepared=undefined
   this.output={state:this.output.state==='offline'?'offline':'black',seq:this.output.seq}
   host.hide().catch(this.error);this.emit()
@@ -204,7 +242,7 @@ class Studio {
  prepare=(png:string,source:string,w=this.project.world)=>{
   const n=w.nodes[source]
   if(w!==this.project.world||!n||!shared(n)||(!['person','asset'].includes(n.kind)&&!publishable(w,n)))return this.notify('Кадр не разрешён или устарел')
-  this.prepared={png,source,world:w}
+  this.prepared={png,source,caption:n.name}
   this.open('show');this.emit()
  }
  image=async(n:Entity)=>{
@@ -225,7 +263,11 @@ class Studio {
  show=async()=>{
   const f=this.prepared
   if(!f||this.output.state==='offline')return this.notify('Сначала подготовьте кадр и подключите экран')
-  try{await host.show(f.png);if(this.prepared===f){this.shown=[f.source,...this.shown.filter(x=>x!==f.source)].slice(0,20);this.emit()}}catch(e){this.error(e)}
+  if(this.output.state==='loading')return
+  try{
+   const seq=await host.show(f.png)
+   if(this.prepared===f){this.pending={seq,frame:f};this.remember();this.emit()}
+  }catch(e){this.error(e)}
  }
  panel(pid:string):PanelProps{
   const {world,drafts,workspace}=this.project

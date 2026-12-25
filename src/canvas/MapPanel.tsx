@@ -19,7 +19,17 @@ type Props={
 export function MapPanel({p,e,c,z,selected,door,update,zone,changeDoor,chooseDoor,editable}:Props) {
   const {world:w,view,setView,patch,notify}=p
   const [delta,amount]=useState(1)
-  const [tab,setTab]=useState<'layers'|'map'>('layers')
+  const tab=view.mapTab??'layers',setTab=(mapTab:string)=>setView({mapTab})
+  const here=Object.values(w.nodes).filter(x=>!x.archived&&x.address&&'zone'in x.address&&x.address.zone===c.zone)
+  const groups=[...new Set(here.map(x=>x.team||''))]
+  function pick(ids:string[]){
+    setView({selection:ids,door:null})
+    if(ids.length)p.select(ids[0])
+  }
+  function reveal(value:boolean){
+    if(selected.some(x=>!editable(x.kind==='point'?'points':'tokens')))return notify('Слой заблокирован или скрыт')
+    p.dispatch({type:'batch',commands:selected.map(x=>({type:'patch',id:x.id,patch:{visible:value}}))},'Видимость группы · '+selected.length)
+  }
   const items=Object.values(w.nodes).filter(n=>!n.archived)
   const zones=items.filter(n=>n.kind==='zone')
   const current=w.nodes[c.zone]
@@ -43,6 +53,26 @@ export function MapPanel({p,e,c,z,selected,door,update,zone,changeDoor,chooseDoo
     return <label><input type="checkbox" checked={obj.visible} onChange={()=>patch(obj.id,{visible:!obj.visible},'Видимость · '+obj.name)}/>{label}</label>
   }
   return <aside className="cv-panel">
+    <details open={!!view.outline} onToggle={ev=>{if(ev.currentTarget.open!==!!view.outline)setView({outline:ev.currentTarget.open})}}>
+      <summary>Объекты карты · {here.length}</summary>
+      <div className="cv-row">
+        <button onClick={()=>pick(here.map(x=>x.id))}>Все</button>
+        <button onClick={()=>pick([])}>Снять</button>
+        <button disabled={!selected.length} onClick={()=>reveal(true)}>Разрешить</button>
+        <button disabled={!selected.length} onClick={()=>reveal(false)}>Скрыть</button>
+      </div>
+      {groups.map(team=>{
+        const list=here.filter(x=>(x.team||'')===team)
+        return <section key={team}>
+          <button onClick={()=>pick(list.map(x=>x.id))}>{w.nodes[team]?.name||'Без отряда'} · {list.length}</button>
+          {list.map(x=><label key={x.id}>
+            <input type="checkbox" checked={selected.includes(x)} onChange={ev=>pick(ev.target.checked?[x.id,...selected.map(y=>y.id)]:selected.filter(y=>y!==x).map(y=>y.id))}/>
+            <button title={x.name} onClick={()=>pick([x.id])}>{x.visible?'◉':'○'} {x.name}</button>
+          </label>)}
+        </section>
+      })}
+      {z.portals.map(d=><button key={d.id} onClick={()=>chooseDoor(d.id)}>↗ {d.name} · {d.open?'открыт':'закрыт'}</button>)}
+    </details>
     {n&&<section>
       <div className="cv-title"><b>{n.name}{selected.length>1?' + '+(selected.length-1):''}</b>
         <button title="Свойства объекта" onClick={()=>p.open('inspector',n.id)}><Edit3/></button></div>

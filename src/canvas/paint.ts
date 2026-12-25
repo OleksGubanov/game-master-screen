@@ -118,7 +118,18 @@ export function paintMap(ctx:Ctx,s:MapScene,pictures:Pictures,zoom:number) {
   ctx.clip()
   ctx.fillStyle='#26383f'
   ctx.fillRect(0,0,s.width,s.height)
+  // Overlay is always beneath the public fog, including a reordered grid.
   for(const kind of s.order) {
+    if(kind==='fog'||(!s.order.includes('fog')&&kind===s.order.at(-1))){
+      for(const line of s.ink??[]){
+        ctx.save();ctx.lineCap='round';ctx.lineJoin='round'
+        ctx.strokeStyle=line.visible?'#ffc468':'#82ead6'
+        if(!line.visible)ctx.setLineDash([7/zoom,4/zoom])
+        ctx.lineWidth=Math.max(2/zoom,s.cell*.08)
+        ctx.beginPath();for(const [x,y] of line.points)ctx.lineTo(x,y)
+        ctx.stroke();ctx.restore()
+      }
+    }
     if(kind==='background') {
       const image=s.background && pictures.get(s.background)
       if(image) photo(ctx,s,image)

@@ -250,3 +250,21 @@ test('Chromium · жесты на карте, пиксели под тумано
     throw error
   }
 })
+
+test('Публичный состав не содержит личные линии, скрытые имена и фон другой карты в карточке',()=>{
+  const {w,map,hero,img}=board()
+  map.canvas.ink=[{points:[[1,2],[3,4]],visible:false},{points:[[22,18],[24,20]],visible:true}]
+  a.equal(mapScene(w,map,false).ink.length,2)
+  a.deepEqual(mapScene(w,map,true).ink,[map.canvas.ink[1]])
+  img.visible=true
+  const card=entity('card','Кадр',{visible:true,canvas:makeCard('Слой','Второй',img.id)})
+  card.canvas.link=hero.id
+  card.canvas.layers[0].binding='name'
+  const safe=cardScene(w,card,true)
+  a.equal(safe.layers[0].text,hero.name)
+  a.equal(safe.layers.some(l=>l.kind==='image'),false)
+  hero.visible=false
+  a.equal(cardScene(w,card,true).layers.length,1)
+  card.canvas.recipient=hero.id
+  a.throws(()=>cardScene(w,card,true))
+})

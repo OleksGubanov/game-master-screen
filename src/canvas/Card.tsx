@@ -115,7 +115,7 @@ function CardBoard({p,e,c,chooser}:{p:PanelProps,e:Entity,c:CardData,chooser:Rea
   const {world:w,view,setView,patch,notify}=p
   const board=useBoard(p,c.width,c.height)
   const {camera,ref,box}=board
-  const [tab,show]=useState<'layers'|'design'|'access'>('layers')
+  const tab=view.cardTab??'layers',show=(cardTab:string)=>setView({cardTab})
   const proof=!!view.proof,publicAccess=publishable(w,e)
   const images=usePictures(p,c.layers.filter(l=>l.kind==='image').map(l=>l.asset))
   const all=Object.values(w.nodes).filter(n=>!n.archived && n.id!==e.id)
@@ -125,6 +125,7 @@ function CardBoard({p,e,c,chooser}:{p:PanelProps,e:Entity,c:CardData,chooser:Rea
   const style=cardStyle(w,c)
   const draftKey=(l:CardLayer)=>'card-'+e.id+'-'+l.id
   function current(l:CardLayer):CardLayer {
+    if(l.binding)return {...l,text:w.nodes[c.link??'']?.name??'Выберите связь'}
     const d=p.drafts[draftKey(l)]
     return d && typeof d.text==='string'?{...l,text:d.text}:l
   }
@@ -226,7 +227,10 @@ function CardBoard({p,e,c,chooser}:{p:PanelProps,e:Entity,c:CardData,chooser:Rea
                 </select>
                 <button onClick={()=>p.open('library')}>Библиотека</button>
               </>:l.kind!=='block'&&<>
-                <textarea key={l.id} aria-label="Текст слоя" rows={5} maxLength={16000} value={current(l).text}
+                <label><input type="checkbox" disabled={!c.link&&!l.binding} checked={!!l.binding}
+                  onChange={ev=>change(l,{binding:ev.target.checked?'name':undefined})}/>Имя связанного объекта</label>
+                {l.binding&&<small>В общий кадр попадёт только разрешённое имя. Связь выбирается в «Доступ».</small>}
+                <textarea readOnly={!!l.binding} key={l.id} aria-label="Текст слоя" rows={5} maxLength={16000} value={current(l).text}
                   onChange={ev=>p.draft(draftKey(l),{base:d?.base??l.text,text:ev.target.value})} onBlur={()=>applyText(l)}/>
                 {d&&<div className="cv-row">
                   <button onClick={()=>applyText(l,true)}>{d.base===l.text?'Применить':'Заменить текст'}</button>

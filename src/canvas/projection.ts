@@ -11,7 +11,7 @@ export type Marker=XY & {
 export type MapScene = {
   grid:ZoneData['grid'], width:number,height:number,cell:number,
   background?:string, x:number, y:number, scale:number, fit:MapData['fit'],
-  order:Layer['kind'][],markers:Marker[],fog:MapData['fog'],publicView:boolean
+  ink?:MapData['ink'],order:Layer['kind'][],markers:Marker[],fog:MapData['fog'],publicView:boolean
 }
 export function physical(e:Entity) {
   return !e.archived && ['person','item','point','clue','other'].includes(e.kind)
@@ -48,11 +48,14 @@ export function mapScene(w:World,map:Entity,publicView:boolean):MapScene {
   }
   return {grid:z.grid,cell:z.cell,width:z.width,height:z.height,
     background:order.includes('background')?imageAllowed(w,c.background,publicView):undefined,
-    fit:c.fit,x:c.x,y:c.y,scale:c.scale,order,markers,fog:c.fog,publicView}
+    ink:c.ink?.filter(stroke=>!publicView||stroke.visible),fit:c.fit,x:c.x,y:c.y,scale:c.scale,order,markers,fog:c.fog,publicView}
 }
 export function cardScene(w:World,e:Entity,publicView:boolean):CardData {
   const c=e.canvas
   if(c?.type!=='card' || (publicView&&!publishable(w,e))) throw Error('Личную карточку нельзя показывать всем')
-  return {type:'card',width:c.width,height:c.height,style:cardStyle(w,c),layers:
-    c.layers.filter(l=>l.visible && (l.kind!=='image'||imageAllowed(w,l.asset,publicView)))}
+  const linked=w.nodes[c.link??'']
+  const layers=c.layers.filter(l=>l.visible &&
+    (!l.binding||linked&&(!publicView||shared(linked))) &&
+    (l.kind!=='image'||imageAllowed(w,l.asset,publicView)&&(!publicView||!Object.values(w.nodes).some(m=>m.canvas?.type==='map'&&m.canvas.background===l.asset))))
+  return {type:'card',width:c.width,height:c.height,style:cardStyle(w,c),layers:layers.map(l=>l.binding?{...l,text:linked.name}:l)}
 }

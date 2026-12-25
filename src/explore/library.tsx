@@ -60,8 +60,9 @@ function Details({ node, p }: { node: Entity; p: PanelProps }) {
       {used.length > 0 && <div className="ex-bar">Используют {used.map(n => <button key={n.id} onClick={() => navigate(p,n)}>{n.name}</button>)}</div>}
     </div> : <>
       {asset ? <img src={p.media(asset)} draggable alt={node.name} onDragStart={e => drag(e, node.id)}/> :
-        type === 'audio' ? <audio key={url} controls preload="metadata" src={url}/> :
+        type === 'audio' ? <button onClick={()=>p.open('audio',node.id)}>Проба в наушниках · Микшер</button> :
         <div className="ex-blurb">{body || node.description || documentText(node.doc) || node.file?.name || node.role || kinds[node.kind]}</div>}
+      {node.file&&<small>{Object.values(p.world.nodes).filter(x=>x.file?.key===node.file!.key).length} ссылок на файл · хранится одна копия</small>}
       <div className="ex-status"><span>{node.file ? node.file.mime + ' · ' + Math.ceil(node.file.size / 1024) + ' КБ' : kinds[node.kind]}</span>
         <span>{node.tags.join(' · ')}</span></div>
     </>}
@@ -86,7 +87,14 @@ export function LibraryEditor(p: PanelProps) {
   const [busy, setBusy] = useState(false)
   const filters: Filters = view.filters ?? {}
   const target = resolveRef(world, view.target || '')
-  const results = useResults(p, filters)
+  const matches = useResults(p, filters)
+  const shelves: { id:string, name:string, filters:Filters, compact:boolean, sort:string }[] = view.shelves??[]
+  const recent:string[]=view.recent??[]
+  const duplicates=new Map<string,number>()
+  for(const x of Object.values(world.nodes))if(x.file)duplicates.set(x.file.key,1+(duplicates.get(x.file.key)??0))
+  const results=view.sort==='recent'?recent.map(id=>matches.find(x=>x.id===id)).filter((x):x is Entity=>!!x):
+    view.sort==='dupes'?matches.filter(x=>x.file&&(duplicates.get(x.file.key)??0)>1):
+    view.sort==='name'?[...matches].sort((a,b)=>a.name.localeCompare(b.name,'ru')):matches
   const tags = [...new Set(Object.values(world.nodes).flatMap(n => n.tags))].sort()
   const columns = view.compact ? 1 : Math.max(1, Math.floor(width / 119))
   const height = view.compact ? 37 : 128
@@ -105,7 +113,7 @@ export function LibraryEditor(p: PanelProps) {
     if (list.current) list.current.scrollTop = 0
   }
   function choose(key: string) {
-    setView({ target: key })
+    setView({ target: key, recent:[key,...recent.filter(x=>x!==key)].slice(0,50) })
     p.select(key)
   }
   async function add(files: File[]) {
@@ -149,12 +157,32 @@ export function LibraryEditor(p: PanelProps) {
         <option value="audio">Аудио</option><option value="document">Документы</option>
       </select>
       <button title="Архив" aria-pressed={!!filters.archive} onClick={() => filter({ archive: !filters.archive })}><Archive/></button>
-      <button title="Сбросить фильтры" onClick={() => filter({}, true)}><X/></button>
+      <button title="Сбросить фильтры" onClick={() => {filter({}, true);setView({shelf:'',sort:''})}}><X/></button>
     </div>
     </div>
+    {shelves.length>0&&<div className="ex-bar ex-shelves">
+      {shelves.map(tab=><button key={tab.id} aria-pressed={tab.id===view.shelf}
+        onClick={()=>{setView({filters:tab.filters,compact:tab.compact,sort:tab.sort,shelf:tab.id,libScroll:0})
+          if(list.current)list.current.scrollTop=0}}>{tab.name}</button>)}
+    </div>}
     {(view.facets || filters.folder || filters.tags?.length) ? <div className="ex-fly">
+      {view.facets&&<form className="ex-bar" onSubmit={e=>{
+        e.preventDefault()
+        const name=view.shelfName?.trim()
+        if(!name)return
+        const next={id:id(),name,filters,compact:!!view.compact,sort:view.sort??''}
+        setView({shelves:[...shelves,next],shelf:next.id,shelfName:''})
+      }}>
+        <select aria-label="Порядок в библиотеке" value={view.sort??''} onChange={e=>setView({sort:e.target.value,libScroll:0})}>
+          <option value="">Все совпадения</option><option value="name">По имени</option>
+          <option value="recent">Недавно открытые</option><option value="dupes">Одинаковые файлы</option>
+        </select>
+        <input maxLength={80} className="ex-grow" placeholder="Имя коллекции" value={view.shelfName??''} onChange={e=>setView({shelfName:e.target.value})}/>
+        <button disabled={!view.shelfName?.trim()}>Сохранить вкладку</button>
+        {view.shelf&&<button type="button" onClick={()=>setView({shelves:shelves.filter(t=>t.id!==view.shelf),shelf:''})}>Убрать вкладку</button>}
+      </form>}
       <div className="ex-bar">
-        <select className="ex-grow" title="Фильтр по папке" value={filters.folder || ''} onChange={e => filter({ folder: e.target.value })}>
+        <select className="ex-grow" title="Фильтр по папке"  value={filters.folder || ''} onChange={e => filter({ folder: e.target.value })}>
           <option value="">Все папки</option><FolderOptions p={p}/>
         </select>
         <button title="Новая папка" onClick={() => setCreating(!creating)}><FolderPlus/></button>
