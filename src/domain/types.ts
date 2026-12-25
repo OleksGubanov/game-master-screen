@@ -14,13 +14,14 @@ export type Entity={
 export type Edge={id:string;from:string;to:string;label:string;directed:boolean}
 export type Folder={id:string;name:string;parent:string}
 export type Link={id:string;parent:string;target:string}
-export type Template={id:string;name:string;keys:string[]}
+export type Template={id:string;name:string;keys:string[];surface?:'sheet'|'deck';blocks?:import('../composition/model').Block[]}
 export type World={nodes:Record<string,Entity>;edges:Edge[];folders:Folder[];links:Link[];sheets:Template[];schemas:Record<string,'string'|'number'|'boolean'>}
 export const id=()=>crypto.randomUUID() as string
 export type Command=
  |{type:'create';node:Entity}
  |{type:'patch';id:string;patch:Partial<Entity>;clear?:('image'|'team'|'party'|'crop'|'file'|'doc'|'rotation'|'canvas'|'archived')[]}
  |{type:'move';ids:string[];to:Address;via?:string}
+ |{type:'value';id:string;field:string;value:Scalar|null}
  |{type:'hp';id:string;delta:number}
  |{type:'edge';edge:Edge}
  |{type:'unlink';id:string}

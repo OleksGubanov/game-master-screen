@@ -8,7 +8,7 @@ import {studio} from '../studio'
 import {Glyph} from '../explore/shared'
 import {backlinks} from '../explore/data'
 
-function Target({p,n}:{p:PanelProps,n?:Entity}){
+export function Target({p,n}:{p:PanelProps,n?:Entity}){
  const pin=p.view.pinned
  return <div className="bar">
   <button title={pin?'Следовать выбору':'Закрепить'} className={pin?'on':''} onClick={()=>p.setView({pinned:!pin,target:n?.id})}><Pin/></button>
@@ -19,7 +19,7 @@ function Target({p,n}:{p:PanelProps,n?:Entity}){
   {n&&<button title="На Пульт" className={studio.project.workspace.stars.includes(n.id)?'on':''} onClick={()=>studio.star(n.id)}><Star/></button>}
  </div>
 }
-function TextProp({p,n,field,title}:{p:PanelProps,n:Entity,field:'name'|'description'|'tags'|'role',title:string}){
+export function TextProp({p,n,field,title}:{p:PanelProps,n:Entity,field:'name'|'description'|'tags'|'role',title:string}){
  const k='prop:'+n.id+':'+field,initial=field==='tags'?n.tags.join(', '):n[field]
  const text=typeof p.drafts[k]==='string'?p.drafts[k]:initial
  function commit(){
@@ -48,7 +48,7 @@ function Option({p,n,k,title}:{p:PanelProps,n:Entity,k:'party'|'team'|'image',ti
  return <label className="field">{title}<select value={n[k]||''} onChange={e=>p.patch(n.id,{[k]:e.target.value||undefined})}>
  <option value="">Не задано</option>{items.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
 }
-function Inventory({p,n}:{p:PanelProps,n:Entity}){
+export function Inventory({p,n}:{p:PanelProps,n:Entity}){
  const [item,choose]=useState(''),[slot,setSlot]=useState(''),all=Object.values(p.world.nodes)
  const mine=all.filter(e=>e.address&&'owner'in e.address&&e.address.owner===n.id)
  const where=n.address&&('owner'in n.address?n.address.owner:n.address.zone)
@@ -67,7 +67,7 @@ function Custom({p,n,keys}:{p:PanelProps,n:Entity,keys:string[]}){
  return <>{keys.map(key=><Field key={n.id+key} p={p} n={n} field={key}/>)}</>
 }
 // A single control per binding prevents stale form snapshots from overwriting neighbours.
-function Field({p,n,field}:{p:PanelProps,n:Entity,field:string}){
+export function Field({p,n,field}:{p:PanelProps,n:Entity,field:string}){
  const kind=p.world.schemas[field]||'string'
  const value=n.fields[field]??(kind==='number'?0:kind==='boolean'?false:'')
  const schema=useMemo(()=>({type:'object',properties:{value:{type:kind,title:field}}}),[kind,field])
@@ -127,28 +127,4 @@ function Details({p,n}:{p:PanelProps,n:Entity}){
 export function Inspector(p:PanelProps){
  const n=p.world.nodes[(p.view.pinned?p.view.target:p.selected)||'']
  return <div className="scroll"><Target p={p} n={n}/>{n?<Details p={p} n={n} key={n.id}/>:<p className="pad dim">Выберите объект на карте, в тексте или в дереве.</p>}</div>
-}
-export function Sheet(p:PanelProps){
- const n=p.world.nodes[(p.view.pinned?p.view.target:p.selected)||p.view.target||'']
- const sheet=p.world.sheets.find(t=>t.id===p.view.sheet)??p.world.sheets[0]
- const [name,setName]=useState('')
- const keys=sheet?.keys??[]
- const update=(keys:string[])=>sheet&&p.dispatch({type:'sheet',sheet:{...sheet,keys}})
- return <div className="scroll"><Target p={p} n={n}/><div className="props">
- <section><div className="line"><select className="grow" aria-label="Шаблон листа" value={sheet?.id} onChange={e=>p.setView({sheet:e.target.value})}>
- {p.world.sheets.map(x=><option value={x.id} key={x.id}>{x.name}</option>)}</select>
- <button className={p.view.edit?'on':''} onClick={()=>p.setView({edit:!p.view.edit})}>Настроить</button></div>
- {p.view.edit&&<>
- <div className="line"><input className="grow" placeholder="Имя нового шаблона" value={name} onChange={e=>setName(e.target.value)}/>
- <button disabled={!name.trim()} onClick={()=>{const sid=id();if(p.dispatch({type:'sheet',sheet:{name,id:sid,keys:[...keys]}})){p.setView({sheet:sid});setName('')}}}><Plus/></button></div>
- {[...keys,...Object.keys(p.world.schemas).filter(k=>!keys.includes(k))].map((key,i)=><div className="line" key={key}>
- <label className="grow"><input type="checkbox" checked={keys.includes(key)} onChange={()=>update(keys.includes(key)?keys.filter(k=>k!==key):[...keys,key])}/>{key}</label>
- {i>0&&keys.includes(key)&&<button onClick={()=>{const a=[...keys];a.splice(i,1);a.splice(i-1,0,key);update(a)}}><ArrowUp/></button>}
- {i<keys.length-1&&<button onClick={()=>{const a=[...keys];a.splice(i,1);a.splice(i+1,0,key);update(a)}}><ArrowDown/></button>}
- </div>)}
- <small>Поля создаются в Свойствах. Порядок общий для всех листов шаблона.</small></>}
- </section>
- {n&&<section><h3><UserRound/>{n.name}</h3><p>{n.role}</p>
- {n.kind==='person'&&<Health n={n} p={p}/>}<Custom n={n} p={p} keys={keys}/></section>}
- </div></div>
 }

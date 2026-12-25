@@ -1,3 +1,4 @@
+import {blockSchema,validateBlocks,defaultDeck} from '../composition/model'
 import {z} from 'zod'
 import {produce} from 'immer'
 import {canvasSchema,validateCanvas,canPass,makeZone,makeCard} from '../canvas/model'
@@ -24,7 +25,7 @@ const node=z.strictObject({
 const edge=z.strictObject({id:key,from:key,to:key,label:name,directed:z.boolean()})
 const folder=z.strictObject({id:key,name,parent:pointer})
 const link=z.strictObject({id:key,parent:pointer,target:key})
-const sheet=z.strictObject({id:key,name,keys:z.array(field)})
+const sheet=z.strictObject({id:key,name,keys:z.array(field),surface:z.enum(['sheet','deck']).optional(),blocks:z.array(blockSchema).max(512).optional()})
 const schemaKind=z.enum(['string','number','boolean'])
 const world=z.strictObject({nodes:z.record(key,node),edges:z.array(edge),folders:z.array(folder),links:z.array(link),sheets:z.array(sheet),schemas:z.record(field,schemaKind)})
 const optionalKeys=['image','team','party','crop','file','doc','rotation','canvas','archived'] as const
@@ -32,6 +33,7 @@ const command:z.ZodType<Command>=z.lazy(()=>z.discriminatedUnion('type',[
  z.strictObject({type:z.literal('create'),node}),
  z.strictObject({type:z.literal('patch'),id:key,patch:node.omit({id:true,kind:true,address:true}).partial(),clear:z.array(z.enum(optionalKeys)).optional()}),
  z.strictObject({type:z.literal('move'),ids:z.array(key).min(1),to:address,via:key.optional()}),
+ z.strictObject({type:z.literal('value'),id:key,field,value:scalar.nullable()}),
  z.strictObject({type:z.literal('hp'),id:key,delta:z.number()}),
  z.strictObject({type:z.literal('edge'),edge}),z.strictObject({type:z.literal('unlink'),id:key}),
  z.strictObject({type:z.literal('folder'),folder}),z.strictObject({type:z.literal('file'),link}),
@@ -58,7 +60,7 @@ export function entity(kind:Kind,name:string,props:Partial<Entity>={}):Entity{
  return {id:id(),kind,name,role:'',tags:[],description:'',fields:{},visible:false,address:null,hp:10,maxHp:10,size:1,...init,...props}
 }
 export function newProject(w?:World):Project{
- const base=w??{nodes:{},edges:[],folders:[],links:[],schemas:{},sheets:[{id:'general',name:'Общий лист',keys:[]}]}
+ const base=w??{nodes:{},edges:[],folders:[],links:[],schemas:{},sheets:[{id:'general',name:'Общий лист',keys:[]},defaultDeck()]}
  const active=id()
  return {format:1,base,world:base,head:'',ops:[],shots:[],sessions:[],active,branches:[{id:active,name:'Основная',tip:''}],mode:'plan',drafts:{},workspace:{space:'prepare',layouts:{},views:{},selected:'',stars:[],scale:1}}
 }
@@ -116,6 +118,7 @@ export function integrity(w:World){
    }
   }
  }
+ for(const t of w.sheets)validateBlocks(t,w)
  validateCanvas(w)
 }
 function upsert<T extends {id:string}>(arr:T[],entry:T){
@@ -128,6 +131,13 @@ function apply(w:World,c:Command){
   case 'create':check(!w.nodes[c.node.id],'Объект уже есть');w.nodes[c.node.id]=structuredClone(c.node);break
   case 'patch':{
    const obj=target(c.id);Object.assign(obj,c.patch);for(const key of c.clear??[])delete obj[key];break
+  }
+  case 'value':{
+   const n=target(c.id)
+   check(!n.archived&&w.schemas[c.field],'Поле или объект недоступны')
+   if(c.value===null)delete n.fields[c.field]
+   else n.fields[c.field]=c.value
+   break
   }
   case 'hp':{const n=target(c.id);check(n.kind==='person'&&!n.archived);n.hp+=c.delta;check(Number.isFinite(n.hp));break}
   case 'move':{
@@ -167,7 +177,7 @@ function normalize(c:Command):Command{
  const clear=optionalKeys.filter(k=>Object.hasOwn(c.patch,k)&&c.patch[k]===undefined)
  return clear.length?{...c,clear}:c
 }
-const descriptions:Record<Command['type'],string>={create:'Создание',patch:'Свойства',move:'Перемещение',hp:'Здоровье',edge:'Связь',unlink:'Убрать связь',folder:'Папка',file:'Вхождение',unfile:'Убрать вхождение',unfolder:'Убрать папку',sheet:'Шаблон листа',schema:'Поле',batch:'Группа действий'}
+const descriptions:Record<Command['type'],string>={create:'Создание',patch:'Свойства',move:'Перемещение',hp:'Здоровье',edge:'Связь',unlink:'Убрать связь',folder:'Папка',file:'Вхождение',unfile:'Убрать вхождение',unfolder:'Убрать папку',sheet:'Композиция',value:'Значение поля',schema:'Поле',batch:'Группа действий'}
 export function commit(p:Project,input:Command,label?:string,source?:string):Project{
  const c=command.parse(JSON.parse(JSON.stringify(normalize(input))))
  const world=execute(p.world,c)

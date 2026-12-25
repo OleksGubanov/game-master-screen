@@ -134,6 +134,7 @@ test('AC-03,08 · два Полотна, Дерево, Библиотека и �
   await page.evaluate(()=>{const s=window.studio;s.patch(s.project.workspace.selected,{name:'Другое имя'})})
   assert.deepEqual(await cursor(),saved)
   await page.getByText('Взять управление').click()
+  await page.waitForFunction(()=>document.activeElement===document.querySelectorAll('.ex-note .tiptap')[1])
   assert.equal(await notes.first().getAttribute('contenteditable'),'false')
   await page.keyboard.press('Control+z')
   assert.ok((await notes.first().textContent()).includes('Начало '))

@@ -31,23 +31,3 @@ export function Broadcast(p:PanelProps){
   </div>
  </div>
 }
-export function Deck(p:PanelProps){
- const n=p.world.nodes[p.selected],stars=s.project.workspace.stars,ops=s.project.ops
- const take=(k:string)=>{if(p.world.nodes[k]&&!stars.includes(k))s.star(k)}
- return <div className="scroll" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();take(dropped(e))}}>
- <div className="bar wrap"><button onClick={()=>p.open('session')}><FileText/>Сессия</button>
- <button onClick={()=>p.open('audio')}><AudioLines/>Звук</button>
- <button onClick={()=>p.open('show')}><Monitor/>Экран</button>
- <button disabled={!n} onClick={()=>take(n.id)}><Plus/><Star/> На пульт</button>
- <button className="blackout" onClick={s.hide}>Погасить</button></div>
- <div className="pad">
- <div className="line wrap">{stars.map(k=>{const x=p.world.nodes[k];return <div key={k} className="line">
- <button disabled={!x||x.archived} title={!x?'Цель отсутствует':x.name} className={k===n?.id?'on':''} draggable onDragStart={e=>drag(e,k)} onClick={()=>navigate(p,x)}>
- {x&&<Glyph node={x}/>}{x?.name||'Нет цели'}</button>
- <button title="Убрать с пульта" onClick={()=>s.star(k)}>×</button></div>})}</div>
- <div className="line wrap">{Object.values(p.world.nodes).filter(x=>x.kind==='person'&&!x.archived).map(x=>
- <button key={x.id} className={x.id===n?.id?'on':''} onClick={()=>p.select(x.id)}>{x.name} · {x.hp}</button>)}</div>
- {n?.kind==='person'&&<Health n={n} p={p}/>}
- <small>Последние действия · {ops.slice(-3).map(x=>x.label).join(' / ')||'Пока нет'}</small>
- </div></div>
-}

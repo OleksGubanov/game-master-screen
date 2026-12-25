@@ -20,7 +20,7 @@ export function stopAudio(){endSample++;for(const k of tracks.keys())stop(k);s.e
 s.subscribe(()=>{
  for(const [k,t] of tracks)if(s.media(k.slice(1))!==t.url||s.project.world.nodes[k.slice(1)]?.archived)stop(k)
 })
-async function play(id:string,personal:boolean,volume:number,loop:boolean){
+export async function play(id:string,personal:boolean,volume:number,loop:boolean){
  const key=(personal?'p':'r')+id
  try{
   let track=tracks.get(key)

@@ -1,3 +1,4 @@
+import {Sheet,Deck} from "../composition/Builder"
 import {Component, type ReactNode, useEffect, useRef, useState} from 'react'
 import {DockviewReact, type IDockviewPanelProps,type DockviewApi,type IDockviewPanelHeaderProps} from 'dockview-react'
 import {FileText,Network,FolderTree,Images,Map as MapIcon,SlidersHorizontal,TableProperties,PanelsTopLeft,AudioLines,MonitorPlay,LayoutGrid,History,NotebookPen,X,Maximize2,Plus,Columns2,Rows2,ChevronDown} from 'lucide-react'
@@ -6,9 +7,9 @@ import {id} from '../domain/types'
 import {studio,useStudio} from '../studio'
 import {MapEditor,CardEditor} from '../canvas'
 import {NoteEditor,TreeEditor,GraphEditor,LibraryEditor} from '../explore'
-import {Inspector,Sheet} from './properties'
+import {Inspector} from './properties'
 import {Timeline,Session} from './time'
-import {Broadcast,Deck} from './broadcast'
+import {Broadcast} from './broadcast'
 import {Mixer} from './sound'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 

@@ -201,7 +201,7 @@ function DocumentEditor({ docKey, p, note, notes }: { docKey: string; p: PanelPr
         e.target.value = ''
       }}/>
     </div> : <div className="ex-bar ex-muted">Только чтение · синхронизируется
-      <button onClick={() => take(docKey, editor) ? editor.commands.focus() : p.notify('Завершите ввод в активном окне')}>Взять управление</button>
+      <button onClick={() => take(docKey, editor) ? editor.view.focus() : p.notify('Завершите ввод в активном окне')}>Взять управление</button>
     </div>}
     {attr && writing && <div className="ex-bar">
       <input placeholder="Своя подпись" value={attr.label} onChange={e => editor.commands.updateAttributes('entityRef', { label: e.target.value })}/>
