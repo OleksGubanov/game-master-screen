@@ -20,7 +20,7 @@ function Settings({p,b,blocks,change}:Config){
     <label>Подпись<input aria-label="Подпись блока" maxLength={250} defaultValue={b.label??''} placeholder={catalog[b.type]}
       onBlur={e=>{if(e.target.value!==(b.label??''))change({label:e.target.value})}}/></label>
     {!independent.has(b.type)&&<>
-      <label>Источник<select value={b.source??'context'} onChange={e=>change({source:e.target.value as Block['source'],target:undefined})}>
+      <label>Источник<select aria-label="Источник" value={b.source??'context'} onChange={e=>change({source:e.target.value as Block['source'],target:undefined})}>
         {Object.entries(sources).map(([k,v])=><option key={k} value={k}>{v}</option>)}
       </select></label>
       {b.source==='fixed'&&<label>Привязка<select aria-label="Привязать объект" value={b.target??''} onChange={e=>change({target:e.target.value||undefined})}>
@@ -52,10 +52,10 @@ function Settings({p,b,blocks,change}:Config){
       <input type="number" min="1" max="86400" defaultValue={b.limit??(b.type==='timer'?60:b.type==='dice'?20:10)}
         onBlur={e=>change({limit:+e.target.value})}/></label>}
     {b.type==='dice'&&<label>Модификатор<input type="number" defaultValue={b.modifier??0} onBlur={e=>change({modifier:+e.target.value})}/></label>}
-    <label>Контейнер<select value={b.parent??''} onChange={e=>change({parent:e.target.value||undefined})}>
+    <label>Контейнер<select aria-label="Контейнер" value={b.parent??''} onChange={e=>change({parent:e.target.value||undefined})}>
       <option value="">Основной</option>{blocks.filter(x=>x.type==='group'&&!hidden.has(x.id)).map((x,i)=><option key={x.id} value={x.id}>{x.label||'Группа '+(i+1)}</option>)}
     </select></label>
-    <label>Ширина<select value={b.span??1} onChange={e=>change({span:+e.target.value})}>
+    <label>Ширина<select aria-label="Ширина" value={b.span??1} onChange={e=>change({span:+e.target.value})}>
       {[1,2,3,4].map(x=><option key={x} value={x}>{x===4?'Вся строка':x+' кол.'}</option>)}</select></label>
     <label>Мин. высота<select value={b.height??0} onChange={e=>change({height:+e.target.value})}>
       {[0,100,160,240,320,480].map(x=><option key={x} value={x}>{x?x+' px':'По содержимому'}</option>)}</select></label>

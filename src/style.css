@@ -123,3 +123,24 @@ footer [data-save]:not(.hurt){color:var(--accent)}
 .memo{width:100%}
 @container(max-width:225px){.field,.sheet-field .control{grid-template-columns:auto}.props .line,.hp .line{flex-wrap:wrap}.hp input{flex-basis:45px}.frames{grid-template-columns:auto}}
 @media(max-width:1100px){.top{gap:1px;padding:0 4px}.worldname{max-width:12vw!important}nav button{padding:4px 6px}.top .mark{font-size:0;margin:0}.top button{padding:4px}.top nav{font-size:12px}}
+.editor{container:editor / size}
+.editor .scroll :is(button,select,textarea,input){max-width:100%}
+.editor .scroll :is(.line,.bar){flex-wrap:wrap}
+.editor .scroll .bar>.grow{flex:1 1 97px}
+.editor .scroll .bar>button{white-space:normal;overflow-wrap:anywhere}
+.editor .scroll :is(p,label,small,strong,summary){overflow-wrap:anywhere}
+.editor .scroll .line>.grow{flex-basis:54px}
+.editor .scroll .line button{white-space:normal;overflow-wrap:anywhere}
+@container editor (height < 255px) {
+ .ex .ex-lib-tools,.ex .ex-fly,.ex .ex-bar{max-height:80px;flex-shrink:0;overflow:auto}
+ .ex .ex-lib-body,.ex .tiptap{min-height:96px}
+ .scroll .pad,.scroll section{padding:6px}
+}
+@container editor (width < 280px) {
+ .scroll .pad,.scroll section{padding:7px}
+ .scroll .event{flex-wrap:wrap}
+ .scroll .event>.grow{flex-basis:95px}
+ .ex .ex-bar :is(select,button){white-space:normal;overflow-wrap:anywhere}
+}
+nav,.top,footer{min-width:0;overflow:auto;scrollbar-width:thin}
+nav button,.top>button:not(.worldname),footer>button{flex:none}

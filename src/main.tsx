@@ -69,6 +69,21 @@ function Commands(){
  {term&&Object.values(s.project.world.nodes).filter(n=>match(n.name)).map(n=><button key={n.id} onClick={()=>{s.modal('');navigate(s.panel('commands'),n)}}>{n.name}<small>{kinds[n.kind]}</small></button>)}
  </div></div>
 }
+function Workspaces(){
+ const [name,setName]=useState('')
+ const custom=Object.keys(s.project.workspace.layouts).filter(k=>k.startsWith('space-'))
+ return <form className="line wrap" onSubmit={e=>{
+  e.preventDefault()
+  const space='space-'+name.trim()
+  if(!name.trim()||custom.includes(space))return s.notify('Введите уникальное имя')
+  s.saveLayout?.()
+  s.workspace({space,layouts:{...s.project.workspace.layouts,[space]:{}}})
+  s.modal('')
+ }}>
+ <input className="grow" placeholder="Название пространства" value={name} maxLength={40} onChange={e=>setName(e.target.value)}/>
+ <button disabled={!name.trim()}><Plus/>Своя раскладка</button>
+ </form>
+}
 function Overlay(){
  const k=s.overlay
  if(!k)return null
@@ -80,7 +95,7 @@ function Overlay(){
  </div>:<>
  <label className="field">Размер текста<select value={s.project.workspace.scale} onChange={e=>s.workspace({scale:+e.target.value})}>
  {[.9,1,1.1,1.2,1.4].map(x=><option key={x} value={x}>{Math.round(x*100)}%</option>)}</select></label>
- <button onClick={()=>{s.resetLayout?.();s.modal('')}}>Стандартная раскладка текущего пространства</button>
+ <Workspaces/><button onClick={()=>{s.resetLayout?.();s.modal('')}}>Стандартная раскладка текущего пространства</button>
  <p className="dim">Вкладки перетаскиваются к краю или в центр панели. Меню рядом с названием позволяет открыть второй экземпляр. Ctrl+K открывает команды, F10 гасит экран игроков.</p>
  <p className="dim">GMS Consolidation 0.2.0 · GPL-3.0-only · Уведомления в THIRD-PARTY.txt</p></>}
  </div></div>
@@ -110,7 +125,7 @@ function Desktop(){
  <button title="Сохранить · Ctrl+S" onClick={s.save}><Save/></button>
  <button title="Отменить действие мира" disabled={!p.head} onClick={()=>s.change(undo,true)}><Undo2/></button>
  <button title="Повторить действие мира" disabled={p.head===p.branches.find(x=>x.id===p.active)?.tip} onClick={()=>s.change(redo,true)}><Redo2/></button>
- <nav>{Object.entries(spaces).map(([key,name])=><button key={key} className={w.space===key?'active':''} onClick={()=>{
+ <nav>{Object.entries({...spaces,...Object.fromEntries(Object.keys(w.layouts).filter(k=>k.startsWith('space-')).map(k=>[k,k.slice(6)]))}).map(([key,name])=><button key={key} className={w.space===key?'active':''} onClick={()=>{
   if(w.space!==key){s.saveLayout?.();s.workspace({space:key})}
  }}>{name}</button>)}</nav>
  <button title="Добавить редактор" onClick={()=>s.modal('editors')}><PanelTopOpen/></button>

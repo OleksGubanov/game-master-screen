@@ -30,6 +30,7 @@ function add(api:DockviewApi,e:Editor,ref?:string,dir:Direction='within',width?:
   ...(ref?{position:{referencePanel:ref,direction:dir}}:{})}).id
 }
 function layout(api:DockviewApi,space:string){
+ if(space.startsWith('space-')){add(api,'deck');return}
  const w=Math.max(860,api.width||window.innerWidth),h=Math.max(540,api.height||window.innerHeight)
  const center=add(api,space==='prepare'?'note':space==='play'?'map':space==='world'?'graph':'history')
  const bottom=add(api,space==='prepare'||space==='world'?'library':space==='play'?'deck':'session',center,'below',undefined,Math.floor(h*(space==='play'?.28:.32)))
@@ -107,7 +108,7 @@ export function Workbench({space}:{space:string}){
   }
   studio.saveLayout=save
   studio.resetLayout=()=>{
-   stopped=true;const layouts={...studio.project.workspace.layouts};delete layouts[space];studio.workspace({layouts});reset(x=>x+1)
+   stopped=true;const layouts={...studio.project.workspace.layouts};if(space.startsWith('space-'))layouts[space]={};else delete layouts[space];studio.workspace({layouts});reset(x=>x+1)
   }
   const sub=api.onDidLayoutChange(save)
   ref.current=()=>{stopped=true;sub.dispose();if(studio.saveLayout===save){studio.saveLayout=undefined;studio.openPanel=undefined}}

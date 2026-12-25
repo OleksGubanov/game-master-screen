@@ -54,3 +54,19 @@
 @container (max-width:390px) {
  .gms-canvas .cv-panel {position:absolute; inset:0 0 0 auto; width:214px; box-shadow:-6px 0 15px #0005}
 }
+/* A narrow editor still has a live board. The shelf must not intercept gestures. */
+.gms-canvas{container-type:size;overflow:auto}
+.gms-canvas .cv-work{min-height:112px;flex-shrink:0}
+.gms-canvas .cv-bar{min-height:32px}
+.gms-canvas .cv-panel{overscroll-behavior:contain}
+.gms-canvas .cv-panel .cv-row{flex-wrap:wrap}
+.gms-canvas .cv-panel .cv-row>label{flex-basis:62px}
+@container (width < 470px) {
+ .gms-canvas .cv-work{display:grid;grid-template-columns:38px minmax(0,1fr);grid-template-rows:minmax(106px,1fr) auto;min-height:234px}
+ .gms-canvas .cv-work:not(:has(.cv-panel)){min-height:106px}
+ .gms-canvas .cv-panel{position:static;grid-column:1/-1;width:100%;height:min(41cqh,270px);min-height:110px;box-shadow:none;border:0;border-top:1px solid var(--line)}
+ .gms-canvas .cv-board{grid-column:2}
+ .gms-canvas .cv-board:first-child{grid-column:1/-1}
+ .gms-canvas .cv-shelf{grid-column:1;grid-row:1}
+ .gms-canvas .cv-bar>select{min-width:60px}
+}

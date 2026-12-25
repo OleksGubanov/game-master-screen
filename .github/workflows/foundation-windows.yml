@@ -51,6 +51,8 @@ jobs:
           $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip[0].FullName).Hash.ToLowerInvariant()
           "sha=$sha" >> $env:GITHUB_OUTPUT
           node tests/smoke.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/vertical.cjs
 
       - name: Upload the tested ZIP without a second archive
         id: upload
