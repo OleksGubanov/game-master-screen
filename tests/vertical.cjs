@@ -9,7 +9,7 @@ const create=async(p,kind,name)=>{
  await button(d,'Создать')
 }
 const panel=(p,type)=>p.locator('[data-editor='+type+']:visible').first()
-const tab=(p,k)=>p.locator('[data-tab='+k+']:visible').first().click()
+const {pin:tab,menu,choose}=require('./docks.cjs')
 const add=(root,type)=>root.locator('[data-add='+type+']').click()
 const blank=async(root,name)=>{
  await root.getByTitle('Настроить',{exact:true}).click()
@@ -34,8 +34,7 @@ run(async({app,page:p,errors},restart)=>{
  await add(sheet,'identity');await add(sheet,'health')
  await button(sheet,'Готово')
  await sheet.getByTitle('Закрепить',{exact:true}).click()
- await p.locator('[data-tab=sheet] button').first().click()
- await p.getByRole('menuitem',{name:/Ещё экземпляр справа/}).click()
+ await menu(p,p.locator('[data-editor=sheet]').first(),'Разделить горизонтально')
  const second=p.locator('[data-editor=sheet]:visible').last()
  await second.getByTitle('Следовать выбору',{exact:true}).waitFor()
  a.equal(await second.locator('[aria-label="Шаблон листа"] option:checked').textContent(),'Мой лист')
@@ -48,9 +47,7 @@ run(async({app,page:p,errors},restart)=>{
  await map.locator('.cv-option').filter({hasText:'Лира'}).click()
  const hero=Object.values((await saved(p)).world.nodes).find(n=>n.name==='Лира')
  a.ok(hero.address?.zone)
- await p.locator('[data-tab=library] button').first().click()
- await p.getByRole('menuitem',{name:'Добавить вкладку'}).click()
- await p.locator('[data-choice=deck]').click()
+ await choose(p,panel(p,'library'),'deck')
  const deck=panel(p,'deck')
  await blank(deck,'Мой пульт')
  await add(deck,'health')
@@ -72,13 +69,7 @@ run(async({app,page:p,errors},restart)=>{
   await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
   a.ok(await p.locator('.cb').evaluateAll(els=>els.every(el=>el.clientWidth>0&&el.scrollWidth<=el.clientWidth+1)))
  }
- // Reorder two actual tabs via Dockview drag.
- const drag=p.locator('[data-tab=deck] span').first()
- const target=p.locator('[data-tab=library] span').first()
- const box=await target.boundingBox()
- await drag.hover();await p.mouse.down()
- await p.mouse.move(box.x+3,box.y+5,{steps:20});await p.mouse.up()
- await tab(p,'deck')
+ // Dock movement is exercised in workspace.cjs.
  await create(p,'Карточка','Объявление')
  const card=panel(p,'card')
  await button(card,'Доступ')

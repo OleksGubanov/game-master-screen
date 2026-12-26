@@ -1,9 +1,8 @@
-import type {DockviewApi,IDockviewPanel} from 'dockview-react'
+import {DockCore, single, validate, type Area, type Layout, type Side} from 'spatialdock/core'
+import {DockRenderer, type Content} from 'spatialdock/renderer'
 import {id} from '../domain/types'
-import type {View} from '../panel'
 import {studio as s} from '../studio'
-import {available,type Add,type Registry,type Scope,type Seed,type PickRequest,type Anchor,type Place} from './contract'
-import {restore,copyViews,type StoredLayout} from './layout'
+import {available,type Registry,type Scope,type Seed} from './contract'
 
 interface Options {
  registry:Registry
@@ -13,220 +12,236 @@ interface Options {
  parents:string[]
  seed?:Seed
 }
+export interface Slot {node:HTMLElement;instanceId:string;areaId:string;pid:string;editor:string}
+const pid=(areaId:string,type:string)=>areaId+'_'+type
 const mounts=new Set<DockAdapter>()
 const saveAll=()=>{for(const m of mounts)m.save()}
-export const anchor=(el:Element):Anchor=>el.getBoundingClientRect()
+const prefix='gms.spatialdock.04.'
+export const defaults={theme:'dark' as 'dark'|'light',algorithm:'proportional' as 'proportional'|'sequential',
+ gutter:5,radius:5,collapse:true,hint:true,external:false}
+function readPreferences(){
+ try{
+  const raw=JSON.parse(localStorage.getItem(prefix+'appearance')||'{}')
+  if(Object.keys(defaults).every(k=>typeof raw[k]===typeof defaults[k as keyof typeof defaults])&&
+     ['dark','light'].includes(raw.theme)&&['proportional','sequential'].includes(raw.algorithm))return raw as typeof defaults
+ }catch{}
+ return defaults
+}
+export let preferences=readPreferences()
+const appearance=()=>({sizes:{gutter:preferences.gutter,radius:preferences.radius,notchDepth:28,strip:33},
+ cornerStyle:preferences.external?'external' as const:'integrated' as const})
+export function configure(patch:Partial<typeof defaults>){
+ preferences={...preferences,...patch}
+ for(const {renderer:r} of mounts){
+  r.setTheme(preferences.theme)
+  r.setAlgorithm(preferences.algorithm)
+  r.setAppearance(appearance())
+  r.setShowCollapse(preferences.collapse)
+  r.setShowResizeHint(preferences.hint)
+ }
+ try{localStorage.setItem(prefix+'appearance',JSON.stringify(preferences))}catch(e){s.error(e)}
+}
 
-export class DockAdapter{
- api!:DockviewApi
+export const dragging=()=>[...mounts].some(m=>m.renderer.isDragging)
+export function geometry(action:'undo'|'redo'){
+ const active=[...mounts].find(m=>m.active&&m.renderer.root.isConnected)
+ if(active&&!dragging())active.renderer.run({type:action})
+ else if(!active)s.notify('Наведите указатель на нужное пространство')
+}
+
+// Seed with public Core commands. Former inactive tabs become selector pins.
+function initial({seed}:Options,el:HTMLElement){
+ let core:DockCore|undefined
+ const width=Math.max(220,el.clientWidth||800),height=Math.max(110,el.clientHeight||480)
+ seed?.({width,height},(type,ref,dir='within',w,h)=>{
+  if(!core||!ref){
+   const first=single(width,height,id())
+   first.areas[0].content=type
+   core=new DockCore(first)
+   return first.areas[0].id
+  }
+  if(dir!=='within'){
+   const side:Side=dir==='below'?'bottom':dir==='above'?'top':dir
+   const r=core.layout.areas.find(a=>a.id===ref)!.rect
+   const at=w?(side==='left'?r.left+w:r.right-w):h?(side==='top'?r.top+h:r.bottom-h):undefined
+   const cmd={type:'split' as const,id:ref,side,newId:id(),content:type}
+   if(core.execute({...cmd,at}).ok||core.execute(cmd).ok)return cmd.newId
+  }
+  const current=core.layout.areas.find(a=>a.id===ref)!.content
+  for(const content of [current,type])if(content)core.execute({type:'pin',id:ref,content,pinned:true})
+  return ref
+ })
+ return core?.layout??single(width,height,id())
+}
+
+function restore(raw:string,allowed:Set<string>){
+ const layout:Layout=JSON.parse(raw)
+ validate(layout)
+ const seen=new Set<string>()
+ function visit(tree:Layout){
+  for(const a of tree.areas){
+   if(seen.size>=512||seen.has(a.id)||!/^[-a-zA-Z0-9_]{1,64}$/.test(a.id)||
+     (a.content!==null&&!allowed.has(a.content))||a.pins.some(t=>!allowed.has(t)))throw Error('Неизвестная панель')
+   seen.add(a.id)
+   if(a.child)visit(a.child)
+  }
+ }
+ visit(layout)
+ return layout
+}
+
+export class DockAdapter {
  readonly generation=s.generation
- readonly options:Options
+ readonly slots=new Map<HTMLElement,Slot>()
  readonly items
+ readonly key:string
  readonly allowed
- folded=new Set<string>()
- private dispose?:()=>void
- private active=false
+ renderer!:DockRenderer
+ active:string|null=null
+ private off?:()=>void
  private pending=0
- refresh=()=>{}
- picker:(request:PickRequest)=>void=()=>{}
- constructor(opts:Options){
-  this.options=opts
-  this.items=available(opts.registry,opts.scope,2+opts.parents.length)
+ private saved=''
+ private lastArea?:string
+ private copy?:Area
+ constructor(readonly options:Options,readonly refresh:()=>void){
+  this.items=available(options.registry,options.scope,2+options.parents.length)
   this.allowed=new Set(this.items.map(d=>d.id))
+  this.key=prefix+JSON.stringify([s.info!.id,options.space,options.parents.at(-1),options.slot])
  }
- get owner(){return this.options.parents.at(-1)}
- get value(){
-  const {space,slot}=this.options,w=s.project.workspace
-  return this.owner?w.views[this.owner]?.docks?.[slot]:w.layouts[space]
- }
- private write(data:StoredLayout){
-  const {space,slot}=this.options,w=s.project.workspace
-  if(this.owner)s.view(this.owner,{docks:{...w.views[this.owner]?.docks,[slot]:data}})
-  else s.workspace({layouts:{...w.layouts,[space]:data}})
- }
- private current(){
-  return this.active&&this.generation===s.generation&&s.project.workspace.space===this.options.space
- }
+ private current(){return this.generation===s.generation&&s.project.workspace.space===this.options.space}
  save=()=>{
-  if(!this.current()||!this.api.width||!this.api.height)return
-  const data:StoredLayout={...this.api.toJSON(),version:3,folded:[...this.folded]}
-  if(JSON.stringify(data)!==JSON.stringify(this.value))this.write(data)
+  if(!this.current())return
+  const data=this.renderer.core.serialize()
+  if(data===this.saved)return
+  try{localStorage.setItem(this.key,data);this.saved=data}catch(e){s.error(e)}
  }
  private schedule=()=>{
-  if(!this.current()||this.pending)return
-  this.pending=requestAnimationFrame(()=>{
-    this.pending=0
-    if(this.current()){this.save();this.refresh()}
-  })
+  if(!this.pending)this.pending=requestAnimationFrame(()=>{this.pending=0;this.save()})
  }
- start(api:DockviewApi){
-  this.stop()
-  this.api=api
-  const {registry,parents,seed}=this.options
-  let loaded=false
+ start(el:HTMLElement){
+  let core:DockCore|undefined
   try{
-   const data=restore(this.value,this.allowed,parents)
-   if(data){
-    for(const panel of Object.values(data.panels)){
-      const entry=registry.get(panel.params!.editor)!
-      panel.title=entry.name
-      const key=panel.params!.instance
-      this.initialize(key,entry.id,s.project.workspace.views[key]??{})
-    }
-    api.fromJSON(data)
-    this.folded=new Set(data.folded)
-    loaded=true
-   }
-  }catch(error){
-   api.clear()
-   s.notify('Недоступная раскладка. Восстановлены начальные панели. '+String(error))
+   const raw=localStorage.getItem(this.key)
+   if(raw){core=new DockCore(restore(raw,this.allowed));this.saved=raw}
+  }catch{
+   s.notify('Раскладка недоступна. Восстановлен исходный вид пространства.')
   }
-  if(!loaded){
-    if(seed)seed(api,this.add)
-    else this.add('blank')
+  core??=new DockCore(initial(this.options,el))
+  const contents:Content[]=this.items.map(({id:editor,name,category,state})=>({
+   id:editor,name,category,
+   icon:doc=>{
+    const icon=doc.getElementById('gms-symbol-'+editor)!.cloneNode(true) as Element
+    icon.removeAttribute('id')
+    return icon
+   },
+   create:({doc,areaId,instanceId})=>{
+    const node=doc.createElement('div')
+    node.className='sd-slot'
+    const key=pid(areaId,editor)
+    const from=this.copy?.content===editor?s.project.workspace.views[pid(this.copy.id,editor)]:undefined
+    const view=s.project.workspace.views[key]??from
+    if(view||editor==='clock')s.view(key,state.restore({...state.initial(),...structuredClone(view)}))
+    this.slots.set(node,{node,areaId,instanceId,pid:key,editor})
+    this.refresh()
+    return node
+   },
+   dispose:node=>{this.slots.delete(node);if(mounts.has(this))this.refresh()}
+  }))
+  this.renderer=new DockRenderer(el,core,{
+    contents,theme:preferences.theme,algorithm:preferences.algorithm,appearance:appearance(),
+    showCollapse:preferences.collapse,showResizeHint:preferences.hint,resizeModifier:'Shift',
+    palette:{search:true,layout:'columns',width:this.options.scope==='desk'?780:460},
+    openWindow:false,canCommand:action=>!['detach','copy','newWindow','attach'].includes(action),
+    onSplit:source=>{
+      this.copy=source
+      queueMicrotask(()=>{this.copy=undefined})
+      return source.content
+    },
+    onError:reason=>console.warn('SpatialDock',reason)
+  })
+  const onActive=(event:Event)=>{
+    const root=event.target as Element
+    if(root!==this.renderer.root&&!this.renderer.root.contains(root))return
+    // Native children bubble here. Embedded workspaces stop at their own host.
+    event.stopPropagation()
+    this.active=(event as CustomEvent).detail.id
+    if(this.active&&root===this.renderer.root)this.lastArea=this.active
   }
-  for(const group of api.groups){
-   if(this.folded.has(group.id)&&group.api.isVisible)group.api.setVisible(false)
-  }
-  this.active=true
+  this.renderer.root.addEventListener('sd:active',onActive)
+  const unsubscribe=core.subscribe(this.schedule)
+  this.off=()=>{unsubscribe();this.renderer.root.removeEventListener('sd:active',onActive)}
   mounts.add(this)
-  if(!this.owner){
-    s.openPanel=this.open
-    s.saveLayout=saveAll
-    s.resetLayout=this.reset
+  if(!this.options.parents.length){
+   s.openPanel=this.open;s.saveLayout=saveAll;s.resetLayout=this.reset
   }
-  const changed=api.onDidLayoutChange(this.schedule)
-  const maximized=api.onDidMaximizedGroupChange(this.schedule)
-  const removed=api.onDidRemoveGroup(g=>{this.folded.delete(g.id);this.schedule()})
-  this.dispose=()=>{changed.dispose();maximized.dispose();removed.dispose()}
-  this.schedule()
-  this.refresh()
+  this.save()
  }
  stop(){
-  if(!this.active)return
-  this.active=false
-  this.dispose?.();cancelAnimationFrame(this.pending);this.pending=0
+  this.save()
   mounts.delete(this)
+  this.off?.()
+  cancelAnimationFrame(this.pending)
+  this.pending=0
   if(s.openPanel===this.open){s.openPanel=undefined;s.saveLayout=undefined;s.resetLayout=undefined}
+  this.renderer.destroy()
  }
  reset=()=>{
-  this.folded.clear()
-  this.api.clear()
-  if(this.options.seed)this.options.seed(this.api,this.add)
-  else this.add('blank')
-  this.save();this.refresh()
+  const result=this.renderer.core.load(JSON.stringify(initial(this.options,this.renderer.root)))
+  if(!result.ok)s.notify(result.reason)
+  else this.save()
  }
- private initialize(pid:string,type:string,state:View){
-  const spec=this.options.registry.get(type)!
-  const view=spec.state.restore({...spec.state.initial(),...state})
-  if(Object.keys(view).length)s.view(pid,view)
- }
- add:Add=(type,ref,dir='within',w,h,inactive=false,initial={})=>{
-   return this.place(type,id(),ref,dir,w,h,inactive,initial)
- }
- private place(type:string,instance:string,ref?:string,dir:Parameters<Add>[2]='within',w?:number,h?:number,inactive=false,initial?:View){
-   if(!this.allowed.has(type))throw Error('Недопустимый тип панели')
-   if(this.api.panels.length>=128){s.notify('В одной области допустимо до 128 вкладок');return ''}
-   const {name,size}=this.options.registry.get(type)!
-   if(!ref&&this.folded.size&&this.folded.size===this.api.groups.length)this.unfold([...this.folded].at(-1)!)
-   if(initial)this.initialize(instance,type,initial)
-   if(this.api.hasMaximizedGroup()&&dir!=='within')this.api.exitMaximizedGroup()
-   const proportional=size.mode==='proportional'||size.mode==='stretch'
-   const frame=id()
-   const result=this.api.addPanel({id:frame,component:'panel',params:{editor:type,instance},title:name,inactive,
-     minimumWidth:size.min[0],minimumHeight:size.min[1],
-     initialWidth:w??(!proportional&&['left','right'].includes(dir)?size.prefer[0]:undefined),
-     initialHeight:h??(!proportional&&['above','below'].includes(dir)?size.prefer[1]:undefined),
-     ...(ref?{position:{referencePanel:ref,direction:dir}}:{})})
-   this.schedule()
-   return result.id
- }
- replace=(frame:string,type:string,initial:View={})=>{
-  const panel=this.api.getPanel(frame)
-  if(!panel||!this.allowed.has(type))return
-  const entry=this.options.registry.get(type)!,instance=id()
-  this.initialize(instance,type,initial)
-  panel.api.updateParameters({editor:type,instance})
-  panel.api.setTitle(entry.name)
-  panel.api.setConstraints({minimumWidth:entry.size.min[0],minimumHeight:entry.size.min[1]})
-  panel.api.setActive()
-  this.schedule()
- }
- duplicate=(frame:string,dir:'right'|'below'|'within')=>{
-   const params=this.api.getPanel(frame)?.params
-   if(!params)return
-   try{
-    saveAll()
-    const w=s.project.workspace
-    const {instance,copied}=copyViews(params.instance,w.views,(kind,v)=>this.options.registry.get(kind)!.state.save(v),params.editor)
-    s.workspace({views:{...w.views,...copied}})
-    this.place(params.editor,instance,frame,dir)
-   }catch(e){s.error(e)}
+ nest=(areaId:string)=>{
+  const root=this.renderer.core.layout
+  const child=single(640,380,id())
+  child.areas[0].content='blank'
+  function insert(a:Area):boolean{
+   if(a.id===areaId){a.child=child;return true}
+   return !!a.child?.areas.some(insert)
+  }
+  const owner=root.areas.find(insert)
+  if(owner)this.renderer.run({type:'nest',id:owner.id,layout:owner.child!})
  }
  open=(type:string,target?:string,fresh=false)=>{
-   if(!this.allowed.has(type))return
-   const found=!fresh&&this.api.panels.find(p=>{
-    const view=s.project.workspace.views[p.params?.instance]
-    return p.params?.editor===type&&(!target||!view?.pinned||view.target===target)
-   })
-   if(found){
-    this.reveal(found)
-    if(target)s.view(found.params!.instance,{target})
-    found.api.setActive()
-    return
+  if(!this.allowed.has(type)||!this.current())return
+  const r=this.renderer
+  if(r.core.mode)r.run({type:'exit'})
+  const areas=r.core.layout.areas
+  const fits=(a:Area)=>{
+   const v=s.project.workspace.views[pid(a.id,type)]
+   return !a.child&&(!target||!v?.pinned||v.target===target)
+  }
+  const found=!fresh&&(areas.find(a=>fits(a)&&a.content===type)??areas.find(a=>fits(a)&&a.pins.includes(type)))
+  let frame:string
+  if(found){
+   if(found.collapsed)r.run({type:'restore',id:found.id})
+   if(found.content!==type&&!r.run({type:'replaceContentReference',id:found.id,content:type}).ok)return
+   frame=found.id
+  }else{
+   const blank=areas.find(a=>!a.child&&!a.collapsed&&(!a.content||a.content==='blank'))
+   if(blank){
+    frame=blank.id
+    if(!r.run({type:'replaceContentReference',id:frame,content:type}).ok)return
+   }else{
+    const weight=({rect:t}:Area)=>(t.right-t.left)*(t.bottom-t.top)
+    const sorted=areas.filter(a=>!a.collapsed).sort((a,b)=>weight(b)-weight(a))
+    const current=sorted.find(a=>a.id===this.lastArea)
+    if(current&&fresh)sorted.unshift(current)
+    frame=id()
+    for(const a of sorted){
+     const {left,right,top,bottom}=a.rect
+     const sides:Side[]=right-left>bottom-top||type==='show'?['right','bottom']:['bottom','right']
+     for(const side of sides){
+      const cmd={type:'split' as const,id:a.id,side,newId:frame,content:type}
+      // Explicit app requests specify the editor. onSplit applies only to UI gestures.
+      if(r.core.preview(cmd).ok&&r.core.execute(cmd).ok){
+       if(target)s.view(pid(frame,type),{target})
+       return
+      }
+     }
+    }
+    return s.notify('Нет места для нового дока. Разверните область или выберите редактор в палитре.')
    }
-   const active=this.api.activePanel
-   if(active&&this.folded.has(active.group.id))this.reveal(active)
-   if(active?.params?.editor==='blank'&&!fresh)return this.replace(active.id,type,target?{target}:{})
-   const source=active&&this.options.registry.get(active.params?.editor)
-   const dest=this.options.registry.get(type)!
-   const work=!fresh&&source?.commands.includes('keep-open')?this.api.panels.find(p=>this.options.registry.get(p.params?.editor)?.commands.includes('document')):active
-   const side=!fresh&&(dest.commands.includes('side')||!!active&&!work)
-   this.add(type,work?.id??active?.id,side?'right':'within',side?320:undefined,undefined,false,target?{target}:{})
- }
- pick=(frame:string|undefined,mode:Place,rect:Anchor)=>{
-  this.picker({rect,label:mode==='replace'?'Выберите содержимое':'Добавить редактор',choose:key=>{
-    if(!this.current())return
-    if(frame&&mode==='replace')this.replace(frame,key)
-    else this.add(key,frame,mode==='replace'?'within':mode)
-  }})
- }
- private reveal(panel:IDockviewPanel){
-   if(this.api.hasMaximizedGroup()&&!panel.api.isMaximized())this.api.exitMaximizedGroup()
-   if(this.folded.has(panel.group.id))this.unfold(panel.group.id)
- }
- fold=(frame:string)=>{
-   const panel=this.api.getPanel(frame)
-   if(!panel)return
-   if(this.api.hasMaximizedGroup())this.api.exitMaximizedGroup()
-   const g=panel.group
-   if(this.folded.has(g.id))return
-   this.folded.add(g.id)
-   g.api.setVisible(false)
-   const other=this.api.groups.find(x=>!this.folded.has(x.id))
-   other?.activePanel?.api.setActive()
-   this.refresh();this.schedule()
- }
- unfold=(group:string)=>{
-   if(this.api.hasMaximizedGroup())this.api.exitMaximizedGroup()
-   const g=this.api.getGroup(group)
-   this.folded.delete(group)
-   if(g){g.api.setVisible(true);g.activePanel?.api.setActive()}
-   this.refresh();this.schedule()
- }
- zoom=(frame:string)=>{
-   const panel=this.api.getPanel(frame)
-   if(!panel)return
-   if(this.api.hasMaximizedGroup())this.api.exitMaximizedGroup()
-   else {panel.api.setActive();this.api.maximizeGroup(panel)}
-   this.refresh()
- }
- close=(frame:string)=>{
-   const panel=this.api.getPanel(frame)
-   if(!panel)return
-   if(this.api.hasMaximizedGroup())this.api.exitMaximizedGroup()
-   panel.api.close()
-   if(!this.api.panels.length)this.add('blank')
-   this.schedule()
+  }
+  if(target)s.view(pid(frame,type),{target})
  }
 }

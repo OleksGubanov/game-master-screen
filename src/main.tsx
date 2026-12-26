@@ -1,6 +1,10 @@
 import {operations,invoke} from './actions'
 import '@fontsource-variable/golos-text'
-import 'dockview-react/dist/styles/dockview.css'
+import 'spatialdock/themes/base.css'
+import 'spatialdock/themes/light.css'
+import 'spatialdock/themes/dark.css'
+import {DockSettings} from './workspace/Settings'
+import {geometry,dragging} from './workspace/adapter'
 import './style.css'
 import {useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -18,7 +22,7 @@ function Logo(){return <span className="mark"><Layers3/>GMS</span>}
 function Files(){
  const [name,setName]=useState('')
  return <div className="file-screen">
-  {!s.info&&<div className="intro"><Logo/><h1>Миры и приключения</h1><p>Локальная студия мастера · Consolidation</p></div>}
+  {!s.info&&<div className="intro"><Logo/><h1>Миры и приключения</h1><p>Локальная студия мастера · SpatialDock</p></div>}
   <form className="line" onSubmit={e=>{e.preventDefault();if(name.trim())s.createProject(name)}}>
    <input className="grow" value={name} onChange={e=>setName(e.target.value)} placeholder="Название мира" maxLength={170}/>
    <button className="primary" disabled={!name.trim()}><Plus/>Создать мир</button>
@@ -89,9 +93,9 @@ function Overlay(){
  {k==='files'?<Files/>:k==='create'?<Create/>:k==='commands'?<Commands/>:<>
  <label className="field">Размер текста<select value={s.project.workspace.scale} onChange={e=>s.workspace({scale:+e.target.value})}>
  {[.9,1,1.1,1.2,1.4].map(x=><option key={x} value={x}>{Math.round(x*100)}%</option>)}</select></label>
- <Workspaces/><button onClick={()=>{s.resetLayout?.();s.modal('')}}>Стандартная раскладка текущего пространства</button>
- <p className="dim">Вкладки перетаскиваются к краю или в центр панели. Меню рядом с названием позволяет открыть второй экземпляр. Ctrl+K открывает команды, F10 гасит экран игроков.</p>
- <p className="dim">GMS Consolidation 0.3.0 · GPL-3.0-only · Уведомления в THIRD-PARTY.txt</p></>}
+ <DockSettings/><Workspaces/><button onClick={()=>{s.resetLayout?.();s.modal('')}}>Стандартная раскладка текущего пространства</button>
+ <p className="dim">Заголовок открывает палитру. Перетаскивайте док за точки, делите за уголок. Shift меняет алгоритм сжатия. Ctrl+Alt+Z и Ctrl+Alt+Y отменяют и повторяют изменения раскладки под курсором. Ctrl+K открывает команды, F10 гасит экран игроков.</p>
+ <p className="dim">GMS SpatialDock 0.4.0 · GPL-3.0-only · Уведомления в THIRD-PARTY.txt</p></>}
  </div></div>
 }
 function Desktop(){
@@ -100,8 +104,18 @@ function Desktop(){
   function shortcut(e:KeyboardEvent){
    if(e.isComposing)return
    if(e.key==='F10'){e.preventDefault();invoke('hide');return}
+   if(dragging()){
+    if(e.key==='Escape'||e.key==='Shift')return
+    if(e.ctrlKey||e.metaKey){e.preventDefault();e.stopPropagation()}
+    return
+   }
    if(e.key==='Escape'&&s.overlay){s.modal('');return}
    if(!(e.ctrlKey||e.metaKey)||s.busy)return
+   if(e.altKey&&['KeyZ','KeyY'].includes(e.code)){
+    e.preventDefault();e.stopPropagation()
+    if(!s.overlay&&!e.repeat)geometry(e.code==='KeyY'||e.shiftKey?'redo':'undo')
+    return
+   }
    if(e.code==='KeyK'){e.preventDefault();s.modal('commands');return}
    if(e.code==='KeyS'){e.preventDefault();invoke('save');return}
    const typing=(e.target as Element)?.closest?.('input,textarea,[contenteditable=true]')

@@ -27,6 +27,7 @@ export function BlockSet({p,blocks,render}:{p:PanelProps;blocks:Block[];render:(
        onChange={e=>setView({subset:e.target.checked?[...items,b.id]:items.filter((k:string)=>k!==b.id)})}/>{b.label||b.field||catalog[b.type]}</label>)}
     </div>
    </Scroll>:<>
+    <Button className="block-config" title="Состав панели" onClick={()=>setView({config:true})}><SlidersHorizontal/>{v.caption||'Состав панели'}</Button>
     {chosen&&!chosen.length?<div className="ui-empty"><Button onClick={()=>setView({config:true})}><SlidersHorizontal/>Выбрать блоки</Button></div>:render(chosen)}
    </>}
  </div>

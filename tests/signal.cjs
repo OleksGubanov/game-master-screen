@@ -14,7 +14,7 @@ run(async({page:p,errors})=>{
  await p.getByPlaceholder('Название мира').fill('Проверка сигнала')
  await p.getByText('Создать мир',{exact:true}).click()
  await p.locator('nav').getByText('Проведение').click()
- await p.locator('[data-tab=audio]').first().click()
+ await p.locator('[data-action=select][data-content=audio]').first().click()
  const mixer=p.locator('[data-editor=audio]:visible').first()
  await mixer.locator('[type=file]').setInputFiles([sample(330),sample(440)])
  await mixer.locator('meter').nth(1).waitFor()

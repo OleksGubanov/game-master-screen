@@ -15,7 +15,7 @@ run(async({page:p,app,errors})=>{
  await screen('03-preview')
  await p.locator('nav').getByText('Мир').click()
  await screen('04-world')
- await p.locator('[data-tab=card]').first().click()
+ await p.locator('[data-action=select][data-content=card]').first().click()
  await screen('05-cards')
  await p.locator('nav').getByText('История').click()
  await screen('06-history')

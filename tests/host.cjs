@@ -42,7 +42,9 @@ if (!process.versions.electron) {
       }
       throw Error('Не дождались ' + expression)
     }
-    assert.equal(app.getPath('userData'),join(root,'GMS-Consolidation-03'))
+    assert.equal(app.getPath('userData'),join(root,'GMS-SpatialDock-04'))
+    assert.equal(await js("window.open('about:blank')===null"),true)
+    assert.equal(BrowserWindow.getAllWindows().length,1)
     assert.deepEqual(await js('[typeof require, typeof process, location.href,window.isSecureContext]'),
       ['undefined','undefined','gms://master/index.html',true])
     assert.deepEqual(await js('host.list()'),[])

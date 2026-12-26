@@ -1,8 +1,8 @@
-name: GMS Consolidation Windows x64
+name: GMS SpatialDock Windows x64
 
 on:
   push:
-    branches: [experiment/consolidation]
+    branches: [experiment/spatialdock]
 
 permissions:
   contents: read
@@ -41,7 +41,7 @@ jobs:
       - name: Extract the portable ZIP and restart GMS.exe with the same profile
         id: portable
         run: |
-          $zip = @(Get-ChildItem artifacts/GMS-Consolidation-*-win-x64.zip -File)
+          $zip = @(Get-ChildItem artifacts/GMS-SpatialDock-*-win-x64.zip -File)
           if ($zip.Count -ne 1) { throw 'Expected one portable ZIP' }
           $dir = Join-Path $env:RUNNER_TEMP 'Мастер GMS'
           Expand-Archive -LiteralPath $zip[0].FullName -DestinationPath $dir
@@ -60,7 +60,7 @@ jobs:
         id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: artifacts/GMS-Consolidation-*-win-x64.zip
+          path: artifacts/GMS-SpatialDock-*-win-x64.zip
           archive: false
           if-no-files-found: error
 
@@ -71,7 +71,7 @@ jobs:
           DOWNLOAD: ${{ steps.upload.outputs.artifact-url }}
         run: |
           if (!$env:EXPECTED -or $env:EXPECTED -ne $env:UPLOADED) { throw 'Artifact digest mismatch' }
-          "### [Скачать GMS Consolidation для Windows x64]($env:DOWNLOAD)" >> $env:GITHUB_STEP_SUMMARY
+          "### [Скачать GMS SpatialDock для Windows x64]($env:DOWNLOAD)" >> $env:GITHUB_STEP_SUMMARY
           "Распакуйте весь архив и запустите **GMS.exe**. Для своего мира выберите «Импорт проекта»." >> $env:GITHUB_STEP_SUMMARY
           "" >> $env:GITHUB_STEP_SUMMARY
           "SHA-256 · $env:EXPECTED" >> $env:GITHUB_STEP_SUMMARY

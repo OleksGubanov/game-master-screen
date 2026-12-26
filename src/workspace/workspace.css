@@ -5,7 +5,7 @@
 }
 .ui-scroll,.ui-empty,.dock-root,.clock-host{min-width:0;min-height:0;width:100%;height:100%}
 .ui-scroll,.ui-empty,.clock-host{overflow:auto;overscroll-behavior:contain}
-.ui-tools,.ws-actions,.dock-rail,.pick-row,.pick-hint{display:flex;align-items:center;gap:var(--gap);min-width:0}
+.ui-tools,.pick-row,.pick-hint{display:flex;align-items:center;gap:var(--gap);min-width:0}
 .ui-tools{flex-wrap:wrap}
 .ui-list,.ui-group{display:grid;gap:var(--gap);min-width:0}
 .ui-group,.ui-tile{border:1px solid var(--line);border-radius:var(--radius);padding:var(--gutter)}
@@ -24,38 +24,14 @@
 }
 @container editor (height < 120px){.ui-empty h3{display:none}.ui-empty{flex-direction:row;flex-wrap:wrap}}
 .dock-root{display:flex;flex-direction:column;overflow:hidden;isolation:isolate}
-.dock-area{min-height:0;min-width:0;flex:1;position:relative}
-.dock-inner{--head:28px}
-.subspace{height:100%;padding:4px;background:var(--line)}
-.gms-dock.dockview-theme-dark{--dv-tabs-and-actions-container-height:var(--head);--dv-separator-border:#0a1016;--dv-sash-color:#0c131c;--dv-tab-font-size:12px;--dv-active-sash-color:var(--accent)}
-.dock-inner>.dock-area>.gms-dock{--dv-tabs-and-actions-container-background-color:#1a222c;--dv-inactivegroup-hiddenpanel-tab-background-color:#1a222c;--dv-activegroup-hiddenpanel-tab-background-color:#1a222c}
-.gms-dock .tab{padding:0 3px 0 8px;gap:5px;touch-action:none;white-space:nowrap;min-width:0;max-width:200px}
-.gms-dock .tab>span{min-width:0;font-weight:500;font-size:12px}
-.gms-dock .tab>svg{width:14px;height:14px}
-.gms-dock .tab button,.gms-dock .ws-actions button{background:transparent;min-height:0;height:21px;width:19px;max-width:none;padding:1px;border:0;flex:none;color:var(--muted)}
-.gms-dock .ws-actions button{width:22px}
-.gms-dock .ws-actions{gap:1px;padding:0 4px}
-.gms-dock .ws-actions button svg{width:14px;height:14px}
-.gms-dock .tab button:hover,.gms-dock .ws-actions button:hover{background:var(--hover);color:var(--text)}
-.gms-dock .tab button.tab-close:hover{background:#503237;color:var(--danger)}
-.gms-dock .dv-active-tab{box-shadow:inset 0 2px 0 #698b96}
-.gms-dock .dv-active-group>.dv-tabs-and-actions-container .dv-active-tab{box-shadow:inset 0 2px 0 var(--hero)}
-.gms-dock .dv-sash:hover{background:var(--accent)}
-.gms-dock .dv-tabs-and-actions-container{container:tabrow / inline-size}
-@container tabrow (width < 310px){.gms-dock .tab .tab-close{display:none}.gms-dock .tab{gap:3px;max-width:130px}}
-@container tabrow (width < 190px){.gms-dock .tab{max-width:94px}.gms-dock .tab>svg{display:none}}
-.dock-rail{background:#111820;border-top:1px solid var(--line);height:30px;padding:2px 5px;overflow-x:auto;flex-shrink:0}
-.dock-rail button{padding:2px 8px;max-width:min(325px,100%);flex:none;color:var(--accent);font-size:12px}
-.dock-rail span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dock-hidden>.dock-area{visibility:hidden}
-.dock-target{position:fixed;z-index:70;display:grid;place-items:center;pointer-events:none;background:#43c5a937;border:2px solid var(--accent);font-weight:600;color:#f1fffc;text-shadow:0 1px 5px #000;box-shadow:inset 0 0 24px #3ac9bb29}
-.dock-target[hidden]{display:none}
-.ws-moving *{cursor:grabbing!important;user-select:none}
-.tab.moving{opacity:.45}
-.ws-menu{z-index:100;padding:5px;min-width:226px}
-.ws-menu [role=menuitem]{font-size:13px;border-radius:4px;gap:10px}
-.ws-menu [role=menuitem]>svg{color:var(--muted)}
-.ws-menu [role=separator]{margin:4px}
+.sd-root,.sd-popup,.sd-exit{--sd-font-family:'Golos Text Variable',sans-serif}
+[data-sd-theme=dark]{--sd-active-color:var(--accent);--sd-background:#0e141b;--sd-area-background:var(--bg);--sd-notch:#303e4b;--sd-active-bg:var(--pick);--sd-preview-color:var(--accent)}
+.sd-slot>.editor{font:400 var(--unit)/1.45 'Golos Text Variable',sans-serif;color:var(--text);color-scheme:dark}
+.sd-preferences{display:grid;gap:6px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:6px}
+.sd-preferences input[type=range]{width:100%}
+.sd-preferences legend{color:var(--accent)}
+.sd-btn:hover:not(:disabled),.sd-popup button:hover:not(:disabled){background:var(--sd-hover-color)}
+.sd-popup :is(input,select){color:var(--sd-text-color);background:var(--sd-area-background)}
 .pick-back{position:fixed;inset:0;z-index:110;background:#050b1119}
 .pick-box{position:fixed;display:flex;flex-direction:column;max-height:calc(100vh - 16px);max-width:calc(100vw - 16px);width:fit-content;min-width:min(310px,calc(100vw - 16px));box-shadow:var(--shadow);border:1px solid #536778;background:#1b232d;border-radius:10px;overflow:hidden}
 .pick-row{padding:9px 12px;gap:10px;flex:none}
@@ -92,26 +68,4 @@
 .clock-host[data-density=short] .clock-label{width:min(180px,100%);text-overflow:ellipsis}
 .clock-host[data-density=short] output{font-size:26px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--focus)}
-/* Keep the selected tab's controls reachable. Other tabs retain an icon and accessible name. */
-@container tabrow (width < 480px){
- .gms-dock .dv-inactive-tab .tab{width:29px;gap:0;padding:0;justify-content:center}
- .gms-dock .dv-inactive-tab .tab>svg{display:block}
- .gms-dock .dv-inactive-tab .tab>span,.gms-dock .dv-inactive-tab .tab>button{display:none}
-}
-@container tabrow (width < 300px){
- .gms-dock .tab{padding:0 3px 0 5px;max-width:102px}
- .gms-dock .tab .tab-close{display:none}
- .gms-dock .ws-actions{padding-inline:1px}
- .gms-dock .ws-actions button{width:19px}
-}
-@container tabrow (width < 174px){
- .gms-dock .tab{max-width:80px}.gms-dock .dv-inactive-tab .tab{width:24px}
-}
-.dock-target{font-size:14px;font-weight:600;text-shadow:0 1px 6px #112}
-.dock-target[data-side]:not([hidden])::before{content:attr(data-title);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:6px 13px;border-radius:var(--radius);background:#102c2a;border:1px solid #64d9bc;box-shadow:var(--shadow)}
-.dock-target:not([data-title])::before{display:none}
-.ws-tools-hint{background:var(--ink);padding:4px;color:var(--muted)}
-.ws-fold-empty{position:absolute;inset:0;visibility:visible;display:flex;align-items:center;justify-content:center}
-.ui-empty .ui-tools button{min-width:28px}
-.ui-empty>.ui-tools{gap:5px}
 .editor[data-mode=preferred]>.clock-host .clock-face{max-width:var(--ceiling-w);max-height:var(--ceiling-h)}

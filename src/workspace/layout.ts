@@ -1,4 +1,9 @@
-import type {SerializedDockview} from 'dockview-react'
+// Data-only reader for archived Consolidation workspaces. Never mount this tree.
+type SerializedDockview={
+ grid:{root:{type:string};orientation:string;width:number;height:number}
+ panels:Record<string,{id:string;contentComponent:string;params?:{editor:string;instance:string};title?:string;tabComponent?:string}>
+ popoutGroups?:unknown[];floatingGroups?:unknown[];edgeGroups?:unknown
+}
 import type {View} from '../panel'
 import {id} from '../domain/types'
 
@@ -16,7 +21,7 @@ export function restore(raw:unknown,allowed:Set<string>,parents:string[]):Stored
   const frames=Object.entries(obj.panels)
   if(frames.length>128||parents.length>16)throw Error('Превышен предел рамок')
   for(const [key,entry] of frames){
-    if(!validId(key)||entry.id!==key||entry.contentComponent!=='panel'||!allowed.has(entry.params?.editor))throw Error('Редактор недоступен в этой области')
+    if(!validId(key)||entry.id!==key||entry.contentComponent!=='panel'||!entry.params||!allowed.has(entry.params.editor))throw Error('Редактор недоступен в этой области')
     const instance=entry.params?.instance??key
     unique(instances,instance)
     entry.params={editor:entry.params?.editor,instance}

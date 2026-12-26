@@ -9,7 +9,7 @@ import { fileLimit, fileName, keySchema } from './media'
 import { projectName } from './archive'
 import { atomicWrite } from './storage'
 
-const folder = resolve(process.env.GMS_PROFILE_ROOT || app.getPath('appData'), 'GMS-Consolidation-03')
+const folder = resolve(process.env.GMS_PROFILE_ROOT || app.getPath('appData'), 'GMS-SpatialDock-04')
 mkdirSync(join(folder,'chromium'),{recursive:true,mode:0o700})
 app.setPath('userData',folder)
 app.setPath('sessionData',join(folder,'chromium'))
@@ -21,7 +21,7 @@ async function launch() {
   Menu.setApplicationMenu(null)
   const master = new BrowserWindow({
     width:1540,height:970,minWidth:860,minHeight:580,show:false,backgroundColor:'#202227',
-    title:'GMS Consolidation',autoHideMenuBar:true,
+    title:'GMS SpatialDock',autoHideMenuBar:true,
     webPreferences:{session:session.fromPartition('persist:gms-master'), preload:join(__dirname,'preload.cjs'),
       sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,backgroundThrottling:false},
   })
@@ -136,7 +136,7 @@ if (!headlessLinux && !app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('window-all-closed',() => app.quit())
   void app.whenReady().then(launch).catch(() => {
-    dialog.showErrorBox('GMS Consolidation','Не удалось открыть студию. Проверьте целостность установки и доступ к профилю.')
+    dialog.showErrorBox('GMS SpatialDock','Не удалось открыть студию. Проверьте целостность установки и доступ к профилю.')
     app.exit(1)
   })
 }

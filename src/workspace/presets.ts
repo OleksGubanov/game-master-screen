@@ -9,7 +9,7 @@ export function preset(space:string):Seed {
     const left=space==='play'||space==='history'?undefined:add('tree',center,'left',Math.min(282,Math.floor(w*.19)))
     const right=add(space==='play'?'show':'inspector',center,'right',Math.min(395,Math.max(263,Math.floor(w*.25))))
     if(space==='play'){
-      const side=add('inspector',right,'below',undefined,Math.floor(h*.42))
+      const side=add('inspector',right,'below',undefined,Math.floor(h*.27))
       add('sheet',side,'within',undefined,undefined,true)
       for(const kind of ['session','audio','library'])add(kind,bottom,'within',undefined,undefined,true)
       add('note',center,'within',undefined,undefined,true)
@@ -20,6 +20,5 @@ export function preset(space:string):Seed {
       if(space==='prepare')add('graph',center,'within',undefined,undefined,true)
       if(space==='history')add('note',bottom,'within',undefined,undefined,true)
     }
-    api.getPanel(center)?.api.setActive()
   }
 }

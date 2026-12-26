@@ -99,7 +99,6 @@ function MapHost(props:BoardProps){
       const tools=add('objects',board,api.width>=540?'right':'within',Math.min(274,Math.max(216,Math.floor(api.width*.3))),undefined,api.width<540)
       add('layers',tools,'within',undefined,undefined,true)
       add('zone',tools,'within',undefined,undefined,true)
-      api.getPanel(board)?.api.setActive()
     }}/>
 }
 function Board({p,e,c,z,chooser,legacy}:BoardProps&{legacy?:boolean,solo?:boolean}) {

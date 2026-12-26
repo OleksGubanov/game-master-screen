@@ -1,7 +1,6 @@
 import type {ComponentType, ReactNode} from 'react'
 import type {LucideIcon} from 'lucide-react'
 import type {PanelProps,View} from '../panel'
-import type {DockviewApi} from 'dockview-react'
 
 export type Scope='desk'|'composition'|'map'
 export type SizeMode='content'|'preferred'|'stretch'|'proportional'
@@ -52,7 +51,7 @@ export function available(registry:Registry,scope:Scope,depth:number){
 }
 export type Direction='within'|'right'|'below'|'left'|'above'
 export type Add=(type:string,ref?:string,dir?:Direction,w?:number,h?:number,inactive?:boolean,initial?:View)=>string
-export type Seed=(api:DockviewApi,add:Add)=>void
+export type Seed=(api:{width:number;height:number},add:Add)=>void
 export type Parts=Record<string,(p:PanelProps)=>ReactNode>
 export interface ChildHost {
   owner:string
@@ -62,7 +61,5 @@ export interface ChildHost {
   seed?:Seed
   fallback?:ReactNode
 }
-export interface FrameParams {editor:string;instance:string}
-export type Place='replace'|'within'|'right'|'below'
 export type Anchor={left:number;right:number;top:number;bottom:number}
 export type PickRequest={rect:Anchor;label:string;choose:(id:string)=>void;pin?:string}

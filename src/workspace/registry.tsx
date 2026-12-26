@@ -36,7 +36,7 @@ export const registry=register([
  define('history','Хронология',time,History,Timeline,'Линии истории и слепки состояния'),
  clock,
  define('blank','Пустая рамка',desk,SquareDashed,Blank,'Разделите область и назначьте содержимое позже',shell),
- define('container','Контейнер',desk,ContainerIcon,Container,'Вложенная область с собственными вкладками и границами',shell),
+ define('container','Контейнер',desk,ContainerIcon,Container,'Вложенная область с собственными доками и границами',shell),
  define('blocks','Набор блоков','Композиция',Boxes,part('blocks'),'Выберите блоки текущего листа или Пульта',{...inner,scopes:['composition'],commands:['configure'],size:sizing('content',330,220)}),
  define('stage','Поле','На карте',MapIcon,part('stage'),'Камера, инструменты и фишки',{...inner,size:sizing('proportional',530,380)}),
  define('objects','Объекты','На карте',Route,part('objects'),'Выделение, фигуры, группы и проходы',inner),
