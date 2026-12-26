@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import * as C from './core.mjs';
+test('repeatable blocks and independent values',()=>{let s=C.seed(),n=s.nodes[0],t=s.templates[1],a=C.block(n,t),b=C.block(n,t);C.set(s,a,t.fields[0],17);assert.equal(b.values[t.fields[0].id],undefined);assert.throws(()=>C.set(s,a,t.fields[0],1.5))});
+test('domain identity and rename',()=>{let s=C.seed(),d=s.domains[0],v=C.term(d,'Paladin'),b=s.nodes[0].blocks[0],f=s.templates[0].fields[0];assert.equal(b.values[f.id],v.id);v.label='Паладин';assert.equal(b.values[f.id],v.id);let other=C.domain(s,'Other');assert.throws(()=>C.set(s,b,f,C.term(other,'Паладин').id))});
+test('node links and round trip',()=>{let s=C.seed(),b=s.nodes[1].blocks[1],f=s.templates[2].fields[3];C.set(s,b,f,s.nodes[0].id);assert.equal(JSON.parse(JSON.stringify(s)).nodes[1].blocks[1].values[f.id],s.nodes[0].id)});
