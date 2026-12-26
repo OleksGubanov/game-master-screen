@@ -1,5 +1,5 @@
 import {useSyncExternalStore} from 'react'
-import {commit,entity,newProject,validateProject, type Project} from './domain/project'
+import {commit,entity,newProject,validateProject,savedLists,withSavedLists, type Project} from './domain/project'
 import {type Command,type Entity,type Kind,type World} from './domain/types'
 import {publishable,shared} from './canvas/model'
 import type {DisplayInfo,Loaded,Output,ProjectInfo} from './host'
@@ -77,6 +77,8 @@ class Studio {
  private attach(loaded:Loaded){
   const data=validateProject(loaded.data)
   this.retire()
+  // Keep the imported archive intact. Derived lists persist on the next normal save.
+  data.workspace.views=withSavedLists(data.workspace.views)
   this.info=loaded.info;this.project=data;this.generation++;this.epoch++
   this.projects=[loaded.info,...this.projects.filter(x=>x.id!==loaded.info.id)]
   this.dirty=false;this.overlay='';this.problem='';this.status='Сохранено'
@@ -270,9 +272,21 @@ class Studio {
    if(this.prepared===f){this.pending={seq,frame:f};this.remember();this.emit()}
   }catch(e){this.error(e)}
  }
- panel(pid:string):PanelProps{
+ panel(pid:string,editor?:string):PanelProps{
   const {world,drafts,workspace}=this.project
-  return {pid,projectId:this.info!.id,world,drafts,selected:workspace.selected,view:workspace.views[pid]||{},setView:d=>this.view(pid,d),select:this.select,dispatch:this.dispatch,patch:this.patch,create:this.create,notify:this.notify,draft:this.draft,files:this.files,replace:this.replace,media:this.media,preview:(png,source)=>this.prepare(png,source,world),savePNG:this.savePNG,open:this.open}
+  const field=editor==='audio'?'playlists':editor==='library'?'shelves':undefined
+  const local=workspace.views[pid]??{}
+  const lists=workspace.views[savedLists]
+  // Leave an explicitly bound legacy panel alone when its source was ambiguous.
+  const shared=field&&(!Object.hasOwn(local,field)||Object.hasOwn(lists??{},field))
+  const view=shared&&field?{...local,[field]:lists?.[field]??[]}:local
+  const setView=(patch:View)=>{
+   if(!field||!shared||!Object.hasOwn(patch,field))return this.view(pid,patch)
+   const {[field]:items,...rest}=patch
+   const views=this.project.workspace.views
+   this.workspace({views:{...views,[pid]:{...views[pid],...rest},[savedLists]:{...views[savedLists],[field]:items}}})
+  }
+  return {pid,projectId:this.info!.id,world,drafts,selected:workspace.selected,view,setView,select:this.select,dispatch:this.dispatch,patch:this.patch,create:this.create,notify:this.notify,draft:this.draft,files:this.files,replace:this.replace,media:this.media,preview:(png,source)=>this.prepare(png,source,world),savePNG:this.savePNG,open:this.open}
  }
 }
 export const studio=new Studio()

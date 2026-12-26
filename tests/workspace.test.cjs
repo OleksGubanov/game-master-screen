@@ -64,3 +64,22 @@ test('Реестр фильтрует по глубине и контексту 
  assert.deepEqual(available(reg,'composition',4),[])
  assert.throws(()=>register([any,any]))
 })
+
+const {withSavedLists,savedLists}=require('../dist/test/domain.cjs')
+test('Плейлисты и сохранённые коллекции восстанавливаются отдельно от геометрии и текущего фильтра',()=>{
+ const lists=[{id:'music',name:'Встреча',items:['one','two']}]
+ const shelves=[{id:'a',name:'Локации',filters:{query:'гора'},compact:false,sort:'name'}]
+ const views={old1:{playlists:lists,playlist:'music'},old2:{shelves,filters:{query:'другое'},libScroll:11}}
+ const next=withSavedLists(views)
+ assert.deepEqual(next[savedLists],{playlists:lists,shelves})
+ assert.deepEqual(withSavedLists(next),next)
+ next[savedLists].playlists[0].items.pop()
+ assert.equal(lists[0].items.length,2)
+ assert.deepEqual(Object.keys(views),['old1','old2'])
+})
+test('Не угадывать источник из нескольких панелей и не возвращать удалённые списки',()=>{
+ const a={playlists:[{id:'a',name:'А',items:[]}]},b={playlists:[{id:'b',name:'Б',items:[]}]}
+ const views={a,b}
+ assert.equal(withSavedLists(views),views)
+ assert.deepEqual(withSavedLists({a,[savedLists]:{playlists:[]}})[savedLists].playlists,[])
+})

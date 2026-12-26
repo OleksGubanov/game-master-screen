@@ -90,6 +90,10 @@ function restore(raw:string,allowed:Set<string>){
  return layout
 }
 
+function ownsPlane(layout:Layout,id:string):boolean{
+ return layout.areas.some(a=>!!a.child&&(a.id===id||ownsPlane(a.child,id)))
+}
+
 export class DockAdapter {
  readonly generation=s.generation
  readonly slots=new Map<HTMLElement,Slot>()
@@ -147,11 +151,28 @@ export class DockAdapter {
    },
    dispose:node=>{this.slots.delete(node);if(mounts.has(this))this.refresh()}
   }))
+  const onActive=(event:Event)=>{
+    const root=event.target as Element
+    // Native children bubble here. Embedded workspaces stop at their own host.
+    event.stopPropagation()
+    this.active=(event as CustomEvent).detail.id
+    if(this.active&&root.parentElement===el)this.lastArea=this.active
+  }
+  el.addEventListener('sd:active',onActive)
   this.renderer=new DockRenderer(el,core,{
     contents,theme:preferences.theme,algorithm:preferences.algorithm,appearance:appearance(),
     showCollapse:preferences.collapse,showResizeHint:preferences.hint,resizeModifier:'Shift',
     palette:{search:true,layout:'columns',width:this.options.scope==='desk'?780:460},
-    openWindow:false,canCommand:action=>!['detach','copy','newWindow','attach'].includes(action),
+    openWindow:false,
+    canCommand:(action,areaId)=>{
+      if(['detach','copy','newWindow','attach'].includes(action))return false
+      // 26.4 disables the native parent selector but leaves its old pins actionable.
+      if(areaId&&(action==='replaceContentReference'||action==='pin'))return !ownsPlane(core.layout,areaId)
+      return true
+    },
+    onMode:mode=>{
+      if(mode&&ownsPlane(core.layout,mode.id))s.notify('Чтобы изменить вложенную раскладку, выйдите из увеличения контейнера.')
+    },
     onSplit:source=>{
       this.copy=source
       queueMicrotask(()=>{this.copy=undefined})
@@ -159,17 +180,8 @@ export class DockAdapter {
     },
     onError:reason=>console.warn('SpatialDock',reason)
   })
-  const onActive=(event:Event)=>{
-    const root=event.target as Element
-    if(root!==this.renderer.root&&!this.renderer.root.contains(root))return
-    // Native children bubble here. Embedded workspaces stop at their own host.
-    event.stopPropagation()
-    this.active=(event as CustomEvent).detail.id
-    if(this.active&&root===this.renderer.root)this.lastArea=this.active
-  }
-  this.renderer.root.addEventListener('sd:active',onActive)
   const unsubscribe=core.subscribe(this.schedule)
-  this.off=()=>{unsubscribe();this.renderer.root.removeEventListener('sd:active',onActive)}
+  this.off=()=>{unsubscribe();el.removeEventListener('sd:active',onActive)}
   mounts.add(this)
   if(!this.options.parents.length){
    s.openPanel=this.open;s.saveLayout=saveAll;s.resetLayout=this.reset
@@ -225,7 +237,7 @@ export class DockAdapter {
     const weight=({rect:t}:Area)=>(t.right-t.left)*(t.bottom-t.top)
     const sorted=areas.filter(a=>!a.collapsed).sort((a,b)=>weight(b)-weight(a))
     const current=sorted.find(a=>a.id===this.lastArea)
-    if(current&&fresh)sorted.unshift(current)
+    if(current&&fresh)sorted.unshift(...sorted.splice(sorted.indexOf(current),1))
     frame=id()
     for(const a of sorted){
      const {left,right,top,bottom}=a.rect

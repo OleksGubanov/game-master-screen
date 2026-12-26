@@ -247,6 +247,19 @@ const viewShape=z.object({
     playlists:z.array(z.object({id:key,name,items:z.array(key)})).optional(),
     selection:z.array(key).optional()
 })
+// Reserved project record, independent of both Dockview and SpatialDock IDs.
+// Only one authoritative set can be recovered without guessing panel identities.
+export const savedLists='gms_saved_lists_v1'
+export function withSavedLists(views:Record<string,View>){
+ const saved={...views[savedLists]}
+ for(const key of ['playlists','shelves']){
+  if(Object.hasOwn(saved,key))continue
+  const sources=Object.values(views).map(v=>v[key]).filter(v=>Array.isArray(v)&&v.length)
+  if(sources.length===1)saved[key]=structuredClone(sources[0])
+ }
+ return Object.keys(saved).length?{...views,[savedLists]:saved}:views
+}
+
 export function validateProject(data:unknown):Project{
  walk(data)
  const p=project.parse(data) as Project

@@ -9,11 +9,32 @@ export function useBoard(p:PanelProps,width:number,height:number) {
   const ref=useRef<HTMLDivElement>(null)
   const [box,resize]=useState({width:1,height:1})
   useLayoutEffect(()=>{
-    const observer=new ResizeObserver(([{contentRect:b}])=>{
-      if(b.width && b.height) resize({width:Math.floor(b.width),height:Math.floor(b.height)})
+    const node=ref.current!
+    let frame=0
+    // A parent dock can still be moving when an embedded map reports its final size.
+    const moving=new Set<HTMLElement>()
+    function onResize(event:Event){
+      const {host,preview}=(event as CustomEvent<{host:HTMLElement;preview:boolean}>).detail
+      if(!preview)moving.delete(host)
+      else if(host.contains(node))moving.add(host)
+    }
+    function measure(){
+      frame=0
+      const width=node.clientWidth,height=node.clientHeight
+      if(width&&height)resize(prev=>prev.width===width&&prev.height===height?prev:{width,height})
+    }
+    // Measure the actual canvas viewport after toolbars and scrollbars take their space.
+    const observer=new ResizeObserver(()=>{
+      if(moving.size){if(!frame)frame=requestAnimationFrame(measure)}
+      else {cancelAnimationFrame(frame);measure()}
     })
-    observer.observe(ref.current!)
-    return ()=>observer.disconnect()
+    document.addEventListener('sd:resize',onResize)
+    observer.observe(node)
+    return ()=>{
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      document.removeEventListener('sd:resize',onResize)
+    }
   },[])
   const zoom=clamp(Math.min((box.width-32)/width,(box.height-32)/height),.01,8)
   const camera:Camera=p.view.camera??{x:(box.width-width*zoom)/2,y:(box.height-height*zoom)/2,zoom}

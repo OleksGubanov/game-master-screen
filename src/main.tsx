@@ -95,7 +95,7 @@ function Overlay(){
  {[.9,1,1.1,1.2,1.4].map(x=><option key={x} value={x}>{Math.round(x*100)}%</option>)}</select></label>
  <DockSettings/><Workspaces/><button onClick={()=>{s.resetLayout?.();s.modal('')}}>Стандартная раскладка текущего пространства</button>
  <p className="dim">Заголовок открывает палитру. Перетаскивайте док за точки, делите за уголок. Shift меняет алгоритм сжатия. Ctrl+Alt+Z и Ctrl+Alt+Y отменяют и повторяют изменения раскладки под курсором. Ctrl+K открывает команды, F10 гасит экран игроков.</p>
- <p className="dim">GMS SpatialDock 0.4.0 · GPL-3.0-only · Уведомления в THIRD-PARTY.txt</p></>}
+ <p className="dim">GMS SpatialDock 0.4.1 · GPL-3.0-only · Уведомления в THIRD-PARTY.txt</p></>}
  </div></div>
 }
 function Desktop(){

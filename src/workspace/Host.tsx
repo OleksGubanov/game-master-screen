@@ -18,7 +18,7 @@ class Boundary extends Component<{children:ReactNode},{err:string}>{
 function Panel({areaId,pid,editor}:Slot){
  const host=useContext(Engine),studio=useStudio()
  const def=host.options.registry.get(editor)!
- const View=def.component,panel=studio.panel(pid)
+ const View=def.component,panel=studio.panel(pid,editor)
  return <Frame.Provider value={areaId}>
   <div className="editor" data-editor={editor} data-pid={pid} data-container={areaId} data-mode={def.size.mode}
     data-compact={def.size.compact.join(' ')} style={sizeVars(def.size)}>
