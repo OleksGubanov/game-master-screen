@@ -1,0 +1,31 @@
+> gms-map-workspace@26.2.0 test
+> node --test modules/map/tests/*.test.mjs
+
+✔ copy migration, invalid revisions, cyclic addresses, raster safety and missing nodes (112.583217ms)
+✔ format 2 restores all square projections and their calibration (16.535941ms)
+✔ real Cards Store • same ID and resource, definition rename, safe values, persistence (37.465187ms)
+✔ Explicit binding uses one definition and independent component IDs, undo removes both binding and value (9.370674ms)
+✔ party, conflicting moves, atomic rollback, split, travel, return and one address (99.193698ms)
+✔ annotation conversion preserves provenance, no duplicate drawing, one history step (22.197659ms)
+✔ metric calibration, cursor anchor, resize, square and both hex orientations (14.064413ms)
+✔ diamond snap follows the containing projected square across positive and negative tile indices (0.917814ms)
+✔ directional silhouette, flat receiver, steep slope, step and moon (13.947897ms)
+✔ separate lights, visibility and cover order (0.688749ms)
+✔ height source is immutable, brush adds once, reset restores gray, scale persists (0.57055ms)
+✔ bounded fog raster matches visibility including overlapping strokes, shifted origin and LOS (16.066252ms)
+✔ permission intersection, inherited and overridden styles, images, conditions and missing fields (42.166507ms)
+✔ stale frames cannot revive a revoked image, fractional boundaries are sealed (2.039005ms)
+✔ denied second write rolls back first write, no commit events (10.718012ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 612.393184
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

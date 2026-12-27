@@ -1,0 +1,5 @@
+master F11 true
+master Alt+Enter false
+players Alt+Enter true
+players F11 false
+OK export

@@ -1,0 +1,65 @@
+> gms-object-cards@26.8.0 test
+> node --test
+
+✔ identification, immutable system keys and duplicate names (152.146369ms)
+✔ scoped domains, stable term labels and atomic validation (65.195366ms)
+✔ distinct definitions, forked slots, user schema excludes values (91.178655ms)
+✔ indexed independent occurrences, rename, unresolved and cycle limits (19.804761ms)
+✔ one batch, granular subscriptions, dedup and secret boundary (23.353483ms)
+✔ isolated history lanes and gameplay updates, conflicts fail closed (45.679527ms)
+✔ single transaction creates target plus rich link and undoes both (15.788703ms)
+✔ directional tree, nesting, rollback, groups, depth (2.475133ms)
+✔ library scope and typed dock contexts (17.960419ms)
+✔ custom registry validates commands and native hooks, permission veto (12.599604ms)
+✔ migration preserves 0.1 IDs, repeated values and timestamps (3.975086ms)
+✔ malformed layouts, inaccessible fields and unsupported versions rejected (8.2588ms)
+✔ host content registry, activation and preservation have per-dock scope (35.812334ms)
+✔ 1–3, 7 · two D&D actors, same label, different identities, partial edits round-trip (94.561006ms)
+✔ 4–6 · definition migration retains existing rows, revisions and undo (84.161146ms)
+✔ 8–12 · diamond graph, dangling references, cycles, groups, recommendations and cartridge import (81.23022ms)
+✔ nested view cycles and bad dependencies fail atomically (11.86806ms)
+✔ legacy role bindings and same-definition repeats retain values and independent IDs (15.497304ms)
+✔ workspace contract · scoped registration, context isolation and disposal (3.455321ms)
+✔ module, versions, commands and GM factories match the exported surface (59.054869ms)
+✔ public dependency and reverse consumer indices match the source tree (22.796633ms)
+✔ shared sheet publishes a single transaction, preserves values, undo, redo and detach (177.028914ms)
+✔ exact field binding, partial application without creating data and undo (60.356763ms)
+✔ role collision through templates, raw command or JSON is atomic (102.205385ms)
+✔ old events migrate to one journal with original references, dates, IDs and duplicate HP (57.253368ms)
+✔ resource amounts, stable actions, policy, temporary reserve, reset and event boundaries (38.986672ms)
+✔ authorization includes all consumers, rejects writes and undo without an event (85.275236ms)
+✔ typed collection, multi dictionary, rename-independent references, reorder, conflict (61.216794ms)
+✔ sharing and editing in one draft, reusing a node template and deleting custom fields (39.559886ms)
+✔ Plain links preserve field schemas, index records, clone occurrences and clear templates (20.728513ms)
+✔ Reject invalid ranges, overlapping links, duplicate occurrences and conflicting text edits (14.505789ms)
+✔ Public text strips the whole private occurrence unless its exact ID and target are allowed (23.810764ms)
+✔ 26.4 geometry, logical size, physical density and project presets (6.575708ms)
+✔ object history excludes composition, undo and other nodes, preserves legacy summaries (54.695274ms)
+✔ three registrations and scoped workspace restore (13.555035ms)
+✔ 26.6 round masks and unit conversion preserve previous output and reject bad geometry (1.013969ms)
+✔ history keeps only 200 summaries for long sessions (271.128103ms)
+✔ world → token ↔ editor → close → reload, without DOM (50.350651ms)
+✔ hull, mast and rudder have distinct stable shared inputs (57.33119ms)
+✔ only granted primitives, reference labels and pictures reach the receiver, stale frames fail (5.055856ms)
+✔ legacy classification and pinned query migrate even with a tags block, templates and colliding names (64.131766ms)
+✔ denied change rolls back definitions, published projections, relations and notifications (39.898727ms)
+✔ local number, unknown, absent, collection address, promotion and migration impact (3.932581ms)
+✔ Map address is a single identity extension. Stale moves, cycles and dangling owners fail (21.545736ms)
+✔ definition-bound damage consumes a reserve, reject is atomic, correction is a separate intent (6.23932ms)
+✔ portable context is scoped, invalid settings and journals fail before a project switch (9.877533ms)
+✔ node links keep missing, unknown, hidden and label contracts distinct (3.79867ms)
+✔ 26.6 tag cartridges import without the obsolete system marker, preserving the file (43.090651ms)
+✔ only Map placeholders are neutral, an ordinary legacy category with the same name survives (3.097512ms)
+ℹ tests 49
+ℹ suites 0
+ℹ pass 49
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1368.176392
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
