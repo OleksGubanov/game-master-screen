@@ -496,12 +496,7 @@ async function boot() {
       clear: () => module.director.curtain(),
     },
     registerImage: providers.registerImage,
-    prepare(id) {
-      find(controlId)
-      find(prepId)
-      module.prepare('map-' + id)
-      notice('Карта в подготовке. Для вывода нажмите «Показать».')
-    },
+    prepare: (id) => prepare({ kind: 'map', id }),
   }
   const mapEntry = {
     id: typeId,
@@ -706,13 +701,13 @@ async function boot() {
     if (geometry) return run({ type: redo ? 'redo' : 'undo' })
     const op = redo ? 'redo' : 'undo'
     const type = core.layout.areas.find((a) => a.id === active)?.content
-    if (type === prepId) return module.history(redo)
+    ensure(type, 'Выберите редактор для отмены или повтора')
+    if (type === prepId || type === controlId) return module.history(redo)
     if (type === scenarioType)
       return scenes
         .get(active)
         ?.querySelector('[title*="Ctrl+' + (redo ? 'Y' : 'Z') + '"]')
         ?.click()
-    if (type === controlId) return notice('Управление показом доступно в контроле')
     const origin = type === typeId ? 'map' : 'nexus'
     ensure(store.can('data', redo, origin), 'В этом редакторе история пуста')
     store[op]('data', origin)
@@ -737,7 +732,6 @@ async function boot() {
     openWindow: false,
     showCollapse: true,
     onError: notice,
-    onActive: (id) => (active = id),
     onSplit: (a) => a.content || typeId,
     beforeRemove(areas) {
       for (const { id } of areas) {
@@ -756,6 +750,14 @@ async function boot() {
     controllerPositions: { expanded: { align: 'center', side: 'top' } },
     appearance: { sizes: { radius: 8, notchRadius: 7, notchDepth: 26, gutter: 6 } },
   })
+  // SpatialDock tracks hover. Toolbar commands need the last editor used,
+  // even after the pointer crosses other docks on its way to the toolbar.
+  const rememberEditor = (e) => {
+    const id = e.target.closest('.sd-area')?.dataset.id
+    if (id) active = id
+  }
+  root.addEventListener('pointerdown', rememberEditor, true)
+  root.addEventListener('focusin', rememberEditor, true)
   let layout = core.serialize()
   core.subscribe(() => {
     const next = core.serialize()

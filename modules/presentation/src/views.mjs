@@ -617,6 +617,7 @@ export function controlView(node, api, areaId) {
     monitor.hidden = bar.hidden = on
     previewButton.textContent = on ? 'К эфиру' : 'Предпросмотр'
     previewButton.setAttribute('aria-pressed', String(on))
+    previewButton.setAttribute('aria-label', (previewButton.title = previewButton.textContent))
     preview()
   }
   async function preview() {
@@ -749,7 +750,12 @@ export function controlView(node, api, areaId) {
     const visible = api.draft().layers.filter((l) => l.visible)
     const blocked = visible.find((l) => !p.sources.allowed(l))
     settings.disabled = visible.length !== 1 || !p.sources.items.has(visible[0]?.id)
-    settings.classList.toggle('warn', !!blocked)
+    const request = !!blocked && !settings.disabled
+    if (settings.classList.contains('warn') !== request) {
+      settings.classList.toggle('warn', request)
+      settings.classList.toggle('icon-btn', !request)
+      settings.replaceChildren(icon('settings'), request ? 'Доступ' : '')
+    }
     settings.title = blocked ? 'Проверить доступ к материалу' : 'Настройки доступа'
     show.hidden = active
     update.hidden = !active

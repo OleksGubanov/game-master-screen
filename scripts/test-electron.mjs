@@ -4,3 +4,4 @@ execFileSync(process.execPath, ['scripts/build.mjs'], {
   env: { ...process.env, GMS_TEST: '1' },
 })
 execFileSync(process.execPath, ['tests/electron.mjs'], { stdio: 'inherit' })
+execFileSync(process.execPath, ['tests/gameplay.mjs'], { stdio: 'inherit' })

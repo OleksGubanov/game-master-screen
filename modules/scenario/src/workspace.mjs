@@ -82,6 +82,8 @@ export class Workspace extends Panels {
     if (event.ids.includes(this.context.target)) {
       const item = this.world.resolve({ target: this.context.target, kind: 'scene' })
       if (!item) {
+        const next = this.world.list().find((entry) => entry.kind === 'scene')
+        if (next) return this.switchTo(next.id)
         this.teardown()
         this.mount()
         return

@@ -105,9 +105,26 @@ const spatial = Symbol('spatial')
 export function openStore(data, options = {}) {
   const store = new Store(data, {
     ...options,
-    permit: (type, c, meta) => {
+    permit: (type, c, meta, get) => {
       if (options.permit && !options.permit(type, c, meta)) return false
-      if (c.table !== 'nodes' || meta[spatial] || meta.redoOf || meta.undoOf) return true
+      if (c.table !== 'nodes' || meta[spatial]) return true
+      if (meta.redoOf || meta.undoOf) {
+        // Undo in one editor must not orphan a later map binding in another.
+        // Check the result of the entire transaction, including restored nodes.
+        if (c.id === rootId || !c.after) {
+          const w = get('nodes', rootId).workspace
+          const exists = (id) => selectable(get('nodes', id))
+          ensure(
+            Object.values(w.maps).every(
+              (m) =>
+                Object.keys(m.tokens).every(exists) &&
+                m.marks.every((a) => !a.link || exists(a.link)),
+            ) && Object.values(w.parties).every((p) => p.ids.every(exists)),
+            'Отмена нарушит связи объектов карты. Сначала отмените связанные изменения.',
+          )
+        }
+        return true
+      }
       if (c.id === rootId) return false
       if (!c.after) {
         if (type === 'scenario.delete')

@@ -149,7 +149,13 @@ function boot() {
   function reportWindow() {
     if (!player || player.isDestroyed()) return
     const actual = String(displayOf(player))
-    if (!moving) target = actual
+    // Windows can move an orphaned window before emitting display-removed.
+    // Retain its last physical target until the removal event is handled.
+    if (
+      !moving &&
+      (target === 'test' || screen.getAllDisplays().some((d) => String(d.id) === target))
+    )
+      target = actual
     notify({
       kind: 'window',
       display: actual,
@@ -161,7 +167,10 @@ function boot() {
     const destination = choice.bounds
     const move = () => {
       if (win !== player || moving !== choice) return
-      if (destination) win.setBounds(windowBounds(destination))
+      if (destination) {
+        target = choice.id
+        win.setBounds(windowBounds(destination))
+      }
       if (win.isMinimized()) win.restore()
       win.showInactive()
       if (destination) win.setFullScreen(true)

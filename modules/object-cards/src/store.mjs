@@ -244,7 +244,7 @@ export class Store {
       let deep = false
       for (const c of list) {
         const { table, id, before, after } = c
-        ensure(this.permit(commandType, c, meta) === true, 'Нет доступа')
+        ensure(this.permit(commandType, c, meta, tx.get) === true, 'Нет доступа')
         if (after) {
           ensure(after.id === id, 'ID неизменяем')
           if (table === 'nodes' && before && !travel && lane === 'data') {

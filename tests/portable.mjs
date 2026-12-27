@@ -17,27 +17,54 @@ for (const pass of [1, 2]) {
   try {
     const page = await app.firstWindow()
     await page.locator('.pw-control').waitFor({ timeout: 20000 })
-    assert.deepEqual(await app.evaluate(({app}) => [app.isPackaged, app.getPath('userData')]),
-      [true,profile])
-    assert.equal(await page.evaluate(()=>typeof window.gmsTest), 'undefined')
+    assert.deepEqual(await app.evaluate(({ app }) => [app.isPackaged, app.getPath('userData')]), [
+      true,
+      profile,
+    ])
+    assert.equal(await page.evaluate(() => typeof window.gmsTest), 'undefined')
     assert.equal(app.windows().length, 1)
-    const text = page.getByRole('textbox', {name:'Текст полотна'})
-    if(pass===1){
+    const text = page.getByRole('textbox', { name: 'Текст полотна' })
+    if (pass === 1) {
       await text.locator('p').first().click()
       await page.keyboard.type('Portable check')
       await page.keyboard.press('Control+s')
       await expect(page.locator('#info .saved')).toHaveText('Сохранено локально')
     }
     await expect(text).toContainText('Portable check')
-    const win = app.waitForEvent('window', {timeout:10000})
-    await page.getByRole('button', {name:'Подключить', exact:true}).click()
+    await page.getByLabel('Монитор', { exact: true }).selectOption('test')
+    const win = app.waitForEvent('window', { timeout: 10000 })
+    await page.getByRole('button', { name: 'Подключить', exact: true }).click()
     const player = await win
-    await expect(page.locator('.pw-control .badge')).toHaveText('Скрыто',{timeout:12000})
-    assert.equal(await player.evaluate(()=>{
-      const c=document.querySelector('canvas')
-      return c.getContext('2d').getImageData(0,0,c.width,c.height).data.every((x,i)=>x===(i%4===3?255:0))
-    }),true)
-    console.log('U15 Windows runner, packaged EXE, profile, persisted text, black test window, pass',pass)
+    await expect(page.locator('.pw-control .badge')).toHaveText('Скрыто', { timeout: 12000 })
+    assert.equal(
+      await player.evaluate(() => {
+        const c = document.querySelector('canvas')
+        return c
+          .getContext('2d')
+          .getImageData(0, 0, c.width, c.height)
+          .data.every((x, i) => x === (i % 4 === 3 ? 255 : 0))
+      }),
+      true,
+    )
+    const native = await app.browserWindow(player)
+    const fullscreen = () => native.evaluate((w) => w.isFullScreen())
+    await page.getByRole('button', { name: 'На весь экран', exact: true }).click()
+    await expect.poll(fullscreen).toBe(true)
+    await expect(page.getByRole('button', { name: 'В оконный режим', exact: true })).toBeVisible()
+    await player.keyboard.press('Escape')
+    await expect.poll(fullscreen).toBe(false)
+    await expect(page.locator('.pw-control .badge')).toHaveText('Скрыто')
+    assert.equal(app.windows().length, 2)
+    await player.keyboard.press('F11')
+    await expect.poll(fullscreen).toBe(true)
+    await page.getByRole('button', { name: 'В оконный режим', exact: true }).click()
+    await expect.poll(fullscreen).toBe(false)
+    assert.equal(player.isClosed(), false)
+    console.log('U15 Windows runner, F11, Esc, window controls, same player window, pass', pass)
+    console.log(
+      'U15 Windows runner, packaged EXE, profile, persisted text, black test window, pass',
+      pass,
+    )
   } finally {
     await app.close()
   }
