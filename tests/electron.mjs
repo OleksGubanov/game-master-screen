@@ -125,7 +125,7 @@ try {
     b.setCamera({x:8,y:10,zoom:1.75})
     if(a.cam.zoom===b.cam.zoom)throw Error('camera collision')
     run({type:'undo'})
-    if(maps.has(key))throw Error('Map not disposed')
+    if(gmsTest.core.layout.areas.some(a=>a.id===key) || b.root.isConnected)throw Error('Map still visible')
     run({type:'redo'})
     if(maps.get(key).cam.zoom!==1.75)throw Error('Camera lost')
     return key
@@ -135,7 +135,7 @@ try {
   await expect(page.locator('.mw')).toHaveCount(2)
   await shot('compact')
   await gmWindow.evaluate(w=>w.setSize(1420,920))
-  console.log('U06 Two Map docks, independent cameras, dispose and restore, resize')
+  console.log('U06 Two Map docks, independent cameras, close and restore, resize')
   const asset=await go(async()=>{
     const {providers,library,cardHost,maps}=gmsTest
     const c=document.createElement('canvas')
