@@ -310,19 +310,11 @@ try {
   assert.ok(await black(screen))
   assert.equal(await app.evaluate(()=>globalThis.shows.length),count)
   console.log('U12 Revoked pending frame and frozen snapshot, denied after regrant')
-  await go(()=>{
-    const {providers,cards,capture,module}=gmsTest
-    const id='card-'+cards.get('cards').captureState().target
-    const tools=document.createElement('div')
-    providers.sources.items.get(id).tools(tools)
-    const label=[...tools.querySelectorAll('label')].find(l=>l.textContent.endsWith('· Имя'))
-    if(!label)throw Error('No public name field')
-    label.querySelector('input').click()
-    providers.permission(id,true)
-    const scene=capture().show.scenes[0]
-    scene.layers[0].id=id
-    if(!module.director.publish(scene))throw Error('Card rejected')
-  })
+  await go(()=>gmsTest.module.prepare('card-'+gmsTest.cards.get('cards').captureState().target))
+  await button('Настройки источника').click()
+  await page.locator('.pw-modal .grant').filter({hasText:/· Имя$/}).locator('input').check()
+  await button('Разрешить источник').click()
+  await button('Показать').click()
   await status('В эфире')
   assert.equal(await black(screen),false)
   const card=await app.evaluate(()=>globalThis.shows.at(-1))
@@ -343,6 +335,7 @@ try {
   assert.equal(await app.evaluate(()=>globalThis.shows.every(packet=>
     !/HIDDEN_|PRIVATE_FILENAME|projectId|resources|file:\/\//.test(JSON.stringify(packet)))),true)
   console.log('U11 Actual IPC whitelist, selected card name and public paragraph, private metadata excluded')
+  await go(()=>gmsTest.module.history())
   await publicWindow.evaluate(w=>w.webContents.forcefullyCrashRenderer())
   await status('Связь потеряна')
   screen=await connect()
