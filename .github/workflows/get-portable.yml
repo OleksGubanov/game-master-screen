@@ -1,0 +1,32 @@
+name: Verify portable download
+on:
+  push:
+    branches: [experiment/unified-mvp]
+    paths:
+      - GMS-Portable.cmd
+      - .github/workflows/get-portable.yml
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build in a clean folder without installed Node.js on PATH
+        shell: cmd
+        run: |
+          mkdir "Clean folder"
+          copy GMS-Portable.cmd "Clean folder\"
+          set "PATH=%SystemRoot%\System32;%SystemRoot%;%SystemRoot%\System32\WindowsPowerShell\v1.0"
+          call "Clean folder\GMS-Portable.cmd" --ci
+      - name: Verify ZIP against acceptance SHA-256
+        run: |
+          $zip = 'Clean folder/GMS-Unified-26.1.0-Windows-x64.zip'
+          $h = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+          if ($h -ne '8c6370b6b75a25c35b60bcf110aee0cc25f3c45f8b0b0c212ee5b113d9f8830a') { throw 'Unexpected package' }
+          Write-Output $h
+          Expand-Archive -LiteralPath $zip -DestinationPath dist/portable
+          if (!(Test-Path dist/portable/GMS-Unified.exe)) { throw 'Missing executable' }
