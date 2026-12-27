@@ -11,5 +11,6 @@ GMS — локальная модульная студия для создани
 | Интерфейс | [Взаимодействие](Design/Interaction.md), [контекстные действия](Design/Context_Actions.md), [обнаружимость](Design/Discoverability.md) |
 | Инструменты | [SpatialDock](Modules/SpatialDock.md), [Object Cards](Modules/Object_Cards.md), [карта и освещение](Modules/Map.md), [публичный показ и второй экран](Modules/Presentation.md), [сценарий](Modules/Scenario.md), [Паутина](Modules/Relations.md), [медиатека](Modules/Media_Library.md), [звук](Modules/Audio.md) |
 | Решения и источники | [Согласованные решения](Decisions/Accepted.md), [открытые вопросы](Decisions/Open_Questions.md), [источники и расхождения](Decisions/Sources.md) |
+| История дебатов | [Object Cards и философия GMS — сторона философии, 27.12.2026](Debates/2026-12-27_Object_Cards_GMS_Philosophy.md) |
 
 Правила работы с веткой описаны в [AGENTS.md](AGENTS.md).
