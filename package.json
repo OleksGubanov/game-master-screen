@@ -1,0 +1,26 @@
+{
+  "name": "gms-map-workspace",
+  "version": "26.1.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "deps": "node scripts/deps.mjs",
+    "test": "node --test modules/map/tests/*.test.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "browser": "node scripts/browser.mjs",
+    "portable": "node scripts/portable.mjs",
+    "verify": "npm test && npm run build && npm run browser"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.58.2",
+    "lucide": "0.577.0",
+    "typescript": "5.9.3",
+    "prettier": "3.8.1"
+  }
+}
