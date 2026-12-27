@@ -23,9 +23,9 @@
 | Настройки | https://github.com/sindresorhus/electron-store | Атомарная запись небольшого JSON, не база мира, не поддерживает одновременную запись двух процессов. Main-only, sandbox не отключать |
 
 ## Проверка собственных доноров через GitHub
-Прочитаны package.json пяти веток: archive/classic (26.18.0), archive/26.19.1, main (26.24.5), experiment/base и experiment/next (0.0.1). Все GPL-3.0-only. Classic: Electron, electron-builder, playwright-core, src/main.js, index.html, node tests. Остальные уже содержат React, TS, esbuild, Immer, Zod, fflate, lucide-react, локальные шрифты. Не вводить альтернативы этим зависимостям без доказанной причины. Base и Next используют отдельные gmsExperiment, scripts/build.mjs, tests/smoke.cjs, scripts/windows.cjs; Next добавляет tests/world.cjs. Это подтверждение manifest, не запуск.
+Прочитаны package.json пяти веток: archive/classic (26.18.0), archive/26.19.1, main (26.24.5), archive/experiment-base и archive/experiment-next (0.0.1). Все GPL-3.0-only. Classic: Electron, electron-builder, playwright-core, src/main.js, index.html, node tests. Остальные уже содержат React, TS, esbuild, Immer, Zod, fflate, lucide-react, локальные шрифты. Не вводить альтернативы этим зависимостям без доказанной причины. Base и Next используют отдельные gmsExperiment, scripts/build.mjs, tests/smoke.cjs, scripts/windows.cjs; Next добавляет tests/world.cjs. Это подтверждение manifest, не запуск.
 
-Прочитаны строки 1–65 следующих файлов experiment/next:
+Прочитаны строки 1–65 следующих файлов archive/experiment-next:
 - https://github.com/OleksGubanov/game-master-screen/blob/experiment/next/src/world/model.ts : Zod discriminated union, UUID, zone/map separation; роли/теги строки, canvas blocks только id/target, fog rectangles — не принимать как окончательную модель.
 - https://github.com/OleksGubanov/game-master-screen/blob/experiment/next/src/world/commands.ts : add/create, options canvas/tree/resource, автоматическое создание пары zone/map — конфликт с открытой кардинальностью, не закреплять.
 - https://github.com/OleksGubanov/game-master-screen/blob/experiment/next/src/world/history.ts : enablePatches, produceWithPatches, before/after, seq, time, session, seal nonempty; snapshot parent/first/last, nature plan/play. Не доказана DAG/retcon/валидация импорта.

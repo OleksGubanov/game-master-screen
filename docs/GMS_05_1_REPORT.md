@@ -96,7 +96,7 @@ usePanels связывает заголовок, контейнер и лока�
 
 ## 17. Документация
 
-[Архитектура](ARCHITECTURE.md) · [данные](DATA_MODEL.md) · [библиотека](ASSET_MANAGER.md) · [команды](COMMANDS.md) · [решения](DECISIONS.md) · [дорожная карта](ROADMAP.md) · [направление продукта](PRODUCT_DIRECTION.md) · [тесты](TESTING.md) · [риски](KNOWN_ISSUES.md) · [руководство](QUICKSTART.md) · [справка F1](../studio/main.tsx) · [журнал](GMS_05_1_CHECKPOINT.md) · [уточнение названия чата](GMS_06_RECOVERY.md).
+[Архитектура](ARCHITECTURE.md) · [данные](DATA_MODEL.md) · [библиотека](ASSET_MANAGER.md) · [команды](COMMANDS.md) · [решения](DECISIONS.md) · [дорожная карта](ROADMAP.md) · [направление продукта](PRODUCT_DIRECTION.md) · [тесты](TESTING.md) · [риски](KNOWN_ISSUES.md) · [руководство](QUICKSTART.md) · [справка F1](../studio/main.tsx) · [журнал](GMS_05_1_CHECKPOINT.md) · [уточнение названия чата](archive/GMS_06_RECOVERY.md).
 
 ## 18. Следующий этап
 

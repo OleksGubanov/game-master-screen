@@ -36,6 +36,7 @@ npm start
 | Как проектировать интерфейс | [Дизайн и UX](docs/DESIGN.md) |
 | Почему приняты эти решения | [Архитектурные решения](docs/DECISIONS.md) |
 | Как проверить изменение | [Тестирование](docs/TESTING.md) |
+| Как готовится модульный переход | [Аудит Studio](docs/MAIN_AUDIT.md) · [Карта модулей](docs/MODULE_MAP.md) · [Каталог переиспользования](docs/REUSE_CATALOG.md) · [Инвентаризация веток](docs/BRANCH_INVENTORY.md) |
 | Как внести изменение | [Разработка](CONTRIBUTING.md) · [Модульные ветки](docs/BRANCHING.md) · [Версии](VERSIONING.md) · [Правила для агентов](AGENTS.md) |
 
 [Лицензия](LICENSE)
