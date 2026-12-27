@@ -21,7 +21,13 @@ export const modes = [
   ],
   ['Визуализация', [['design', 'Конструктор']]],
 ]
-export function zoom(parent, target, value, save, { fit, modifier = 'ctrlKey' } = {}) {
+export function zoom(
+  parent,
+  target,
+  value,
+  save,
+  { fit, modifier = 'ctrlKey', viewport = target.parentElement, transform } = {},
+) {
   const wrap = div(parent, 'zoom')
   const toggle = btn(
     wrap,
@@ -34,13 +40,33 @@ export function zoom(parent, target, value, save, { fit, modifier = 'ctrlKey' } 
     'Масштаб',
   )
   const panel = div(wrap, 'zoom-panel')
+  panel.setAttribute('aria-label', 'Параметры масштаба')
   wrap.addEventListener('pointerdown', (e) => e.stopPropagation())
   panel.hidden = true
-  function set(next) {
+  let initialized = false
+  function set(next, event, reset = false) {
+    const before = value
     value = Math.max(0.25, Math.min(3, Math.round(next * 100) / 100))
     slider.value = Math.round(value * 100)
     toggle.textContent = slider.value + '%'
-    target.style.zoom = value
+    if (transform) transform(value, before, event, reset)
+    else {
+      const rect = viewport.getBoundingClientRect()
+      const x = event ? event.clientX - rect.left : viewport.clientWidth / 2
+      const y = event ? event.clientY - rect.top : viewport.clientHeight / 2
+      const prev = target.getBoundingClientRect()
+      const fx = (x + rect.left - prev.left) / Math.max(1, prev.width)
+      const fy = (y + rect.top - prev.top) / Math.max(1, prev.height)
+      target.style.zoom = value
+      if (initialized) {
+        const box = target.getBoundingClientRect()
+        viewport.scrollBy(
+          box.left + fx * box.width - x - rect.left,
+          box.top + fy * box.height - y - rect.top,
+        )
+      }
+    }
+    initialized = true
     save(value)
   }
   btn(panel, '−', () => set(value - 0.1), '', 'Уменьшить')
@@ -50,8 +76,8 @@ export function zoom(parent, target, value, save, { fit, modifier = 'ctrlKey' } 
   slider.max = 300
   slider.oninput = () => set(+slider.value / 100)
   btn(panel, '+', () => set(value + 0.1), '', 'Увеличить')
-  btn(panel, '100%', () => set(1), '', 'Сброс масштаба')
-  if (fit) btn(panel, '⛶', () => set(fit(value)), '', 'Вписать')
+  btn(panel, '100%', () => set(1, null, true), '', 'Сброс масштаба')
+  if (fit) btn(panel, '⛶', () => set(fit(value), null, true), '', 'Вписать')
   wrap.onfocusout = (e) => {
     if (!wrap.contains(e.relatedTarget)) panel.hidden = true
   }
@@ -62,13 +88,33 @@ export function zoom(parent, target, value, save, { fit, modifier = 'ctrlKey' } 
       toggle.focus()
     }
   }
-  target.onwheel = (e) => {
+  viewport.onwheel = (e) => {
     if (e[modifier] && !e.target.closest('input,textarea,select,[contenteditable]')) {
       e.preventDefault()
-      set(value - Math.sign(e.deltaY) * 0.1)
+      set(value - Math.sign(e.deltaY) * 0.1, e)
     }
   }
   set(value)
+  return { set, wrap }
+}
+export function panViewport(viewport, move) {
+  let active
+  viewport.onpointerdown = (e) => {
+    if (e.button > 1 || e.target.closest('button,input,select,[role=button],.zoom')) return
+    viewport.setPointerCapture(e.pointerId)
+    active = { x: e.clientX, y: e.clientY, id: e.pointerId }
+    viewport.classList.add('grabbing')
+  }
+  viewport.onpointermove = (e) => {
+    if (active?.id !== e.pointerId) return
+    move(e.clientX - active.x, e.clientY - active.y)
+    active.x = e.clientX
+    active.y = e.clientY
+  }
+  viewport.onlostpointercapture = () => {
+    active = null
+    viewport.classList.remove('grabbing')
+  }
 }
 export function accepts(element, type, open) {
   element.ondragover = (e) => {
@@ -92,12 +138,31 @@ export function accepts(element, type, open) {
 }
 export function header(d, n, owner, v) {
   const head = d.header
-  const mode = select(head, [], d.mode, (key) => d.setMode(key), 'Инструмент')
+  const mode = select(
+    head,
+    [],
+    d.mode,
+    (key) => {
+      mode.value = d.mode
+      d.setMode(key)
+    },
+    'Инструмент',
+  )
   mode.className = 'mode'
   for (const [title, items] of modes) {
     const group = el(mode, 'optgroup')
     group.label = title
     for (const [id, label] of items) el(group, 'option', '', label).value = id
+  }
+  if (!d.player && !d.store.readOnly) {
+    const more = el(mode, 'optgroup')
+    more.label = 'Открыть в этом доке'
+    for (const [key, title] of [
+      ['library', 'Библиотека карточек'],
+      ['classification', 'Классификация'],
+      ['nodes', 'Каталог объектов'],
+    ])
+      el(more, 'option', '', title).value = key
   }
   mode.value = d.mode
   mode.title = mode.selectedOptions[0].text
@@ -121,23 +186,19 @@ export function header(d, n, owner, v) {
           () => {
             d.pinned = !d.pinned
             d.follow = false
+            d.followId = undefined
             d.render()
           },
         ],
-        d.other && [
-          d.follow ? 'Не следовать за выбором' : 'Следовать за другой панелью',
-          () => {
-            d.follow = !d.follow
-            d.pinned = false
-            if (d.follow) d.open(d.other.target)
-            else d.render()
-          },
-        ],
+        d.follow && ['Не следовать за выбором', () => d.followFrom(null)],
+        ...d.peers
+          .filter((x) => !d.follow || x.id !== d.followId)
+          .map((x) => ['Следовать · ' + (x.caption ?? x.id), () => d.followFrom(x)]),
         d.app.fullscreen && ['Во весь экран', () => d.app.fullscreen(d)],
       ])
     context(source, () => options(source))
     if (d.follow || d.pinned) source.dataset.link = d.follow ? '↝' : '●'
-    if (!d.editing) btn(actions, '⌄', (_, a) => options(a), 'bare', 'Источник и закрепление')
+    if (!d.editing) btn(actions, '…', (_, a) => options(a), 'bare', 'Источник и закрепление')
   }
   if (!n) return
   if (['viewer', 'exporter', 'design'].includes(d.mode)) {

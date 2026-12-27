@@ -12,7 +12,7 @@ const menu = (name) =>
     .first()
     .click()
 const workspace = async (name) => {
-  await click(p, 'Среда')
+  await click(p, 'Сценарий')
   await menu(name)
 }
 const pick = async (name) => {
@@ -63,8 +63,7 @@ try {
   for (const preset of ['2', '3', '4'])
     await exportCheck(p, A, preset, preset === '3' && process.env.EXAMPLES && 'token')
   console.log('✓ follow, different views, saved vs local portrait, all PNG presets')
-  await click(p, 'Библиотеки')
-  await menu('Теги')
+  await A.locator('.mode').selectOption('classification')
   await click(p, 'Граф')
   await click(p, 'Дерево')
   await click(p, 'Список')

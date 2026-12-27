@@ -12,7 +12,7 @@ import {
   applySheet,
   recommended,
 } from '../core.mjs'
-import { div, btn, input, el, form, ask, menu, popup, close, select } from './ui.mjs'
+import { div, btn, input, el, form, ask, menu, embedded, select } from './ui.mjs'
 import { pickItem } from './picker.mjs'
 import { choices, tagItems } from './tag-editor.mjs'
 import { guardInline } from './interaction.mjs'
@@ -31,12 +31,7 @@ export function blockLibrary(d, a, insert) {
     })),
     {
       title: 'Библиотека блоков',
-      create: (q) =>
-        ask(a, 'Название блока', q, (name) => {
-          const def = definition(block(name))
-          s.transact('definition.create', (tx) => tx.put('definitions', def))
-          editDefinition(d, a, def.id)
-        }),
+      create: (q) => editDefinition(d, a, null, q, insert),
       pick: (id) => {
         const def = s.get('definitions', id)
         if (insert) return insert(fork(def.schema))
@@ -59,15 +54,28 @@ export function blockLibrary(d, a, insert) {
     },
   )
 }
-export function editDefinition(d, a, id) {
+export function editDefinition(d, a, id, initial = '', insert) {
   const s = d.store,
-    def = s.get('definitions', id),
-    users = definitionUsers(s, id)
+    def = id ? s.get('definitions', id) : definition(block(initial)),
+    users = id ? definitionUsers(s, id) : []
   form(
     a,
-    'Общее определение',
+    id ? 'Общее определение' : 'Создать определение',
     (p) => {
-      div(p, 'muted', 'Изменятся все потребители · ' + users.length)
+      div(p, 'prose', 'Определение задаёт поля блока. Значения у каждого объекта свои.')
+      if (id) div(p, 'muted', 'Изменятся все потребители · ' + users.length)
+      if (id && !['tags', 'identification'].includes(def.schema.kind))
+        btn(
+          p,
+          'Создать независимую копию…',
+          (_, anchor) =>
+            ask(anchor, 'Имя копии', def.name + ' · копия', (name) => {
+              const copy = copyDefinition(def, name)
+              s.transact('definition.copy', (tx) => tx.put('definitions', copy))
+              notice('Создана копия сохранённого определения')
+            }),
+          'small',
+        )
       div(p, 'tag-list', users.join(' · '))
       const label = input(p, def.name, 'Название блока')
       div(p, 'eyebrow', 'Поля · ревизия ' + def.version)
@@ -96,9 +104,12 @@ export function editDefinition(d, a, id) {
         lines.push([name, type])
       }
       btn(p, '＋ Поле', append, 'small schema-add')
+      if (!id) append()
       return () => {
         const b = structuredClone(def.schema)
         b.label = label.value.trim()
+        if (!b.label) throw Error('Укажите название блока')
+        if (!id) b.views[0].name = b.label
         b.fields.forEach((f, j) => (f.label = fields[j].value.trim()))
         for (const [name, type] of lines)
           if (name.value.trim())
@@ -117,18 +128,31 @@ export function editDefinition(d, a, id) {
           )
         )
           return false
-        reviseDefinition(s, def, b)
+        if (id) reviseDefinition(s, def, b)
+        else {
+          if (!b.fields.length) throw Error('Назовите хотя бы одно поле')
+          const created = definition(b, s.registry)
+          s.transact('definition.create', (tx) => tx.put('definitions', created))
+          if (insert)
+            queueMicrotask(() =>
+              menu(a, [
+                [created.name],
+                ['Добавить объекту', () => insert(fork(created.schema))],
+                ['Закрыть', () => {}],
+              ]),
+            )
+        }
       }
     },
     (run) => run(),
-    'Обновить у всех',
+    id ? 'Обновить у всех' : 'Сохранить определение',
   )
 }
 function showUsers(a, users) {
-  const { panel: p } = popup(a, 'guide')
+  const { panel: p, close } = embedded(a, 'usage')
   el(p, 'h3', '', 'Потребители · ' + users.length)
   for (const name of users) div(p, 'prose', name)
-  btn(p, 'Закрыть', () => close())
+  btn(p, 'Назад', close)
 }
 export function consumers(d, id) {
   const s = d.store,
@@ -143,8 +167,7 @@ export function consumers(d, id) {
     )
       out.push('Шаблон · ' + t.name)
   }
-  for (const dock of d.app.docks)
-    if (dock.shared === id) out.push('Панель ' + (dock.id === 'left' ? 'A' : 'B'))
+  for (const dock of d.app.docks) if (dock.shared === id) out.push(dock.caption ?? 'Карточки')
   return out
 }
 export function userButton(d, p, id) {

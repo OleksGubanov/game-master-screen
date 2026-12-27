@@ -6,3 +6,167 @@ export { picker, pickNode, pickItem } from './picker.mjs'
 export { tagEditor } from './tag-editor.mjs'
 export { registerObjectCards } from './host.mjs'
 export { renderPng, quickCopy } from './export.mjs'
+
+import { Dock } from './dock.mjs'
+import { resourceLibrary, catalogs } from './resources.mjs'
+import { tagEditor } from './tag-editor.mjs'
+import { el, dismiss } from './ui.mjs'
+import { ensure } from '../core.mjs'
+export { localImages } from './identity.mjs'
+export { preferences } from './output.mjs'
+import { preferences } from './output.mjs'
+
+// A registered collection uses the same UI as a temporary workspace, with
+// navigation owned by the instance. It never owns a shadow object editor.
+class CollectionDock {
+  constructor(tool, { id, store, host, container, mode }) {
+    ensure(!store.readOnly && !host.player, 'Требуется доступ мастера')
+    this.app = host
+    this.id = id
+    this.type = tool.id
+    this.store = store
+    this.workspace = host.workspace ?? 'demo'
+    this.allowed = host.allowed ?? (() => true)
+    this.output = host.output ?? preferences(host.preferences ?? localStorage, store.projectId)
+    this.root = el(container, 'section', 'dock collection-dock')
+    this.root.id = id
+    this.header = el(this.root, 'div', 'dockhead')
+    this.header.hidden = true
+    this.header.collection = this
+    this.mode = mode ?? tool.initialMode
+    this.root.addEventListener('pointerdown', () => host.activate?.(this), true)
+    this.root.addEventListener('focusin', () => host.activate?.(this))
+    const kind = this.type === 'library' ? 'card-resource' : 'tag'
+    this.adapter = {
+      capture: () => ({
+        projectId: store.projectId,
+        dock: id,
+        workspace: this.workspace,
+        kind,
+        mode: this.mode,
+        selected: this.selected,
+        recipient: this.recipient,
+      }),
+      deactivate: () => ({ dirty: this.hasDraft }),
+      activate: (c) => {
+        if (
+          !c ||
+          c.dock !== id ||
+          c.workspace !== this.workspace ||
+          c.kind !== kind ||
+          c.projectId !== store.projectId ||
+          this.hasDraft
+        )
+          return false
+        const mode = c.mode ?? this.mode
+        if (
+          !(
+            kind === 'tag' ? ['Граф', 'Дерево', 'Список', 'Наборы'] : Object.keys(catalogs)
+          ).includes(mode)
+        )
+          return false
+        this.mode = mode
+        this.selected = c.selected
+        this.recipient = c.recipient
+        if (this.mounted) this.render()
+        return true
+      },
+    }
+  }
+  get hasDraft() {
+    return !!this.root.querySelector('[data-unsaved=true]')
+  }
+  get peers() {
+    return this.app.docks.filter((x) => x.store === this.store && x.type === 'workspace')
+  }
+  remember() {
+    this.app.persist?.()
+  }
+  reset() {
+    for (const item of this.root.querySelectorAll(':scope>.embedded')) dismiss(this.root)
+  }
+  render() {
+    if (this.hasDraft) return
+    this.reset()
+    this.mounted = true
+    if (this.type === 'library') resourceLibrary(this, this.mode)
+    else tagEditor(this.store, this.header, this.mode, this.selected)
+  }
+  dispose() {
+    this.reset()
+    this.root.remove()
+  }
+}
+
+export function createWorkspaceDock(tool, scope) {
+  const { id, store, host, container, target, mode = tool.initialMode, view, shared } = scope
+  if (tool.id !== 'workspace') return new CollectionDock(tool, scope)
+  const services = Object.create(host)
+  services.container = container
+  const dock = new Dock(id, store, target, mode === 'design' ? 'editor' : mode, services)
+  if (!dock.restored) {
+    dock.design = mode === 'design' && !store.readOnly && !host.player
+    dock.shared = shared
+    dock.view = view
+    dock.viewOrigin = target
+  }
+  return dock
+}
+
+// SpatialDock Renderer 26.8.x contents contract, for a same-document GM host.
+// The host decides which rectangle is safe, and whether a close is allowed.
+import { registerObjectCards } from './host.mjs'
+export function spatialContents({ store, host, initial = () => ({}), surface = 'gm' }) {
+  const entries = [],
+    live = new WeakMap()
+  ensure(surface === 'gm' && !host.player, 'Недоступно на этом экране')
+  registerObjectCards(
+    {
+      registerDockType(meta) {
+        entries.push({
+          id: meta.typeId,
+          name: meta.title,
+          category: meta.category,
+          create({ doc, areaId, instanceId }) {
+            ensure(doc === document, 'Подключите адаптер в целевом документе')
+            const container = doc.createElement('div')
+            Object.assign(container.style, {
+              height: '100%',
+              width: '100%',
+              minHeight: '0',
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0,1fr)',
+              gridTemplateRows: 'minmax(0,1fr)',
+            })
+            const scope = {
+              ...initial({ areaId, instanceId, typeId: meta.typeId }),
+              id: instanceId,
+              container,
+              store,
+              host,
+              surface,
+            }
+            const api = meta.factory(scope)
+            live.set(container, { api, dock: scope.dock })
+            host.docks.push(scope.dock)
+            api.mount()
+            for (const peer of host.docks) peer.refreshRecipients?.()
+            return container
+          },
+          dispose(container) {
+            const record = live.get(container)
+            if (!record) return
+            live.delete(container)
+            const index = host.docks.indexOf(record.dock)
+            if (index >= 0) host.docks.splice(index, 1)
+            record.api.dispose()
+            for (const peer of host.docks) peer.refreshRecipients?.()
+          },
+        })
+        return { dispose() {} }
+      },
+    },
+    (tool, scope) => (scope.dock = createWorkspaceDock(tool, scope)),
+  )
+  return { contents: entries, handle: (node) => live.get(node)?.api }
+}

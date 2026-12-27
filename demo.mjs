@@ -1,9 +1,11 @@
+const isLab = () =>
+  new URLSearchParams(location.search).has('lab') ||
+  (location.protocol === 'file:' && !location.search)
 import { labSeed } from './demo-data.mjs'
 import { version, about, installEntry, enableOffline } from './src/deployment.mjs'
 import { Store, contentRegistry, check, migrate } from './core.mjs'
 import { database } from './src/storage.mjs'
-import { tagEditor, libraryMenu, Dock } from './src/workspace.mjs'
-import { guardInline } from './src/interaction.mjs'
+import { demoHost } from './demo-host.mjs'
 import { $, el, div, btn, select, menu, notice, theme, themes, attempt } from './src/ui.mjs'
 const app = {
   fullscreen: (d) =>
@@ -38,6 +40,7 @@ async function replaceProject(data) {
       sessionStorage.removeItem(d.key)
       sessionStorage.removeItem(d.key + '-pending')
     }
+    app.resetLayouts()
     app.importing = true
     location.reload()
   } catch (error) {
@@ -69,59 +72,15 @@ function importFile() {
     })
   input.click()
 }
-function workspace(first, second, separate = false) {
-  const ids = [first, second]
-  const targets = ids.map((id) =>
-    app.store.values('nodes').find((n) => n.views.some((v) => v.shared === id)),
-  )
-  if (!targets.every(Boolean))
-    return notice(
-      'Демопримеры доступны в новом проекте. Выберите «Среда» → «Демо в отдельном проекте».',
-    )
-  if (app.docks.some((d) => d.hasDraft)) return notice('Сначала сохраните черновики')
-  for (const [i, d] of app.docks.entries()) {
-    d.follow = false
-    d.pinned = false
-    d.shared = ids[i]
-    d.scale = 1
-    d.design = false
-    d.preview = false
-    d.open(targets[separate ? i : 0].id, null, 'viewer')
-  }
-  app.docks[1].follow = !separate
-  app.docks[1].render()
-  app.active = app.docks[0]
-  $('main').dataset.show = 'left'
-}
 function topBar() {
   const top = $('#top')
   div(top, 'logo', '◈')
   el(top, 'strong', 'brand', 'Карточки объектов')
   div(top, 'muted version', version)
-  const mobile = div(top, 'segment mobile')
-  for (const [id, label] of [
-    ['left', 'A'],
-    ['right', 'B'],
-  ])
-    btn(mobile, label, () => {
-      $('main').dataset.show = id
-      app.active = app.docks.find((d) => d.id === id)
-    })
   app.status = div(top, 'muted grow storage', 'Локальный проект')
-  btn(top, 'Среда', (_, a) =>
-    menu(a, [
-      ['Персонажи', () => workspace('battle', 'compact')],
-      ['Предметы', () => workspace('goods', 'stats')],
-      [
-        location.search.includes('lab') ? 'К моему проекту' : 'Демо в отдельном проекте',
-        () => (location.search = location.search.includes('lab') ? '' : '?lab'),
-      ],
-      ['Классификация', () => tagEditor(app.store, app.active.header, 'Дерево')],
-      ['Экспорт карточек', () => workspace('file', 'goods', true)],
-    ]),
-  )
-  btn(top, 'Библиотеки', (_, a) => libraryMenu(app.active, a))
+  demoHost(app, top, $('main'), app.start)
   const history = div(top, 'line history')
+  el(history, 'small', '', 'Отмена')
   app.history = select(
     history,
     [
@@ -189,13 +148,8 @@ function topBar() {
             }),
         ],
         [
-          'Журнал в доке B',
-          () => {
-            const dock = app.docks[1]
-            if (!guardInline(dock)) return
-            dock.setMode('journal')
-            $('main').dataset.show = 'right'
-          },
+          isLab() ? 'К моему проекту' : 'Демо в отдельном проекте',
+          () => (location.search = isLab() ? '?project' : '?lab'),
         ],
         ['Сбросить демоданные', () => attempt(resetDemo), 'danger'],
       ]),
@@ -205,27 +159,21 @@ function topBar() {
 }
 async function start() {
   theme(document.documentElement, localStorage.getItem('nexus-theme') || 'dark')
-  const lab = new URLSearchParams(location.search).has('lab')
+  const lab = isLab()
   const db = (app.db = await database(lab))
   const { data, journal, fresh } = await db.load(labSeed)
   if (!fresh && !data.cards) await db.backup(data, journal)
   const store = (app.store = new Store(data, { journal }))
   if (fresh || !data.cards) await db.write(store.snapshot(), store.journal)
+  app.start = data.start
   topBar()
   if (lab) document.querySelector('.brand').textContent = 'Карточки · Демо'
   enableOffline()
-  const list = store.values('nodes')
-  for (const [i, id] of ['left', 'right'].entries()) {
-    const target = store.get('nodes', data.start?.[i]) ?? list[i] ?? list[0]
-    const d = new Dock(id, store, target?.id, i ? 'viewer' : 'editor', app)
-    app.docks.push(d)
-  }
-  app.active = app.docks[0]
   store.subscribe(null, (e) => {
-    app.lane = e.lane
     historyButtons()
     for (const d of app.docks)
       if (
+        d.type === 'workspace' &&
         e.changes.some((x) => ['templates', 'tags', 'packs'].includes(x.table)) &&
         !d.draft?.dirty &&
         !d.inline &&
@@ -248,7 +196,7 @@ async function start() {
             : 'Локальный проект'
       })
   })
-  app.docks.forEach((d) => d.render())
+
   document.addEventListener('keydown', (e) => {
     const d = app.active
     if (

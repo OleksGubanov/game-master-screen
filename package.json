@@ -1,17 +1,21 @@
 {
   "name": "gms-object-cards",
-  "version": "26.5.0",
+  "version": "26.6.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "browser": "node tests/browser.mjs && node tests/flows.mjs && node tests/interaction.mjs && node tests/cards-browser.mjs && node tests/workspace.mjs",
+    "browser": "node tests/browser.mjs && node tests/flows.mjs && node tests/interaction.mjs && node tests/cards-browser.mjs && node tests/workspace.mjs && node tests/operations.mjs && node tests/embedded.mjs && node tests/matrix.mjs",
     "bench": "node tests/bench.mjs",
     "start": "node serve.mjs",
     "build": "node scripts/build.mjs",
-    "test:pages": "node tests/pages.mjs"
+    "test:pages": "node tests/pages.mjs",
+    "portable": "node scripts/portable.mjs",
+    "test:portable": "node tests/portable.mjs",
+    "atlas": "node scripts/atlas.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright": "1.58.2"
   },
   "engines": {

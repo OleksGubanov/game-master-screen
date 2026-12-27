@@ -20,16 +20,21 @@ export function contextAdapter(dock) {
       dirty: !!(dock.hasDraft || dock.draft?.dirty || dock.inline?.draft.dirty),
     }),
     /** @param {DockContext} ctx */
-    activate(ctx) {
+    activate(ctx, restoring = false) {
       const restored = restore(dock.store, dock.id, ctx, dock.allowed, dock.workspace)
       if (
         !restored ||
+        dock.inline?.draft.dirty ||
         dock.player ||
         (dock.store.readOnly && restored.content !== 'viewer') ||
         dock.root?.querySelector('[data-unsaved=true]')
       )
         return false
-      if (dock.pinned && dock.target !== restored.target) return false
+      if (
+        ((dock.pinned && !restoring) || dock.hasDraft || dock.inline) &&
+        dock.target !== restored.target
+      )
+        return false
       dock.open(
         restored.target,
         'view' in ctx ? restored.view : undefined,
@@ -98,7 +103,9 @@ export function referenceHost({
 // factory, access-controlled store and lifetime; this module owns no geometry.
 export function registerObjectCards(workspace, factory) {
   return registerCards(workspace, factory, [
-    { ...Viewer, id: 'workspace', label: 'Карточки объектов', initialMode: 'viewer' },
+    { ...Viewer, id: 'workspace', label: 'Карточки', initialMode: 'viewer' },
+    { id: 'library', label: 'Библиотека карточек', initialMode: 'views' },
+    { id: 'classification', label: 'Классификация', initialMode: 'Граф' },
   ])
 }
 // Compatibility for hosts with persisted 26.4 registrations.
@@ -109,7 +116,10 @@ export function registerCards(workspace, factory, tools = [Viewer, Editor]) {
       moduleId: 'gms.object-cards',
       title: tool.label,
       category: 'Карточки объектов',
-      acceptedContextKinds: ['node'],
+      acceptedContextKinds: [
+        tool.id === 'library' ? 'card-resource' : tool.id === 'classification' ? 'tag' : 'node',
+      ],
+      initialMode: tool.initialMode ?? tool.id,
       multiplicity: 'multiple',
       supportedSurfaces: ['gm'],
       stateVersion: 1,
@@ -132,8 +142,8 @@ export function registerCards(workspace, factory, tools = [Viewer, Editor]) {
           mount: () => !disposed && dock.render(),
           updateContext: (ctx) => !disposed && dock.adapter.activate(ctx),
           captureState: () => dock.adapter.capture(),
-          restoreState: (ctx) => !disposed && dock.adapter.activate(ctx),
-          canClose: () => !dock.adapter.deactivate().dirty,
+          restoreState: (ctx) => !disposed && dock.adapter.activate(ctx, true),
+          canClose: () => disposed || !dock.adapter.deactivate().dirty,
           dispose,
         }
       },

@@ -32,8 +32,19 @@ export function migrateOutput(o = {}) {
   }
 }
 export function geometry(o) {
-  const { unit, width, height, density, round, automatic, fixed, dpi, legacyDpi } = o
-  return { unit, width, height, density, round, automatic, fixed, dpi, legacyDpi }
+  const { unit, width, height, density, round, mask, automatic, fixed, dpi, legacyDpi } = o
+  return {
+    unit,
+    width,
+    height,
+    density,
+    round,
+    mask: mask && { ...mask },
+    automatic,
+    fixed,
+    dpi,
+    legacyDpi,
+  }
 }
 export function rasterOptions(o) {
   const mm = o.unit === 'mm'
@@ -49,6 +60,7 @@ export function rasterOptions(o) {
     (mm ? !Number.isInteger(o.dpi) || o.dpi < 72 || o.dpi > 1200 : scale < 1 || scale > 4)
   )
     throw Error('Проверьте формат и плотность')
+  if (o.round) maskCircle(o, 1, 1)
   const pixels = (x) => Math.round(x * (mm ? o.dpi / 25.4 : scale))
   return {
     ...o,
@@ -96,4 +108,36 @@ export function preferences(storage, projectId) {
     clear: (key) => storage.removeItem(prefix + key),
     put,
   }
+}
+
+// Keep the exact source until the user actually edits geometry. Conversions
+// never feed a previously rounded display value back into the next conversion.
+export function changeUnit(o, unit) {
+  if (unit === o.unit) return
+  const { width, height, padding } = o
+  const from = o.unit
+  if (o.unitSource?.unit === unit) {
+    Object.assign(o, o.unitSource)
+    delete o.unitSource
+    return
+  }
+  o.unitSource = { unit: from, width, height, padding }
+  const k = o.dpi / (25.4 * o.density)
+  for (const prop of ['width', 'height', 'padding'])
+    o[prop] = unit === 'px' ? Math.round(o[prop] * k) : Number((o[prop] / k).toFixed(2))
+  o.unit = unit
+}
+export function maskCircle(o, w, h) {
+  const { x = 50, y = 50, size = 100 } = o.mask ?? {}
+  if (
+    ![x, y, size].every(Number.isFinite) ||
+    x < 0 ||
+    x > 100 ||
+    y < 0 ||
+    y > 100 ||
+    size < 1 ||
+    size > 200
+  )
+    throw Error('Проверьте центр и диаметр маски')
+  return [(w * x) / 100, (h * y) / 100, (Math.min(w, h) * size) / 200]
 }

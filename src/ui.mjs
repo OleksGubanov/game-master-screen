@@ -63,6 +63,10 @@ export function embedded(anchor, cls) {
     document.querySelector('.dock:focus-within') ??
     document.querySelector('.dock')
   const previous = surfaces.get(root)
+  const body = root.querySelector(':scope>.body')
+  const viewport = previous?.panel ?? body
+  const y = viewport?.scrollTop
+  const x = viewport?.scrollLeft
   const panel = div(root, 'embedded ' + cls)
   panel.role = 'region'
   const state = {
@@ -77,14 +81,16 @@ export function embedded(anchor, cls) {
       panel.remove()
       surfaces.set(root, previous)
       if (previous) previous.panel.hidden = false
-      anchor?.focus({ preventScroll: true })
+      viewport?.scrollTo(x, y)
+      if (anchor?.isConnected && anchor.offsetWidth) anchor.focus({ preventScroll: true })
+      else if (!previous) root.querySelector('.mode')?.focus({ preventScroll: true })
     },
   }
   if (previous) previous.panel.hidden = true
   surfaces.set(root, state)
   panel.onkeydown = (e) => {
     if (active) return
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && !state.permanent) {
       e.preventDefault()
       e.stopPropagation()
       if (!panel.dataset.unsaved || confirm('Отменить несохранённые изменения формы?'))
@@ -96,7 +102,11 @@ export function embedded(anchor, cls) {
       panel.querySelector('form')?.requestSubmit()
     }
   }
-  queueMicrotask(() => panel.querySelector('input,button,select')?.focus({ preventScroll: true }))
+  queueMicrotask(
+    () =>
+      !state.permanent &&
+      panel.querySelector('input,button,select')?.focus({ preventScroll: true }),
+  )
   return state
 }
 export function dismiss(anchor) {
@@ -105,7 +115,8 @@ export function dismiss(anchor) {
 }
 export function close(restore = true) {
   if (!active) return
-  const { panel, anchor, cleanup } = active
+  const { panel, anchor, cleanup, observer } = active
+  observer?.disconnect()
   active = undefined
   cleanup?.()
   panel.remove()
@@ -113,19 +124,35 @@ export function close(restore = true) {
 }
 export function popup(anchor, cls = '', point) {
   close(false)
-  const panel = div(document.body, 'popup ' + cls)
+  const panel = div(document.fullscreenElement ?? document.body, 'popup ' + cls)
   panel.role = 'dialog'
   panel.dataset.theme = anchor?.closest('[data-theme]')?.dataset.theme ?? 'inherit'
   const state = (active = { panel, anchor })
+  const dock = anchor?.closest('.dock')
   function place() {
     if (!panel.isConnected) return
+    if (dock && !dock.isConnected) {
+      if (active === state) close(false)
+      return
+    }
     const rect = anchor?.getBoundingClientRect()
+    const bounds = dock?.getBoundingClientRect()
+    const left = Math.max(0, bounds?.left ?? 0),
+      top = Math.max(0, bounds?.top ?? 0)
+    const right = Math.min(innerWidth, bounds?.right ?? innerWidth),
+      bottom = Math.min(innerHeight, bounds?.bottom ?? innerHeight)
+    panel.style.maxWidth = Math.max(150, right - left - 10) + 'px'
+    panel.style.maxHeight = Math.max(100, bottom - top - 10) + 'px'
     const x = point?.clientX ?? rect?.left ?? 24,
       y = point?.clientY ?? rect?.bottom ?? 24
-    panel.style.left = Math.max(8, Math.min(innerWidth - panel.offsetWidth - 8, x)) + 'px'
-    panel.style.top = Math.max(8, Math.min(innerHeight - panel.offsetHeight - 8, y + 5)) + 'px'
+    panel.style.left = Math.max(left + 5, Math.min(right - panel.offsetWidth - 5, x)) + 'px'
+    panel.style.top = Math.max(top + 5, Math.min(bottom - panel.offsetHeight - 5, y + 5)) + 'px'
   }
   state.place = place
+  if (dock) {
+    state.observer = new ResizeObserver(place)
+    state.observer.observe(dock)
+  }
   queueMicrotask(() => {
     place()
     panel.querySelector('input,button,select,textarea')?.focus({ preventScroll: true })
@@ -152,6 +179,8 @@ window.addEventListener('resize', () => active?.place())
 document.addEventListener(
   'pointerdown',
   (e) => {
+    for (const pane of document.querySelectorAll('.dock .zoom-panel:not([hidden])'))
+      if (!pane.parentElement.contains(e.target)) pane.hidden = true
     if (active && !active.panel.contains(e.target)) close(false)
   },
   true,
@@ -185,7 +214,7 @@ export function menu(anchor, items, point) {
       label,
       () => {
         close()
-        fn(anchor)
+        return fn(anchor)
       },
       cls,
     )

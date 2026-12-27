@@ -86,6 +86,7 @@ export function capture(store, dock) {
     scale: dock.scale,
     pinned: dock.pinned,
     follow: dock.follow,
+    followId: dock.followId,
   }
 }
 export function restore(store, id, ctx, allowed = () => true, workspace = 'demo') {
@@ -104,7 +105,8 @@ export function restore(store, id, ctx, allowed = () => true, workspace = 'demo'
     shared: store.get('templates', ctx.shared)?.level === 'node' ? ctx.shared : undefined,
     scale: [0.65, 0.8, 1, 1.25, 1.5, 2].includes(ctx.scale) ? ctx.scale : 1,
     pinned: !!ctx.pinned,
-    follow: !!ctx.follow,
+    follow: !!ctx.follow && !ctx.pinned,
+    followId: typeof ctx.followId === 'string' && ctx.followId !== id ? ctx.followId : undefined,
     design: ctx.content === 'editor' && !!ctx.design,
     preview: ctx.content === 'editor' && !!ctx.design && !!ctx.preview,
     sample: store.resolve(ctx.sample, allowed)?.id,
@@ -125,6 +127,6 @@ export function restore(store, id, ctx, allowed = () => true, workspace = 'demo'
     content: ['viewer', 'editor', 'journal', 'exporter'].includes(ctx.content)
       ? ctx.content
       : 'viewer',
-    view: ctx.view ?? (ctx.shared ? undefined : n.views[0].id),
+    view: ctx.view,
   }
 }

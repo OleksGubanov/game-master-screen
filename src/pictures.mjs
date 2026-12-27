@@ -45,6 +45,13 @@ function editPicture(d, a, b, pic) {
       zoom.min = 100
       zoom.max = 300
       zoom.value = pic?.zoom ?? 100
+      const img = p.querySelector('.crop-sample img')
+      function update() {
+        img.style.objectPosition = img.style.transformOrigin = x.value + '% ' + y.value + '%'
+        img.style.transform = 'scale(' + zoom.value / 100 + ')'
+      }
+      for (const i of [x, y, zoom]) i.oninput = update
+      update()
       return () => {
         const image = read()
         ensure(image, 'Выберите изображение')

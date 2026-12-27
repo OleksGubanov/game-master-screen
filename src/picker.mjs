@@ -1,6 +1,6 @@
 import { avatar } from './identity.mjs'
 import { query, windowRange, normalize, nodes, library, uid, nameOf } from '../core.mjs'
-import { div, el, input, btn, popup, close, context, notice } from './ui.mjs'
+import { div, el, input, btn, popup, close, context, notice, attempt } from './ui.mjs'
 export function picker(
   anchor,
   source,
@@ -220,7 +220,7 @@ export function picker(
     const x = results[i]
     if (!x) return
     close()
-    pick(x.id)
+    attempt(() => pick(x.id))
   }
   function paint() {
     if (!list.clientWidth) return

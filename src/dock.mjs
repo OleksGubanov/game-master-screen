@@ -1,3 +1,5 @@
+import { resourceLibrary } from './resources.mjs'
+import { tagEditor } from './tag-editor.mjs'
 import { header, zoom } from './chrome.mjs'
 import { preferences } from './output.mjs'
 import { exporter, quickCopy } from './export.mjs'
@@ -69,6 +71,7 @@ export class Dock {
       (this.workspace === 'demo' ? '' : encodeURIComponent(this.workspace) + '/') +
       id
     this.app = host
+    this.type = 'workspace'
     this.assets = host.assets
     this.player = host.player
     this.allowed = host.allowed ?? this.allowed
@@ -84,7 +87,10 @@ export class Dock {
         this.allowed,
         this.workspace,
       )
-      if (saved) Object.assign(this, saved)
+      if (saved) {
+        Object.assign(this, saved)
+        this.restored = true
+      }
       const recovered = JSON.parse(sessionStorage.getItem(this.key))
       if (
         !this.player &&
@@ -146,7 +152,7 @@ export class Dock {
     this.draftKey = this.target + '/' + (this.design ? 'design' : 'editor')
     this.root = el(host.container ?? $('main'), 'section', 'dock')
     this.root.id = id
-    this.root.onpointerdown = () => (this.app.active = this)
+    this.root.addEventListener('pointerdown', () => this.activate(), true)
     this.root.addEventListener('keydown', (e) => {
       if (
         e.defaultPrevented ||
@@ -159,7 +165,7 @@ export class Dock {
       e.preventDefault()
       if (!this.saveButton?.disabled) attempt(() => this.save())
     })
-    this.root.addEventListener('focusin', () => (this.app.active = this))
+    this.root.addEventListener('focusin', () => this.activate())
     this.header = div(this.root, 'dockhead')
     this.body = div(this.root, 'body')
     this.footer = div(this.root, 'palette')
@@ -196,15 +202,46 @@ export class Dock {
   dispose() {
     for (const off of this.unsub) off()
     this.unsub = []
-    while (this.root.querySelector(':scope>.embedded')) dismiss(this.root)
+    for (const el of this.root.querySelectorAll(':scope>.embedded')) dismiss(this.root)
     this.root.remove()
   }
+  activate() {
+    this.app.active = this
+    this.app.activate?.(this)
+  }
+  get peers() {
+    return (this.app.docks ?? []).filter(
+      (x) => x !== this && x.type === 'workspace' && x.store === this.store,
+    )
+  }
+  followFrom(source) {
+    if (!source) {
+      this.follow = false
+      this.followId = undefined
+      this.render()
+      return
+    }
+    ensure(!this.hasDraft && !this.inline, 'Сохраните изменения перед привязкой')
+    const seen = new Set([this.id])
+    for (let x = source; x; x = x.follow ? x.peers.find((y) => y.id === x.followId) : null) {
+      ensure(!seen.has(x.id), 'Нельзя замкнуть цепочку следования')
+      seen.add(x.id)
+    }
+    ensure(this.store.resolve(source.target, this.allowed), 'Источник недоступен')
+    this.pinned = false
+    this.follow = true
+    this.followId = source.id
+    this.open(source.target)
+  }
   setMode(key) {
+    if (this.player || this.store.readOnly) key = 'viewer'
+    if (key === 'library') return resourceLibrary(this, 'views')
+    if (key === 'classification') return tagEditor(this.store, this.header)
+    if (key === 'nodes') return resourceLibrary(this, key)
     if (!guardInline(this)) {
       this.render()
       return
     }
-    if (this.player || this.store.readOnly) key = 'viewer'
     this.design = key === 'design'
     this.preview = false
     this.blockId = null
@@ -213,7 +250,10 @@ export class Dock {
     this.render()
   }
   get other() {
-    return this.app.docks.find((x) => x !== this)
+    return (
+      this.peers.find((x) => x.id === this.followId) ??
+      (this.peers.length === 1 ? this.peers[0] : undefined)
+    )
   }
   get editing() {
     return this.content === 'editor'
@@ -243,19 +283,22 @@ export class Dock {
       this.view = view
       this.shared = this.store.get('nodes', id).views.find((v) => v.id === view)?.shared
     }
-    if (
-      this.target !== this.other?.target &&
-      this.other?.follow &&
-      !this.other.pinned &&
-      this.other.content !== 'journal' &&
-      !this.other.hasDraft &&
-      !this.other.inline
-    )
-      this.other.open(id)
+    for (const other of this.peers) {
+      if (
+        other.follow &&
+        (other.followId === this.id || (!other.followId && this.peers.length === 1)) &&
+        other.target !== id &&
+        !other.pinned &&
+        !other.hasDraft &&
+        !other.inline &&
+        !other.root.querySelector('.embedded') &&
+        other.store.resolve(id, other.allowed)
+      )
+        other.open(id)
+    }
     if (content !== 'editor') this.design = this.preview = false
     this.content = content
     this.render()
-    this.root.parentElement.dataset.show = this.id
   }
   configure(b, view) {
     this.blockId = b.id
@@ -318,6 +361,7 @@ export class Dock {
     const draft = this.draft,
       dirty = draft?.dirty
     try {
+      this.storageError = false
       if (this.pendingDrafts.size)
         sessionStorage.setItem(
           this.key + '-pending',
@@ -325,12 +369,14 @@ export class Dock {
         )
       else sessionStorage.removeItem(this.key + '-pending')
     } catch {
+      this.storageError = true
       notice('Черновики сохраняются только в памяти')
     }
     if (dirty) {
       try {
         sessionStorage.setItem(this.key, JSON.stringify(draft.serialize()))
       } catch {
+        this.storageError = true
         notice('Черновик сохраняется только в памяти')
       }
     } else sessionStorage.removeItem(this.key)
@@ -356,8 +402,8 @@ export class Dock {
   }
   save() {
     if (!this.editing || !this.draft?.dirty) return
-    const event = this.draft.save(this.store)
-    if (event) this.app.lane = event.lane
+    this.draft.save(this.store)
+
     this.draft = null
     this.render()
     this.app.historyButtons?.()
@@ -398,10 +444,7 @@ export class Dock {
             ? instantiate(template, title.value.trim(), chosen)
             : node(title.value.trim(), chosen)
           this.store.transact('node.create', (tx) => tx.put('nodes', n))
-          this.view = undefined
-          this.viewOrigin = undefined
           this.design = false
-          this.shared = undefined
           this.open(n.id, null, 'editor')
         },
         'Создать',
@@ -456,12 +499,6 @@ export class Dock {
     if (n) {
       if (owner !== n) v = owner.views.find((v) => v.id === this.blockView) ?? owner.views[0]
       else {
-        if (!this.view && !this.shared) {
-          const initial = n.views[0]
-          this.view = initial.id
-          this.shared = initial.shared
-          this.viewOrigin = n.id
-        }
         const t = this.store.get('templates', this.shared)
         v = this.shared
           ? n.views.find((x) => x.shared === this.shared)
@@ -550,11 +587,13 @@ export class Dock {
         )
     }
     if (!n) {
-      div(this.body, 'empty', 'Узел недоступен. Выберите другой в библиотеке.')
-      if (this.design) btn(this.body, 'Выбрать объект для предпросмотра', (_, a) => this.pick(a))
+      div(this.body, 'empty', 'Источник не выбран или недоступен.')
+      btn(this.body, 'Выбрать объект', (_, a) => this.pick(a))
+      if (!this.player && !this.store.readOnly)
+        btn(this.body, 'Создать объект', (_, a) => this.create(a))
     } else if (this.content === 'journal') {
       const events = objectHistory(this.store.journal, n.id)
-      const search = input(this.body, '', 'Поиск изменений')
+      const search = input(this.body, this.journalQuery, 'Поиск изменений')
       const results = div(this.body, 'timeline')
       const show = () => {
         results.replaceChildren()
@@ -566,16 +605,28 @@ export class Dock {
           el(row, 'strong', '', detail)
         }
         if (!results.childElementCount)
-          div(results, 'empty', 'Нет изменений в последних 200 командах проекта')
+          div(
+            results,
+            'empty',
+            search.value
+              ? 'По фильтру ничего не найдено'
+              : 'Нет изменений в последних 200 командах проекта',
+          )
       }
-      search.oninput = show
+      search.oninput = () => {
+        this.journalQuery = search.value
+        show()
+      }
       show()
     } else if (!v && this.mode !== 'editor') {
       div(
         this.body,
         'empty',
-        'Вид недоступен в этом контексте. Выберите вид или сохраните черновик конструктора.',
+        this.shared || this.view
+          ? 'Вид недоступен. Выберите другой вид или сохраните черновик конструктора.'
+          : 'Выберите вид вверху или откройте библиотеку карточек.',
       )
+      btn(this.body, 'Библиотека карточек', () => this.setMode('library'))
       const origin = this.store.resolve(this.viewOrigin, this.allowed)
       const local = origin?.views.find((x) => x.id === this.view)
       if (this.design && local && origin.id !== n.id)
@@ -669,17 +720,17 @@ export class Dock {
       this.mode === 'editor' ? '' : (this.shared ?? this.view),
     ].join('/')
     const scaleKey = this.mode + (this.preview ? '-preview' : '')
-    const surface = this.body.querySelector('.stage,.content,.timeline') ?? this.body
+    const surface = this.body.querySelector('.content,.timeline') ?? this.body
     if (n && surface !== this.body)
       zoom(
-        this.mode === 'exporter' ? surface.closest('.output') : this.root,
+        this.root,
         surface,
         this.scales[scaleKey] ?? this.scale ?? 1,
         (value) => {
           this.scales[scaleKey] = value
           this.remember()
         },
-        { modifier: this.app.zoomModifier, fit: this.mode === 'exporter' ? () => 1 : undefined },
+        { modifier: this.app.zoomModifier, fit: () => 1 },
       )
     this.body.scrollTop = this.scroll.get(this.scrollKey) ?? 0
     if (focusField) {

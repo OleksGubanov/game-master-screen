@@ -88,7 +88,7 @@ try {
   if (shots) await mkdir(shots, { recursive: true })
   await p.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await p.goto(new URL('/?lab', p.url()).href)
-  await button(p, 'Среда').click()
+  await button(p, 'Сценарий').click()
   await menu('Персонажи')
   const modeB = await other.locator('.mode').inputValue()
   await button(d, 'Копировать PNG').click()
@@ -173,8 +173,22 @@ try {
     tags: 'Теги',
     packs: 'Наборы тегов',
   })) {
-    await button(p, 'Библиотеки').click()
-    await menu(label)
+    if (key === 'images') {
+      await tool('editor')
+      await button(d, '＋ Изображение').click()
+      await button(d, 'Из каталога хоста').click()
+      await p.locator('.popup button').first().waitFor()
+      await p.keyboard.press('Escape')
+      await button(d, 'Закрыть').click()
+      await tool('viewer')
+      continue
+    }
+    await tool(
+      key === 'tags' || key === 'packs' ? 'classification' : key === 'nodes' ? 'nodes' : 'library',
+    )
+    if (key === 'packs') await button(d, 'Наборы').click()
+    if (!['tags', 'packs', 'nodes', 'views'].includes(key))
+      await d.getByLabel('Каталог', { exact: true }).selectOption(key)
     await d.locator('.embedded:visible').first().waitFor()
     if (key === 'tags') await d.getByPlaceholder('Поиск тегов').fill('зачарованное')
     if (key === 'presets') assert.equal(await d.locator('.resource-row').count(), 2)

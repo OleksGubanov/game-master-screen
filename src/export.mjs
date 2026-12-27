@@ -1,7 +1,8 @@
 import { ensure, nameOf } from '../core.mjs'
 import { renderTree } from './composer.mjs'
 import { input, div, el, btn, select, theme, themes, notice, menu, ask } from './ui.mjs'
-import { initialOutput, geometry, rasterOptions } from './output.mjs'
+import { outputCanvas } from './output-canvas.mjs'
+import { initialOutput, geometry, rasterOptions, maskCircle, changeUnit } from './output.mjs'
 
 const presets = [
   ['Игровая · 2∶3', 800, 1200],
@@ -57,6 +58,7 @@ export async function renderPng(
     fit = 'fit',
     dpi,
     round = false,
+    mask,
   },
 ) {
   ensure(
@@ -134,7 +136,13 @@ export async function renderPng(
     const overflow = h * density > H + 1 || w * density > width + 1
     const scale = fit === 'crop' ? density : Math.min(density, width / w, H / h)
     const css = [...document.styleSheets]
-      .map((s) => [...s.cssRules].map((r) => r.cssText).join('\n'))
+      .map((s) => {
+        try {
+          return [...s.cssRules].map((r) => r.cssText).join('\n')
+        } catch {
+          return ''
+        }
+      })
       .join('\n')
     const root = host.cloneNode(true)
     root.style.position = 'relative'
@@ -170,7 +178,7 @@ export async function renderPng(
     const c = canvas.getContext('2d')
     if (round) {
       c.beginPath()
-      c.arc(width / 2, H / 2, Math.min(width, H) / 2, 0, Math.PI * 2)
+      c.arc(...maskCircle({ mask }, width, H), 0, Math.PI * 2)
       c.clip()
     }
     if (bg !== 'transparent') {
@@ -215,13 +223,15 @@ export function exporter(d, n, v) {
   const config = working ?? d.output.read(key) ?? { ...initialOutput }
   const wrap = div(d.body, 'output'),
     viewport = div(wrap, 'preview-space'),
-    stage = div(viewport, 'stage'),
-    preview = el(stage, 'img')
-  preview.alt = 'Результат PNG'
-  preview.hidden = true
+    stage = div(viewport, 'stage')
+  const canvas = outputCanvas(d, wrap, stage, config, () => {
+    for (const field of wrap.querySelectorAll('[data-mask]'))
+      field.value = config.mask[field.dataset.mask]
+    refresh()
+  })
   const opts = el(wrap, 'aside', 'export-opts')
   const result = div(opts, 'muted')
-  const row = div(opts, 'line wrap')
+  const row = div(opts, 'line export-row')
   const format = select(
     row,
     [['', 'Свой формат'], ...presets.slice(0, -1).map(([label], i) => [i, label])],
@@ -230,6 +240,9 @@ export function exporter(d, n, v) {
       if (i === '') return
       const [, w, h, dpi] = presets[i]
       const density = i === '3' ? 1 : 2
+      delete config.unitSource
+      delete config.legacyDpi
+      delete config.mask
       Object.assign(config, geometry(initialOutput), {
         width: w / density,
         height: h / density,
@@ -244,33 +257,34 @@ export function exporter(d, n, v) {
     'Формат',
   )
   let selected
+  function applyPreset(p) {
+    selected = p
+    if (p.kind === 'format' && config.unit !== p.value.unit) changeUnit(config, p.value.unit)
+    delete config.unitSource
+    delete config.mask
+    delete config.legacyDpi
+    format.value = ''
+    Object.assign(config, structuredClone(p.value))
+    draw()
+    refresh()
+  }
+  function notifyLibraries() {
+    for (const dock of d.app.docks ?? [])
+      dock.root.querySelector('.resources')?.dispatchEvent(new Event('cards-presets'))
+  }
   function choose(a) {
     const all = d.output.presets()
     menu(a, [
       ...['format', 'full'].flatMap((kind) => [
         [kind === 'format' ? 'Форматы' : 'Все настройки'],
-        ...all
-          .filter((p) => p.kind === kind)
-          .map((p) => [
-            p.name,
-            () => {
-              selected = p
-              if (p.kind === 'format' && config.unit !== p.value.unit)
-                config.padding = +(
-                  config.padding * (config.unit === 'mm' ? 96 / 25.4 : 25.4 / 96)
-                ).toFixed(4)
-              format.value = ''
-              Object.assign(config, p.value)
-              draw()
-              refresh()
-            },
-          ]),
+        ...all.filter((p) => p.kind === kind).map((p) => [p.name, () => applyPreset(p)]),
         [
           kind === 'format' ? 'Сохранить формат…' : 'Сохранить все настройки…',
           () =>
             ask(a, 'Название пресета', '', (name) => {
               if (data) selected = d.output.savePreset(name, kind, config)
               else throw Error('Дождитесь корректного предпросмотра')
+              notifyLibraries()
               notice('Пресет сохранён')
             }),
         ],
@@ -280,6 +294,7 @@ export function exporter(d, n, v) {
         () => {
           if (!data) throw Error('Проверьте параметры')
           d.output.savePreset(selected.name, selected.kind, config, selected.id)
+          notifyLibraries()
           notice('Пресет обновлён')
         },
       ],
@@ -287,70 +302,138 @@ export function exporter(d, n, v) {
   }
   btn(row, 'Пресеты', (_, a) => choose(a), 'small')
   const fields = div(opts, 'export-fields')
+  btn(
+    row,
+    '…',
+    (_, a) =>
+      menu(a, [
+        [
+          'Вернуть настройки вида',
+          () => {
+            d.output.clear?.(work)
+            d.render()
+          },
+        ],
+        [
+          'Стандартный формат',
+          () => {
+            format.value = '0'
+            format.onchange()
+          },
+        ],
+        config.round && [
+          'Центрировать маску',
+          () => {
+            config.mask = { x: 50, y: 50, size: 100 }
+            draw()
+            refresh()
+          },
+        ],
+      ]),
+    'bare',
+    'Ещё параметры PNG',
+  )
   let ratio
   function draw() {
     fields.replaceChildren()
     const mm = config.unit === 'mm'
     ratio = config.width / config.height
     const controls = {}
-    function field(k, label, values) {
+    const formatValue = (k, v) =>
+      mm && ['width', 'height', 'padding'].includes(k) ? +v.toFixed(2) : Math.round(v)
+    function field(k, label, values, owner = config) {
       const r = el(fields, 'label', 'line')
       el(r, 'span', 'grow', label)
       const change = () => {
-        config[k] =
-          values instanceof Array
-            ? x.value
-            : x.type === 'checkbox'
-              ? x.checked
-              : x.type === 'color'
-                ? x.value
-                : +x.value
-        if (['width', 'height', 'density', 'unit', 'dpi'].includes(k)) {
-          format.value = ''
-          delete config.legacyDpi
-        }
-        if (k === 'fixed') ratio = config.width / config.height
-        if (config.fixed && !config.automatic && ['width', 'height'].includes(k) && ratio > 0) {
-          const other = k === 'width' ? 'height' : 'width'
-          controls[other].value = config[other] = +(
-            k === 'width' ? config.width / ratio : config.height * ratio
-          ).toFixed(3)
-        }
         if (k === 'unit') {
-          const factor = mm ? 96 / 25.4 : 25.4 / 96
-          for (const name of ['width', 'height', 'padding'])
-            config[name] = +(config[name] * factor).toFixed(4)
+          changeUnit(config, x.value)
           draw()
+        } else if (k === 'automatic') {
+          config.automatic = x.value === 'auto'
+          draw()
+        } else {
+          owner[k] =
+            Array.isArray(values) || x.type === 'color'
+              ? x.value
+              : x.type === 'checkbox'
+                ? x.checked
+                : formatValue(k, +x.value)
+          if (x.type === 'number' && x.value !== '' && +x.value !== owner[k]) x.value = owner[k]
+          if (['width', 'height', 'density', 'dpi', 'padding'].includes(k)) {
+            delete config.unitSource
+            delete config.legacyDpi
+          }
+          if (k === 'fixed') ratio = config.width / config.height
+          if (
+            config.fixed &&
+            !config.automatic &&
+            ['width', 'height'].includes(k) &&
+            ratio > 0 &&
+            isFinite(ratio)
+          ) {
+            const other = k === 'width' ? 'height' : 'width'
+            controls[other].value = config[other] = formatValue(
+              other,
+              k === 'width' ? config.width / ratio : config.height * ratio,
+            )
+          }
+          if (k === 'round' && config.round) config.mask ??= { x: 50, y: 50, size: 100 }
+          if (['background', 'round'].includes(k)) draw()
         }
-        if (['background', 'automatic'].includes(k)) draw()
+        if (['width', 'height', 'density', 'unit', 'dpi', 'round', 'automatic'].includes(k))
+          format.value = ''
         refresh()
       }
+      const value = k === 'automatic' ? (config.automatic ? 'auto' : 'manual') : owner[k]
       const x = (controls[k] = Array.isArray(values)
-        ? select(r, values, config[k], change, label)
-        : input(r, config[k], label))
+        ? select(r, values, value, change, label)
+        : input(r, value, label))
+      if (owner !== config) x.dataset.mask = k
       if (!Array.isArray(values)) {
         x.type = values || 'number'
-        if (x.type === 'checkbox') x.checked = config[k]
-        if (x.type === 'number') x.step = 'any'
+        if (x.type === 'checkbox') x.checked = value
+        if (x.type === 'number') {
+          x.step = mm && ['width', 'height', 'padding'].includes(k) ? '0.01' : '1'
+          x.value = formatValue(k, value)
+          x.onblur = () => (x.value = formatValue(k, owner[k]))
+        }
         x.oninput = change
       }
-      return x
     }
-    field('unit', 'Размер', [
+    const title = (text) => div(fields, 'eyebrow', text)
+    title('Полотно')
+    field('automatic', 'Размер полотна', [
+      ['manual', 'Ручной размер'],
+      ['auto', 'По содержимому'],
+    ])
+    field('unit', 'Единицы', [
       ['px', 'Пиксели'],
       ['mm', 'Миллиметры'],
     ])
     field('width', mm ? 'Ширина, мм' : 'Ширина, px')
-    field('height', mm ? 'Высота, мм' : 'Высота, px').disabled = config.automatic
-    field('fixed', 'Пропорции', 'checkbox').disabled = config.automatic
-    field('automatic', 'По содержимому', 'checkbox')
-    if (mm) field('dpi', 'DPI')
-    else field('density', 'Плотность ×')
+    if (config.automatic) div(fields, 'hint', 'Высота зависит от содержимого при заданной ширине.')
+    else {
+      field('height', mm ? 'Высота, мм' : 'Высота, px')
+      field('fixed', 'Сохранять пропорции', 'checkbox')
+    }
+    title('Содержимое и маска')
     field('padding', mm ? 'Поля, мм' : 'Поля, px')
     field('fit', 'Кадрирование', [
       ['fit', 'Вместить целиком'],
       ['crop', 'Обрезать по центру'],
     ])
+    field('round', 'Круглая маска', 'checkbox')
+    if (config.round) {
+      config.mask ??= { x: 50, y: 50, size: 100 }
+      div(fields, 'hint', 'Тяните центр и край круга. Стрелки меняют положение с шагом 1%.')
+      for (const [k, name] of [
+        ['x', 'Центр X, %'],
+        ['y', 'Центр Y, %'],
+        ['size', 'Диаметр, %'],
+      ])
+        field(k, name, 'number', config.mask)
+    }
+    title('Оформление')
     field('scheme', 'Тема', themes)
     field('background', 'Фон', [
       ['theme', 'Фон темы'],
@@ -358,7 +441,15 @@ export function exporter(d, n, v) {
       ['custom', 'Свой цвет'],
     ])
     if (config.background === 'custom') field('color', 'Цвет', 'color')
-    field('round', 'Круглая маска', 'checkbox')
+    title('Вывод')
+    if (mm) field('dpi', 'DPI')
+    else field('density', 'Плотность ×')
+    div(
+      fields,
+      'hint',
+      mm ? 'Пиксели рассчитываются по DPI.' : 'Итоговые пиксели равны размеру полотна × плотность.',
+    )
+    div(fields, 'hint', 'Дискета сохраняет быстрый PNG для всех объектов с видом «' + v.name + '».')
   }
   const save = btn(
     d.actions,
@@ -425,6 +516,10 @@ export function exporter(d, n, v) {
     data = null
     save.disabled = download.disabled = clipboard.disabled = true
     result.textContent = 'Подготовка…'
+    try {
+      canvas.paint()
+    } catch {}
+    save.classList.toggle('dirty', changed)
     timer = setTimeout(async () => {
       let next
       try {
@@ -436,9 +531,10 @@ export function exporter(d, n, v) {
         await img.decode()
         if (token !== sequence) return
         if (url) URL.revokeObjectURL(url)
-        preview.src = url = next
+        url = next
+        canvas.show(value, url)
         next = null
-        preview.hidden = false
+
         data = value
         result.textContent =
           value.width +
@@ -452,24 +548,24 @@ export function exporter(d, n, v) {
           JSON.stringify(config) !== JSON.stringify(d.output.read(key)),
         )
       } catch (e) {
-        if (token === sequence) result.textContent = e.message
+        if (token === sequence) {
+          result.textContent = e.message
+          stage.querySelector('.paper').hidden = true
+        }
       } finally {
         if (next) URL.revokeObjectURL(next)
       }
     }, 130)
   }
-  draw()
-  if (!working && !d.output.read(key)) format.value = '0'
-  refresh(false)
-  const size = () => {
-    stage.style.width = viewport.clientWidth + 'px'
-    stage.style.height = viewport.clientHeight + 'px'
+  if (d.nextPreset) {
+    applyPreset(d.nextPreset)
+    delete d.nextPreset
+  } else {
+    draw()
+    if (!working && !d.output.read(key)) format.value = '0'
+    refresh(false)
   }
-  const observer = new ResizeObserver(size)
-  observer.observe(viewport)
-  size()
   d.unsub.push(() => {
-    observer.disconnect()
     clearTimeout(timer)
     sequence++
     if (url) URL.revokeObjectURL(url)

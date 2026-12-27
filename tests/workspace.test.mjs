@@ -48,17 +48,22 @@ test('object history excludes composition, undo and other nodes, preserves legac
   const legacy = { commandType: 'health', lane: 'data', targetIds: [a.id] }
   assert.deepEqual(objectHistory([legacy], a.id), [legacy])
 })
-test('single registration and scoped workspace restore', () => {
-  let type
+test('three registrations and scoped workspace restore', () => {
+  const types = []
   registerObjectCards(
     {
       registerDockType(t) {
-        type = t
+        types.push(t)
         return { dispose() {} }
       },
     },
     () => {},
   )
+  assert.deepEqual(
+    types.map((t) => t.typeId),
+    ['gms.cards.workspace', 'gms.cards.library', 'gms.cards.classification'],
+  )
+  const [type] = types
   assert.equal(type.typeId, 'gms.cards.workspace')
   assert.throws(() => type.factory({ surface: 'public' }))
   const s = new Store(seed())
@@ -74,4 +79,40 @@ test('single registration and scoped workspace restore', () => {
   assert.equal(restore(s, 'A', ctx, undefined, 'gm1').scales.exporter, 1.2)
   assert.equal(restore(s, 'A', ctx, undefined, 'gm1').content, 'exporter')
   assert(!JSON.stringify(ctx).includes('secret'))
+})
+
+import { changeUnit, maskCircle, geometry } from '../src/output.mjs'
+test('26.6 round masks and unit conversion preserve previous output and reject bad geometry', () => {
+  const config = {
+    ...initialOutput,
+    round: true,
+    unit: 'mm',
+    width: 63.17,
+    height: 88.91,
+    padding: 2.74,
+  }
+  const base = rasterOptions(config)
+  assert.deepEqual(maskCircle(config, 511, 800), [255.5, 400, 255.5])
+  for (let i = 0; i < 100; i++) {
+    changeUnit(config, 'px')
+    for (const k of ['width', 'height', 'padding']) assert(Number.isInteger(config[k]))
+    changeUnit(config, 'mm')
+  }
+  assert.deepEqual(rasterOptions(config), base)
+  config.mask = { x: 25, y: 60, size: 80 }
+  const preset = geometry(config)
+  config.mask.x = 22
+  assert.deepEqual(maskCircle(preset, 100, 200), [25, 120, 40])
+  config.mask.size = 0
+  assert.throws(() => rasterOptions(config))
+})
+test('history keeps only 200 summaries for long sessions', () => {
+  const store = new Store(seed())
+  const hero = store.values('nodes')[0]
+  for (let i = 0; i < 208; i++)
+    store.transact(
+      'node.save',
+      (tx) => (byKey(identity(tx.edit('nodes', hero.id)), 'name').value = 'Имя ' + i),
+    )
+  assert.equal(objectHistory(store.journal, hero.id).length, 200)
 })

@@ -7,6 +7,7 @@ export async function build(output = 'dist/nexus') {
   const files = new Map()
   const source = [
     'demo.mjs',
+    'demo-host.mjs',
     'demo-data.mjs',
     'core.mjs',
     'style.css',

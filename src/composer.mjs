@@ -1,6 +1,13 @@
 import { pictures, images, pictureOptions } from './pictures.mjs'
 import { tagLine, pickTag } from './tag-editor.mjs'
-import { blockLibrary, editDefinition, viewLibrary, assignView, viewTags } from './catalog.mjs'
+import {
+  userButton,
+  blockLibrary,
+  editDefinition,
+  viewLibrary,
+  assignView,
+  viewTags,
+} from './catalog.mjs'
 import { directTags, inherited, project } from '../core.mjs'
 
 import { avatar, appearance, imageControl } from './identity.mjs'
@@ -153,6 +160,10 @@ function addMenu(d, a, owner, v, anchor) {
   const options = [
     isNode && ['Из определений и шаблонов'],
     isNode && ['Из библиотеки блоков…', () => blockLibrary(d, a, (b) => d.edit(() => insert(b)))],
+    isNode && [
+      'Создать определение…',
+      () => editDefinition(d, a, null, '', (b) => d.edit(() => insert(b))),
+    ],
     isNode && ['Создать данные'],
     isNode && ['＋ Событие', () => d.edit(() => appendEvent(owner, v))],
     isNode && [
@@ -305,7 +316,7 @@ function visualMenu(d, a, owner, v) {
           if (owner.blocks) d.shared = undefined
         }),
     ],
-    ['Взаимодействие в Viewer…', () => policyMenu(d, a, v)],
+    ['Действия в карточке…', () => policyMenu(d, a, v)],
     [
       v.hideEmpty ? 'Показывать пустые поля' : 'Скрывать пустые поля',
       () => d.layout(() => (v.hideEmpty = !v.hideEmpty)),
@@ -472,28 +483,57 @@ function itemMenu(d, a, owner, v, item, obj, point) {
       a,
       [
         [
-          'Переименовать группу…',
-          () => ask(a, 'Группа', item.label ?? '', (x) => mutate(() => (item.label = x))),
-        ],
-        [
-          item.axis === 'row' ? 'В столбец' : 'В строку',
-          () => mutate(() => (item.axis = item.axis === 'row' ? 'column' : 'row')),
-        ],
-        [
-          'Размещение…',
+          'Настройки группы…',
           () =>
-            menu(
+            form(
               a,
-              [
-                ['linear', 'По направлению'],
-                ['tabs', 'Вкладки'],
-                ['grid', 'Сетка'],
-              ].map(([k, title]) => [title, () => mutate(() => (item.arrange = k))]),
+              'Композиция группы',
+              (p) => {
+                const name = input(p, item.label, 'Название группы')
+                const setting = (title, options, value) => {
+                  const row = el(p, 'label', 'line')
+                  el(row, 'span', 'grow', title)
+                  return select(row, options, value, () => {}, title)
+                }
+                const axis = setting(
+                  'Направление',
+                  [
+                    ['column', 'Столбец'],
+                    ['row', 'Строка'],
+                  ],
+                  item.axis,
+                )
+                const arrange = setting(
+                  'Размещение',
+                  [
+                    ['linear', 'По направлению'],
+                    ['tabs', 'Вкладки'],
+                    ['grid', 'Сетка'],
+                  ],
+                  item.arrange ?? 'linear',
+                )
+                const weight = setting(
+                  'Пропорция',
+                  [['', 'Авто'], ...[1, 2, 3, 4].map((i) => [i, i])],
+                  item.weight ?? '',
+                )
+                const scheme = setting('Тема', themes, item.theme ?? 'inherit')
+                return () =>
+                  mutate(() => {
+                    if (name.value.trim()) item.label = name.value.trim()
+                    else delete item.label
+                    item.axis = axis.value
+                    item.arrange = arrange.value
+                    item.theme = scheme.value
+                    if (weight.value) item.weight = +weight.value
+                    else delete item.weight
+                  })
+              },
+              (run) => run(),
+              'Применить к черновику',
             ),
         ],
-        size,
         condition,
-        themeItem,
         movement,
         ['Разгруппировать', () => mutate(() => ungroup(tree, item.id))],
       ],
@@ -505,7 +545,7 @@ function itemMenu(d, a, owner, v, item, obj, point) {
   menu(
     a,
     [
-      ['Взаимодействие в Viewer…', () => policyMenu(d, a, item)],
+      ['Действия в карточке…', () => policyMenu(d, a, item)],
       size,
       condition,
       missing,
@@ -1089,6 +1129,11 @@ export function compose(d, p, owner, v) {
       'small',
     )
   if (d.editing && d.design) {
+    if (!d.preview) {
+      const scope = div(p, 'design-scope line')
+      if (v.shared) userButton(d, scope, v.shared)
+      div(scope, 'muted', v.shared ? 'Изменения затронут общий вид' : 'Локальный вид этого объекта')
+    }
     const menuButton = btn(
       d.actions,
       '☰',
@@ -1203,6 +1248,42 @@ export function compose(d, p, owner, v) {
       const rest = owner.blocks.filter((x) => !placed.has(x.id))
       const section = div(content, 'unplaced')
       el(section, 'h3', '', 'Неразмещённые блоки · ' + rest.length)
+      if (!d.readOnlyCard && !d.store.readOnly && !d.player) {
+        btn(
+          section,
+          '＋ Добавить блок',
+          () => {
+            d.setMode('editor')
+            d.footer.querySelector('.add')?.click()
+          },
+          'small',
+        )
+        if (rest.length)
+          btn(
+            section,
+            'Разместить в виде…',
+            () => {
+              d.setMode('design')
+              const choose = d.footer.querySelector('.add')
+              if (!choose) return
+              pickItem(
+                d.store,
+                choose,
+                'block',
+                rest.map((x) => ({ id: x.id, name: x.label })),
+                {
+                  title: 'Разместить блок в виде',
+                  pick: (id) => {
+                    const visual = d.model.views.find((x) => x.id === d.view)
+                    ensure(visual, 'Сначала выберите вид')
+                    d.layout(() => visual.root.children.push(slot(id)))
+                  },
+                },
+              )
+            },
+            'small',
+          )
+      }
       for (const b of rest)
         renderBlock(
           d,

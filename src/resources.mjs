@@ -1,4 +1,5 @@
-import { nodes, normalize, definitionUsers, copyDefinition, definition, block } from '../core.mjs'
+import { editTemplate, newView, copyResource, templateUsers } from './template-editor.mjs'
+import { nodes, ensure, normalize, definitionUsers, copyDefinition } from '../core.mjs'
 import { el, div, btn, input, select, embedded, context, menu, ask, notice } from './ui.mjs'
 import { editDefinition, consumers, assignView } from './catalog.mjs'
 import { avatar } from './identity.mjs'
@@ -6,41 +7,82 @@ import { zoom } from './chrome.mjs'
 import { tagEditor } from './tag-editor.mjs'
 
 export const catalogs = {
-  nodes: 'Объекты',
   views: 'Виды карточек',
-  definitions: 'Блоки',
   templates: 'Шаблоны объектов',
-  images: 'Изображения',
-  presets: 'Пресеты',
+  definitions: 'Определения блоков и полей',
+  presets: 'Пресеты экспорта',
 }
-export function resourceLibrary(d, kind = 'nodes') {
+export function resourceLibrary(d, kind = 'views') {
   if (d.player || d.store.readOnly) return
+  const permanent = d.type === 'library'
   const store = d.store
+  const target = () => (permanent ? d.peers.find((x) => x.id === d.recipient) : d)
+  const external = kind === 'nodes' || kind === 'images'
+  if (permanent) {
+    ensure(Object.hasOwn(catalogs, kind), 'Выберите ресурс карточек')
+    d.mode = kind
+    d.remember()
+  }
   const state = embedded(d.header, 'resources')
-  const { panel, close } = state
+  state.permanent = permanent
+  const { panel } = state
+  const close = () => {
+    if (!permanent) state.close()
+  }
   const head = div(panel, 'line')
   const prefs = (d.catalogs ??= {})
   const local = (prefs[kind] ??= { scale: 1 })
   const switchTo = (k) => {
-    close()
+    state.close()
     resourceLibrary(d, k)
   }
-  select(head, Object.entries(catalogs), kind, switchTo, 'Каталог')
-  const search = input(head, local.query, 'Поиск в каталоге')
-  btn(head, '×', close, 'bare', 'Закрыть каталог')
+  if (external) el(head, 'strong', 'grow', kind === 'nodes' ? 'Объекты' : 'Изображения хоста')
+  else select(head, Object.entries(catalogs), kind, switchTo, 'Каталог')
+  if (!permanent) btn(head, '‹ Назад', close, 'bare', 'Закрыть каталог')
+  if (permanent && kind !== 'definitions') {
+    const recipient = select(
+      panel,
+      [],
+      '',
+      (id) => {
+        d.recipient = id
+        d.remember()
+      },
+      'Куда применить',
+    )
+    d.refreshRecipients = () => {
+      recipient.replaceChildren()
+      el(recipient, 'option', '', 'Применить в доке…').value = ''
+      for (const x of d.peers) el(recipient, 'option', '', x.caption ?? x.id).value = x.id
+      recipient.value = d.recipient ?? ''
+      recipient.hidden = !d.peers.length
+    }
+    d.refreshRecipients()
+  } else d.refreshRecipients = null
+  const search = input(panel, local.query, 'Поиск в каталоге')
+  search.type = 'search'
+
   const commands = div(panel, 'line wrap')
-  const create =
-    kind === 'nodes'
-      ? (a) => d.create(a)
-      : kind === 'definitions'
-        ? (a) =>
-            ask(a, 'Название блока', '', (name) => {
-              const def = definition(block(name))
-              store.transact('definition.create', (tx) => tx.put('definitions', def))
-              editDefinition(d, a, def.id)
-            })
-        : null
-  if (create) btn(commands, '＋ Создать', (_, a) => create(a), 'small primary')
+  const create = {
+    nodes: (a) => d.create(a),
+    definitions: (a) => editDefinition(d, a),
+    templates: (a) => editTemplate(d, a),
+    views: (a) => newView(d, a),
+    presets: (a) => {
+      const dock = target()
+      ensure(dock?.shared || dock?.view, 'Выберите док с настроенным видом')
+      close()
+      dock.setMode('exporter')
+      dock.root.querySelector('.export-row button')?.click()
+    },
+  }[kind]
+  if (create)
+    btn(
+      commands,
+      kind === 'presets' ? 'К экспортёру' : '＋ Создать',
+      (_, a) => create(a),
+      'small primary',
+    )
   btn(
     commands,
     'Список / сетка',
@@ -85,7 +127,6 @@ export function resourceLibrary(d, kind = 'nodes') {
               identification: 'Идентификация',
               tags: 'Теги',
               collection: 'Коллекции',
-              images: 'Изображения',
               resource: 'Счётчики',
               block: 'Блоки',
             }[x] ?? x,
@@ -101,6 +142,8 @@ export function resourceLibrary(d, kind = 'nodes') {
     'Фильтр каталога',
   )
   filter.hidden = filter.options.length === 1
+  if (kind === 'presets')
+    div(panel, 'muted', 'Сохраняйте форматы и полные настройки в экспортёре через «Пресеты».')
   const viewport = div(panel, 'resource-scroll')
   const list = div(viewport, 'resource-list')
   const get = () =>
@@ -110,20 +153,48 @@ export function resourceLibrary(d, kind = 'nodes') {
         store
           .values('templates')
           .filter((t) => t.kind === 'visualization')
-          .map((t) => ({ ...t, detail: t.level === 'block' ? 'Вид блока' : 'Вид объекта' })),
-      definitions: () =>
-        store
-          .values(kind)
           .map((t) => ({
             ...t,
-            detail: 'v' + t.version + ' · ' + t.schema.fields.map((f) => f.label).join(', '),
+            detail:
+              (t.level === 'block' ? 'Блок' : 'Объект') +
+              ' · входов ' +
+              t.schema.length +
+              ' · v' +
+              t.version,
           })),
-      templates: () => store.values('templates').filter((t) => t.kind === 'node'),
+      definitions: () =>
+        store.values(kind).map((t) => ({
+          ...t,
+          detail:
+            'v' +
+            t.version +
+            ' · ' +
+            t.schema.fields
+              .map(
+                (f) => f.label + ' (' + (store.registry.types.get(f.type)?.label ?? f.type) + ')',
+              )
+              .join(', '),
+        })),
+      templates: () =>
+        store
+          .values('templates')
+          .filter((t) => t.kind === 'node')
+          .map((t) => ({ ...t, detail: t.schema.blocks.map((b) => b.label).join(' · ') })),
       images: () => d.assets?.list?.() ?? [],
       presets: () =>
         d.output
           .presets()
-          .map((t) => ({ ...t, detail: t.kind === 'format' ? 'Формат' : 'Все настройки' })),
+          .map((t) => ({
+            ...t,
+            detail:
+              (t.kind === 'format' ? 'Формат' : 'Все настройки') +
+              ' · ' +
+              Number(t.value.width.toFixed(2)) +
+              ' × ' +
+              (t.value.automatic ? 'авто' : Number(t.value.height.toFixed(2))) +
+              ' ' +
+              t.value.unit,
+          })),
     })[kind]()
   function options(x, a) {
     const open = (fn) => () => {
@@ -135,39 +206,93 @@ export function resourceLibrary(d, kind = 'nodes') {
         ['Выбрать источник', open(() => d.open(x.id))],
         ['Копировать ID', () => navigator.clipboard.writeText(x.id)],
       ]
-    if (kind === 'views') {
-      const block = x.level === 'block'
-      const owner = block ? d.model?.blocks.find((b) => b.defId === x.role) : d.model
+    const dock = target()
+    function remove(users) {
       return [
-        owner &&
-          (!block || d.design) && [
-            'Выбрать вид',
-            open(() => {
-              if (block) d.blockId = owner.id
-              assignView(d, owner, x)
-            }),
-          ],
-        ['Потребители', () => showUsers(consumers(d, x.id))],
+        'Удалить…',
+        () => {
+          const names = users()
+          if (names.length) return showUsers(names)
+          const table = kind === 'definitions' ? kind : 'templates'
+          if (confirm('Удалить «' + x.name + '»?'))
+            store.transact('resource.remove', (tx) => tx.remove(table, x.id), {
+              lane: kind === 'views' ? 'layout' : 'data',
+            })
+        },
+        'danger',
       ]
     }
-    if (kind === 'templates') return [['Создать по шаблону', () => d.create(a, '', '', x)]]
+    if (kind === 'views') {
+      const block = x.level === 'block'
+      function apply(edit) {
+        ensure(dock?.model, 'Выберите док с объектом')
+        ensure(!dock.inline, 'Завершите редактирование значения')
+        if (block)
+          ensure(
+            dock.model.blocks.some((b) => b.defId === x.role),
+            'Объект не содержит этот блок',
+          )
+        close()
+        if (edit || block) dock.setMode('design')
+        else if (!['viewer', 'exporter', 'design'].includes(dock.mode)) dock.setMode('viewer')
+        const owner = block ? dock.model.blocks.find((b) => b.defId === x.role) : dock.model
+        dock.blockId = block ? owner.id : null
+        assignView(dock, owner, store.get('templates', x.id))
+      }
+      const users = () => consumers(d, x.id)
+      return [
+        dock && !block && ['Выбрать вид', () => apply(false)],
+        dock && ['Открыть в конструкторе', () => apply(true)],
+        ['Потребители', () => showUsers(users())],
+        ['Создать независимую копию…', () => copyResource(d, a, x)],
+        !x.native && remove(users),
+      ]
+    }
+    if (kind === 'templates') {
+      const users = () => templateUsers(store, x.id)
+      return [
+        dock && [
+          'Создать по шаблону',
+          () => {
+            close()
+            dock.create(dock.header, '', '', store.get('templates', x.id))
+          },
+        ],
+        !x.native && ['Изменить структуру', () => editTemplate(d, a, store.get('templates', x.id))],
+        ['Создать независимую копию…', () => copyResource(d, a, x)],
+        ['Созданные объекты', () => showUsers(users())],
+        !x.native && remove(users),
+      ]
+    }
     if (kind === 'definitions')
       return [
         ['Изменить общее определение…', () => editDefinition(d, a, x.id)],
         ['Потребители', () => showUsers(definitionUsers(store, x.id))],
-        [
+        !['identification', 'tags'].includes(x.schema.kind) && [
           'Создать независимую копию…',
           () =>
             ask(a, 'Название копии', x.name + ' · копия', (name) => {
               const copy = copyDefinition(store.get(kind, x.id), name)
               store.transact('definition.copy', (tx) => tx.put(kind, copy))
               draw()
-              editDefinition(d, a, copy.id)
+              editDefinition(d, head, copy.id)
             }),
         ],
+        !['identification', 'tags'].includes(x.schema.kind) &&
+          remove(() => definitionUsers(store, x.id)),
       ]
     if (kind === 'presets')
       return [
+        dock &&
+          (dock.shared || dock.view) && [
+            'Применить в экспортёре',
+            () => {
+              if (dock.inline) throw Error('Завершите правку значения')
+              close()
+              dock.nextPreset = x
+              dock.setMode('exporter')
+            },
+          ],
         [
           'Переименовать…',
           () =>
@@ -241,6 +366,7 @@ export function resourceLibrary(d, kind = 'nodes') {
         list,
         '',
         () => {
+          if (kind !== 'definitions' && kind !== 'nodes' && kind !== 'images') return show()
           const item = options(x, a).filter(Boolean)[0]
           if (item) item[1]()
         },
@@ -248,6 +374,7 @@ export function resourceLibrary(d, kind = 'nodes') {
       )
       const show = (point) => menu(a, options(x, a), point)
       context(a, show)
+      a.title = x.name + ' · ' + (x.detail ?? '')
       if (kind === 'nodes') avatar(a, x.appearance, true)
       if (kind === 'images' && x.thumbnail) el(a, 'img').src = x.thumbnail
       el(a, 'strong', '', x.name)
@@ -268,7 +395,7 @@ export function resourceLibrary(d, kind = 'nodes') {
     local.query = search.value
     draw()
   }
-  zoom(panel, list, local.scale, (x) => (local.scale = x))
+  zoom(panel, list, local.scale, (x) => (local.scale = x), { fit: () => 1 })
   panel.addEventListener('focusin', () => {
     if (panel.dataset.refresh) {
       delete panel.dataset.refresh
@@ -290,6 +417,7 @@ export function resourceLibrary(d, kind = 'nodes') {
     off()
   }
   observer.observe(panel, { attributes: true, attributeFilter: ['hidden'] })
+  panel.addEventListener('cards-presets', draw)
   draw().catch((e) => notice(e.message))
 }
 export function libraryMenu(d, a) {

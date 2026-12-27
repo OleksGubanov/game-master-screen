@@ -57,7 +57,7 @@ try {
   await view(B, 'Карточка')
   assert.equal(await amount.first().inputValue(), '0')
   await p.setViewportSize({ width: 360, height: 700 })
-  await btn(p, 'B').click()
+  await p.getByLabel('Активный док').selectOption('right')
   assert(
     await B.locator('.resource-controls')
       .first()
@@ -109,7 +109,7 @@ try {
   await openMenu()
   await menu('Отделить от общего вида')
   await openMenu()
-  await menu('Взаимодействие в Viewer…')
+  await menu('Действия в карточке…')
   await menu('Только чтение')
   await save()
   await tool(A, 'viewer')
