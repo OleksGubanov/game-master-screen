@@ -14,7 +14,8 @@ foreach ($pass in 1, 2) {
   $root = Join-Path $folder "GMS-$version"
   $native = Join-Path $root 'GMS-Unified.exe'
   $launcher = Start-Process -FilePath (Join-Path $folder 'GMS-Portable.exe') -PassThru
-  if (!$launcher.WaitForExit(90000) -or $launcher.ExitCode -ne 0) { throw 'Launcher failed' }
+  if (!$launcher.WaitForExit(90000)) { throw "Launch $pass timed out" }
+  if ($launcher.ExitCode -ne 0) { throw "Launch $pass failed with exit code $($launcher.ExitCode)" }
   $deadline = (Get-Date).AddSeconds(25)
   do {
     Start-Sleep -Milliseconds 300

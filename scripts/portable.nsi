@@ -30,6 +30,8 @@ ShowInstDetails nevershow
 InstProgressFlags smooth
 AutoCloseWindow true
 
+Var Prepared
+
 Function .onInit
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "Для GMS нужна 64-разрядная версия Windows."
@@ -39,9 +41,10 @@ Function .onInit
   IfFileExists "$INSTDIR\${READY}" 0 first
   IfFileExists "$INSTDIR\${APP}" 0 first
   IfFileExists "$INSTDIR\resources\app\master.js" 0 first
-  SetOutPath "$INSTDIR"
-  Call Launch
-  Quit
+  ; Complete through the normal section. Quitting during initialization
+  ; reports a cancelled run to Windows even when the child has launched.
+  StrCpy $Prepared "yes"
+  SetSilent silent
   first:
 FunctionEnd
 
@@ -60,12 +63,15 @@ Section
   SetDetailsPrint none
   ClearErrors
   SetOutPath "$INSTDIR"
+  IfErrors failed
+  StrCmp $Prepared "yes" launchApp
   ; Never include an existing project, even after running the portable smoke test.
   File /r /x GMSData "..\dist\portable\*"
   IfErrors failed
   FileOpen $0 "$INSTDIR\${READY}" w
   IfErrors failed
   FileClose $0
+  launchApp:
   Call Launch
   Goto done
   failed:
