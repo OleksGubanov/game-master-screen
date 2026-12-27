@@ -1,0 +1,107 @@
+import { Director, compose } from './director.mjs'
+import { renderScene } from './render.mjs'
+import { validateState } from './model.mjs'
+import { prepView, controlView, icon } from './views.mjs'
+
+export const prepId = 'gms.presentation.prepare',
+  controlId = 'gms.presentation.monitor'
+export function mountPresentation({ state, host, providers, save, notice, status = () => {} }) {
+  validateState(state)
+  const { sources } = providers
+  const views = new Map(),
+    past = [],
+    future = []
+  const refresh = () => {
+    for (const view of views.values()) view.render()
+  }
+  const controls = () => {
+    status(director)
+    for (const v of views.values()) v.control?.()
+  }
+  const director = new Director(host, sources, controls)
+  const off = sources.subscribe(({ id }) => {
+    if (sources.items.get(id)?.type === 'video') return
+    for (const v of views.values()) v.preview?.()
+  })
+  const draft = () => state.scenes.find((s) => s.key === state.selected)
+  function apply(fn) {
+    const before = structuredClone({ scenes: state.scenes, selected: state.selected })
+    try {
+      fn(draft())
+      validateState(state)
+    } catch (e) {
+      Object.assign(state, before)
+      notice(e.message)
+      refresh()
+      return
+    }
+    past.push(before)
+    if (past.length > 60) past.shift()
+    future.length = 0
+    save()
+    refresh()
+  }
+  function history(redo = false) {
+    const a = redo ? future : past,
+      b = redo ? past : future
+    if (!a.length) return
+    b.push(structuredClone({ scenes: state.scenes, selected: state.selected }))
+    Object.assign(state, a.pop())
+    save()
+    refresh()
+  }
+  const api = {
+    director,
+    providers,
+    save,
+    notice,
+    refresh,
+    controls,
+    draft,
+    state,
+    apply,
+    history,
+    past,
+    future,
+    preview: (data, size) =>
+      compose(data, sources, size, true).then((scene) => renderScene(scene, size)),
+    revoke() {
+      const ids = director.active?.layers.map((l) => l.id) || []
+      director.curtain('revoked')
+      for (const id of new Set(ids)) providers.permission(id, false)
+      refresh()
+    },
+  }
+  const content = (id, name, glyph, make) => ({
+    id,
+    name,
+    icon: () => icon(glyph),
+    category: 'Эфир',
+    create({ areaId, doc }) {
+      const node = doc.createElement('section')
+      const view = make(node, api, areaId)
+      views.set(node, view)
+      view.render()
+      return node
+    },
+    dispose(node) {
+      views.get(node)?.dispose?.()
+      views.delete(node)
+    },
+  })
+  return {
+    director,
+    history,
+    refresh,
+    contents: [
+      content(prepId, 'Подготовка', 'layers', prepView),
+      content(controlId, 'Контроль', 'monitor', controlView),
+    ],
+    dispose() {
+      for (const v of views.values()) v.dispose?.()
+      views.clear()
+      off()
+      director.dispose()
+    },
+  }
+}

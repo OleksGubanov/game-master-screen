@@ -1,0 +1,193 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { OutputLink, newer, sceneValid } from '../modules/presentation/src/protocol.mjs'
+import { Director, compose } from '../modules/presentation/src/director.mjs'
+import { displaysFor } from '../desktop/placement.mjs'
+const size = { width: 1200, height: 700 }
+const part = { id: 'secret-key', visible: true, x: 0, y: 0, scale: 100 }
+const draft = { background: '#000000', layers: [part] }
+const field = { type: 'text', value: 'Ключ' }
+function setup(resolve = () => field, capture = () => 'screen') {
+  const wire = []
+  let state,
+    update,
+    permitted = true
+  const sources = {
+    resolve,
+    allowed: () => permitted,
+    subscribe: (fn) => {
+      update = fn
+    },
+    stop() {},
+    start() {},
+    pause() {},
+  }
+  const link = new OutputLink({
+    deliver: (p) => wire.push(p),
+    notify: (e) => state(e),
+    capture,
+    disconnect: () => {
+      link.stop()
+      state({ kind: 'error' })
+    },
+  })
+  const director = new Director(
+    {
+      listen: (fn) => {
+        state = fn
+      },
+      send: (p) => link.send(p),
+      black: () => link.black(),
+    },
+    sources,
+    () => {},
+  )
+  const ack = (p = wire.at(-1)) =>
+    link.ack({ session: p.session, rev: p.rev, state: p.scene ? 'drawn' : 'black' })
+  link.start(size)
+  return {
+    link,
+    wire,
+    director,
+    ack,
+    revoke() {
+      permitted = false
+      update({ id: part.id, revoke: true })
+    },
+  }
+}
+const tick = () => new Promise((r) => setImmediate(r))
+test('P01 P02 P03 P08 black before show, projection strips IDs and extra fields, waits for captured frame', async () => {
+  const { director: d, wire, ack } = setup()
+  assert.equal(d.publish(draft), false)
+  await ack()
+  await compose(draft, { resolve: () => ({ ...field, diagnostics: 'secret' }) }, size, true)
+  assert.equal(wire.length, 1)
+  d.publish(draft)
+  await tick()
+  assert.ok(!JSON.stringify(wire).includes('secret'))
+  assert.equal(d.confirmed, null)
+  assert.equal(d.status, 'sending')
+  await ack()
+  assert.equal(d.confirmed.image, 'screen')
+  assert.equal(sceneValid({ ...wire.at(-1).scene, id: 'bad' }), false)
+})
+test('P09 P10 revoked asynchronous result and old messages cannot reappear', async () => {
+  let finish
+  const {
+    director: d,
+    wire,
+    ack,
+    revoke,
+  } = setup(
+    () =>
+      new Promise((r) => {
+        finish = r
+      }),
+  )
+  await ack()
+  d.publish(draft)
+  revoke()
+  finish(field)
+  await tick()
+  assert.equal(wire.length, 2)
+  assert.equal(wire.at(-1).scene, null)
+  assert.ok(!newer(wire[0], wire[1]))
+  await ack()
+  assert.equal(d.status, 'revoked')
+})
+test('P10 P11 superseded screen copy and duplicate ACK ignored after emergency', async () => {
+  let finish
+  const {
+    director: d,
+    link,
+    wire,
+    ack,
+  } = setup(undefined, (_, a) => (a.rev ? new Promise((r) => (finish = r)) : 'black'))
+  await ack()
+  d.publish(draft)
+  await tick()
+  const old = wire.at(-1)
+  const queued = ack()
+  assert.equal(await ack(), false)
+  for (let i = 0; i < 50; i++) d.curtain()
+  finish('obsolete')
+  assert.equal(await queued, false)
+  await ack()
+  assert.equal(d.status, 'hidden')
+  assert.equal(d.confirmed, null)
+  assert.equal(await ack(old), false)
+  assert.equal(link.send(old), false)
+  assert.equal(newer(old, wire.at(-1)), false)
+})
+test('P09 freeze cannot preserve revoked projection', async () => {
+  const { director: d, ack, revoke } = setup()
+  await ack()
+  d.publish(draft)
+  await tick()
+  await ack()
+  d.toggleFreeze()
+  assert.equal(d.frozen, true)
+  revoke()
+  await ack()
+  assert.equal(d.status, 'revoked')
+  assert.equal(d.confirmed, null)
+})
+test('P04 failed capture cannot confirm an image', async () => {
+  const { director: d, ack } = setup(undefined, (_, a) => (a.rev ? null : 'black'))
+  await ack()
+  d.publish(draft)
+  await tick()
+  await ack()
+  assert.equal(d.status, 'error')
+  assert.equal(d.confirmed, null)
+})
+test('P12 exclude primary, mirrored and overlapping screens including negative coordinates', () => {
+  const first = { id: 1, bounds: { x: 0, y: 0, ...size } },
+    mirror = { ...first, id: 2 },
+    other = { id: 3, bounds: { x: -1200, y: 0, ...size } }
+  const list = [first, mirror, other]
+  assert.deepEqual(
+    displaysFor(list, 1, first.bounds).map((x) => x.id),
+    ['test', '3'],
+  )
+  assert.deepEqual(
+    displaysFor(list, 1, { ...first.bounds, x: -5 }).map((x) => x.id),
+    ['test'],
+  )
+  assert.deepEqual(displaysFor([other], 1, other.bounds), [])
+})
+
+test('P04 P09 invalid renderer and timeout fail closed', async () => {
+  const events = []
+  const link = new OutputLink({
+    deliver() {},
+    notify: (e) => events.push(e),
+    capture: () => 'ack',
+    timeout: 10,
+    disconnect: (reason) => {
+      link.stop()
+      events.push({ kind: reason })
+    },
+  })
+  link.start(size)
+  await link.ack({ session: link.session, rev: 0, state: 'black' })
+  const scene = await compose(draft, { resolve: () => field }, size)
+  assert.equal(link.send({ session: link.session, rev: 1, scene }), true)
+  await new Promise((resolve) => setTimeout(resolve, 35))
+  assert.equal(events.at(-1).kind, 'error')
+  assert.equal(link.size, null)
+  assert.equal(await link.ack({ session: link.session - 1, rev: 1, state: 'drawn' }), false)
+})
+test('P08 malformed messages cannot bring file URLs or hidden layer metadata across the boundary', () => {
+  for (const extra of [
+    { type: 'image', value: 'file:///private' },
+    { type: 'image', value: 'https://example.com/' },
+    { label: 'secret' },
+    { x: NaN },
+    { value: 'x'.repeat(4001) },
+  ]) {
+    const layer = { ...field, x: 0, y: 0, scale: 100, ...extra }
+    assert.equal(sceneValid({ background: '#000000', layers: [layer] }), false)
+  }
+})

@@ -1,0 +1,35 @@
+{
+  "id": "gms.scenario",
+  "version": "26.1.0",
+  "status": "development",
+  "entry": "modules/scenario/src/index.mjs",
+  "css": "modules/scenario/src/style.css",
+  "demo": "modules/scenario/demo/main.mjs",
+  "surfaces": ["gm"],
+  "multiple": true,
+  "minSize": [300, 240],
+  "owns": ["editing session", "view context", "uncommitted drafts"],
+  "provides": ["gms.scenario.workspace", "scenario.canvas", "scenario.public.text"],
+  "requires": [
+    "cards.core",
+    "cards.workspace",
+    "spatialdock.layout",
+    "scenario.resources",
+    "scenario.navigate"
+  ],
+  "commands": [
+    "scenario.create",
+    "scenario.edit",
+    "scenario.createLinked",
+    "scenario.link",
+    "scenario.link.update",
+    "scenario.unlink",
+    "scenario.insert",
+    "scenario.arrange",
+    "scenario.fact",
+    "scenario.undo",
+    "scenario.redo"
+  ],
+  "events": ["Store.subscribe", "resources.changed"],
+  "test": "npm run verify"
+}

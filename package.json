@@ -1,0 +1,45 @@
+{
+  "name": "gms-unified",
+  "version": "26.1.0",
+  "type": "module",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc -p vendor/spatial-dock && node scripts/build.mjs",
+    "start": "electron dist/app",
+    "test": "node --test modules/object-cards/core.test.mjs modules/map/tests/*.test.mjs modules/scenario/tests/*.test.mjs tests/*.test.mjs && cd vendor/spatial-dock && node --test tests/*.test.mjs",
+    "test:electron": "node tests/electron.mjs",
+    "verify": "npm run build && npm test && npm run test:electron",
+    "portable": "node scripts/windows.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/golos-text": "6.0.0",
+    "@fontsource-variable/lora": "6.0.1",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-highlight": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "lucide": "0.577.0",
+    "perfect-freehand": "1.2.3",
+    "fflate": "0.8.4",
+    "@floating-ui/dom": "1.8.1",
+    "@shoelace-style/shoelace": "2.20.1",
+    "idb": "8.0.4",
+    "rbush": "4.0.1",
+    "sortablejs": "1.15.7",
+    "stackblur-canvas": "3.0.1",
+    "transformation-matrix": "3.1.0",
+    "tweakpane": "4.0.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "esbuild": "0.28.2",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3",
+    "zod": "4.3.6",
+    "electron": "45.8.2"
+  }
+}
