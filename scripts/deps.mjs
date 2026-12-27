@@ -33,3 +33,12 @@ for (const [key, { repo, sha, version }] of Object.entries(pins)) {
       copyFileSync(cwd + '/src/themes/' + name + '.css', cwd + '/dist/themes/' + name + '.css')
   }
 }
+
+// Map's public entry expects a sibling checkout of Cards. Link the exact
+// same physical module in the test fixture, including on Windows.
+import {symlinkSync, realpathSync} from 'node:fs'
+const sharedCore=resolve('.deps/cards')
+const mapCore=resolve('.deps/map/.deps/cards')
+mkdirSync(resolve('.deps/map/.deps'),{recursive:true})
+if(!existsSync(mapCore))symlinkSync(sharedCore,mapCore,'junction')
+if(realpathSync(mapCore)!==realpathSync(sharedCore))throw Error('Map must use the same Cards checkout')

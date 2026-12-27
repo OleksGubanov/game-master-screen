@@ -121,7 +121,7 @@ export function scenarioWorld(store, {
   // A transaction is synchronous. Pass its steps to other views only while
   // Store is notifying them about this commit, never persist DOM or steps.
   let applying
-  function commit(id,expected,doc,{add,remove,command,steps,origin}={}) {
+  function commit(id,expected,doc,{add,remove,command,steps,origin,undoId}={}) {
     requireWrite(id,command)
     const current=read(id)
     ensure(current===expected||equal(current,expected),'Полотно изменилось. Черновик сохранён отдельно')
@@ -138,6 +138,10 @@ export function scenarioWorld(store, {
     if(remove) requireWrite(remove,'scenario.undoCreate')
     applying={origin,steps}
     try {
+      // A host can protect physical deletion (Map 26.1.0). Core alone
+      // may reverse its exact latest transaction. Never pop a peer's frame.
+      if(remove && undoId && store.journal.at(-1)?.transactionId===undoId && store.can('data'))
+        return store.undo('data')
       return store.transact(command,tx=>{
         if(add) tx.put('nodes',add)
         write(content(tx.edit('nodes',id)),doc)
@@ -204,12 +208,12 @@ function session(id,world) {
   function apply(next,{created,command='scenario.edit',steps,before,after,typing=false}={}) {
     const previous=base
     if(equal(previous,next)) return
-    world.commit(id,base,next,{add:created,command,steps,origin})
+    const event=world.commit(id,base,next,{add:created,command,steps,origin})
     base=world.read(id)
     const last=undo.at(-1), time=Date.now()
     if(typing&&last?.typing&&last.to===previous&&time-last.time<700&&equal(before,last.after))
       Object.assign(last,{to:base,after,time})
-    else undo.push({from:previous,to:base,created:created&&world.get(created.id),before,after,time,typing})
+    else undo.push({transactionId:event?.transactionId,from:previous,to:base,created:created&&world.get(created.id),before,after,time,typing})
     if(undo.length>100) undo.shift()
     redo.length=0
   }
@@ -221,9 +225,9 @@ function session(id,world) {
     const doc=rebase(current,forward?from:to,forward?to:from)
     const remove=!forward&&world.removable(created,id,doc)?created.id:undefined
     const add=forward&&entry.removed?created:undefined
-    world.commit(id,current,doc,{origin,add,remove,command:forward?'scenario.redo':'scenario.undo'})
+    const event=world.commit(id,current,doc,{origin,add,remove,undoId:entry.transactionId,command:forward?'scenario.redo':'scenario.undo'})
     base=world.read(id)
-    if(add) entry.created=world.get(add.id)
+    if(add){entry.created=world.get(add.id);entry.transactionId=event.transactionId}
     if(!forward) entry.removed=!!remove
     entry.typing=false
     source.pop()
