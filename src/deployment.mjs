@@ -1,5 +1,5 @@
 import { popup, el, div, btn, notice, close } from './ui.mjs'
-export const version = '0.2.1'
+export const version = '26.3.0'
 const build = document.querySelector('meta[name=nexus-build]').content
 let installer
 window.addEventListener('beforeinstallprompt', (event) => {
@@ -30,6 +30,18 @@ export function about(anchor) {
     [
       'Два дока',
       'Нажмите имя справа и выберите Мирона. Нанесите урон и сравните его здоровье в обоих доках. На узком экране переключайтесь кнопками A и B.',
+    ],
+    [
+      'Общий лист',
+      'Выберите «Общий лист отряда» в двух доках. В редакторе измените его схему и сохраните. Для личной версии выберите «Отделить от общего вида».',
+    ],
+    [
+      'Viewer',
+      'Карандаш открывает поле или запись журнала. Enter подтверждает одну строку, Ctrl+Enter подтверждает запись, Esc отменяет. Величина урона хранится отдельно у каждого счётчика.',
+    ],
+    [
+      'Текст',
+      'Выделите текст и нажмите Ctrl+B, Ctrl+I, Ctrl+U или Ctrl+K. Нажмите значок под текстом, чтобы ещё раз вставить ссылку.',
     ],
     [
       'Редактирование',
@@ -72,7 +84,9 @@ export async function enableOffline() {
       updateViaCache: 'none',
     })
     const hint = () =>
-      notice('Есть обновление. Сохраните изменения и закройте все окна Nexus, затем откройте снова.')
+      notice(
+        'Есть обновление. Сохраните изменения и закройте все окна Nexus, затем откройте снова.',
+      )
     if (reg.waiting) hint()
     reg.addEventListener('updatefound', () => {
       const worker = reg.installing

@@ -1,3 +1,4 @@
+import { avatar } from './identity.mjs'
 import { query, windowRange, normalize, nodes, library, uid } from '../core.mjs'
 import { div, el, input, btn, popup, close, context, notice } from './ui.mjs'
 export function picker(
@@ -23,6 +24,8 @@ export function picker(
     pins: categories.slice(0, 2).map((x) => x.id),
     filters: [],
   }
+  prefs.stars ??= []
+  let starred = false
   const save = () => localStorage.setItem(key, JSON.stringify(prefs))
   let category = filter,
     results = [],
@@ -42,6 +45,18 @@ export function picker(
     'small',
     'Список или плитки',
   )
+  if (source.kind === 'node')
+    btn(
+      top,
+      '★',
+      (_, b) => {
+        starred = !starred
+        b.classList.toggle('active', starred)
+        refresh()
+      },
+      'square',
+      'Избранные узлы',
+    )
   const search = input(p, '', 'Поиск по названию и псевдониму')
   search.type = 'search'
   search.role = 'combobox'
@@ -212,7 +227,13 @@ export function picker(
     spacer.style.height = Math.ceil(results.length / cols) * height + 'px'
     spacer.replaceChildren()
     if (!results.length) div(spacer, 'empty', empty)
-    const [start, end] = windowRange(results.length, cols, height, list.scrollTop, list.clientHeight)
+    const [start, end] = windowRange(
+      results.length,
+      cols,
+      height,
+      list.scrollTop,
+      list.clientHeight,
+    )
     for (let i = start; i < end; i++) {
       const x = results[i],
         row = btn(spacer, '', () => accept(i), 'result' + (i === index ? ' highlight' : ''))
@@ -231,6 +252,31 @@ export function picker(
         (height - 5) +
         'px'
       row.title = x.name
+      if (source.kind === 'node') {
+        row.classList.add('node-result')
+        row.draggable = true
+        row.ondragstart = (e) => {
+          e.dataTransfer.setData('application/x-nexus-node', x.id)
+          e.dataTransfer.setData('text/plain', x.name)
+          e.dataTransfer.effectAllowed = 'copy'
+          requestAnimationFrame(() => p.classList.add('dragging'))
+        }
+        row.ondragend = () => close(false)
+        avatar(row, x.appearance, true)
+        const fav = prefs.stars.includes(x.id)
+        const toggle = () => {
+          prefs.stars = fav ? prefs.stars.filter((key) => key !== x.id) : [...prefs.stars, x.id]
+          save()
+          refresh()
+        }
+        const star = el(row, 'span', 'favorite', fav ? '★' : '☆')
+        star.title = fav ? 'Из избранного' : 'В избранное'
+        star.onclick = (e) => {
+          e.stopPropagation()
+          toggle()
+        }
+        context(row, toggle)
+      }
       el(row, 'strong', '', (x.id === selected ? '✓ ' : '') + x.name)
       div(row, 'muted', x.detail)
     }
@@ -238,7 +284,9 @@ export function picker(
     else search.removeAttribute('aria-activedescendant')
   }
   function refresh() {
-    results = query(source, search.value, category)
+    results = query(source, search.value, category).filter(
+      (x) => !starred || prefs.stars.includes(x.id),
+    )
     count.textContent =
       results.length +
       ' из ' +
@@ -255,6 +303,16 @@ export function picker(
     refresh()
   }
   search.onkeydown = (e) => {
+    if (e.ctrlKey && e.code === 'KeyD' && source.kind === 'node' && results[index]) {
+      e.preventDefault()
+      const id = results[index].id
+      prefs.stars = prefs.stars.includes(id)
+        ? prefs.stars.filter((x) => x !== id)
+        : [...prefs.stars, id]
+      save()
+      refresh()
+      return
+    }
     if (e.key === 'Enter') {
       e.preventDefault()
       accept(index)
@@ -271,7 +329,8 @@ export function picker(
     index = Math.min(results.length - 1, Math.max(0, index + step))
     const y = Math.floor(index / cols) * height
     if (y < list.scrollTop) list.scrollTop = y
-    if (y + height > list.scrollTop + list.clientHeight) list.scrollTop = y + height - list.clientHeight
+    if (y + height > list.scrollTop + list.clientHeight)
+      list.scrollTop = y + height - list.clientHeight
     paint()
   }
   const observer = new ResizeObserver(paint)

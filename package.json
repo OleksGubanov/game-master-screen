@@ -1,11 +1,11 @@
 {
   "name": "gms-nexus-feature",
-  "version": "0.2.1",
+  "version": "26.3.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "browser": "node tests/browser.mjs && node tests/flows.mjs",
+    "browser": "node tests/browser.mjs && node tests/flows.mjs && node tests/interaction.mjs",
     "bench": "node tests/bench.mjs",
     "start": "node serve.mjs",
     "build": "node scripts/build.mjs",

@@ -15,7 +15,10 @@ export function contextAdapter(dock) {
   return {
     accepts: ['node'],
     capture: () => capture(dock.store, dock),
-    deactivate: () => ({ policy: 'preserve', dirty: !!dock.draft?.dirty }),
+    deactivate: () => ({
+      policy: 'preserve',
+      dirty: !!(dock.draft?.dirty || dock.inline?.draft.dirty),
+    }),
     /** @param {DockContext} ctx */
     activate(ctx) {
       const restored = restore(dock.store, dock.id, ctx, dock.allowed)
@@ -50,7 +53,13 @@ export function referenceHost({
   showContextMenu,
   transact,
 }) {
-  for (const fn of [getSelection, replaceSelectionWithReference, openTarget, showContextMenu, transact])
+  for (const fn of [
+    getSelection,
+    replaceSelectionWithReference,
+    openTarget,
+    showContextMenu,
+    transact,
+  ])
     ensure(typeof fn === 'function', 'Неполный адаптер редактора')
   return {
     getSelection,

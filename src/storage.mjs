@@ -17,7 +17,10 @@ export async function database() {
   function write(data, journal, changes) {
     const tx = db.transaction([...tables, 'meta'], 'readwrite')
     const { version, projectId, start } = data
-    tx.objectStore('meta').put({ version: version ?? 2, projectId, start, journal }, 'project')
+    tx.objectStore('meta').put(
+      { version: version ?? 2, foundation: 26, projectId, start, journal },
+      'project',
+    )
     if (changes) {
       for (const c of changes) {
         const store = tx.objectStore(c.table)
@@ -42,7 +45,9 @@ export async function database() {
       return { data: legacy ? migrate(JSON.parse(legacy)) : seed(), fresh: true }
     }
     const { journal, ...data } = meta.result
-    tables.forEach((t, i) => (data[t] = Object.fromEntries(requests[i].result.map((x) => [x.id, x]))))
+    tables.forEach(
+      (t, i) => (data[t] = Object.fromEntries(requests[i].result.map((x) => [x.id, x]))),
+    )
     return { data, journal }
   }
   return { load, write }

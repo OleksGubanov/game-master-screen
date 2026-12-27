@@ -1,3 +1,6 @@
+import { resource, collection, config } from './functions.mjs'
+import { upgrade } from './migration.mjs'
+import { applySheet, sheet } from './sheets.mjs'
 import {
   empty,
   node,
@@ -11,8 +14,9 @@ import {
   identity,
 } from './model.mjs'
 import { uid, slot, group } from './spatial.mjs'
-export function seed() {
+export function classicSeed() {
   const s = empty()
+  delete s.foundation
   for (const [id, name, group] of [
     ['person', 'Персонажи', 'Участники'],
     ['place', 'Локации', 'Мир'],
@@ -112,8 +116,70 @@ export function seed() {
   s.start = [miron.id, father.id]
   return s
 }
+export function seed() {
+  const s = upgrade(classicSeed())
+  const [miron, father, hero] = Object.values(s.nodes)
+  for (const [n, icon] of [
+    [miron, '🏹'],
+    [father, '🍯'],
+    [hero, '🛡️'],
+  ])
+    identity(n).appearance = { icon }
+  const mental = resource(
+    'Самообладание',
+    'mental',
+    {
+      icon: '☾',
+      initial: 7,
+      color: '#9785e8',
+      variant: 'ring',
+      actions: config().actions.map((a, i) => ({
+        ...a,
+        label: ['Стресс', 'Покой', 'Задать', 'Сброс'][i],
+      })),
+    },
+    10,
+  )
+  const inventory = collection(
+    'Инвентарь',
+    [
+      field('Предмет', 'node', null, 'item'),
+      field('Количество', 'integer', 1, 'count'),
+      field('С собой', 'boolean', true, 'equipped'),
+    ],
+    'inventory',
+    true,
+  )
+  for (const b of [
+    mental,
+    inventory,
+    resource('Мана', 'mana', { icon: '✦', initial: 5, variant: 'segments', color: '#599ee9' }, 8),
+  ]) {
+    const t = template(b.label, b, undefined, true)
+    s.templates[t.id] = t
+  }
+  father.blocks.splice(2, 0, mental)
+  father.views[0].root.children[1].renderer = 'interactive'
+  father.views[0].root.children.splice(2, 0, slot(mental.id, 'interactive'))
+  for (const n of [miron, father]) {
+    const j = n.blocks.find((b) => b.kind === 'collection')
+    for (const rec of j.records) {
+      rec.fields = rec.fields.filter((f) => f.key !== 'link')
+      delete rec.legacy
+    }
+  }
+  const memory = father.blocks.find((b) => b.kind === 'collection').records[0]
+  byKey(memory, 'date').value = 'После ночного побега'
+  byKey(memory, 'story').value = ['Молчит, когда ', reference(miron), ' спрашивает о сыне.']
+  const v = sheet('Общий лист отряда', miron, miron.views[0])
+  v.layout.name = v.name
+  s.templates[v.id] = v
+  applySheet(v, miron)
+  applySheet(v, father)
+  return s
+}
 export function migrate(old) {
-  const s = seed()
+  const s = classicSeed()
   s.nodes = {}
   delete s.start
   for (const d of old.domains) s.domains[d.id] = d
@@ -162,5 +228,5 @@ export function migrate(old) {
     }
     s.nodes[n.id] = n
   }
-  return s
+  return upgrade(s)
 }

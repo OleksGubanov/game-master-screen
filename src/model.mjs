@@ -1,8 +1,19 @@
+import {
+  checkRoles,
+  validateResource,
+  isResource,
+  variants,
+  validImage,
+  adjust,
+  roleOf,
+} from './functions.mjs'
+import { validateSheet } from './sheets.mjs'
 import { uid, slot, group, walk } from './spatial.mjs'
 export const now = () => new Date().toISOString()
 export const tables = ['categories', 'domains', 'nodes', 'templates']
 export const empty = () => ({
   version: 2,
+  foundation: 26,
   projectId: uid(),
   categories: {},
   domains: {},
@@ -45,7 +56,8 @@ function validRef(r) {
     str(r.fallback) &&
     str(r.label) &&
     (!r.view || validId(r.view)) &&
-    typeof r.icon === 'boolean'
+    typeof r.icon === 'boolean' &&
+    (!r.symbol || str(r.symbol))
   )
 }
 export class Registry {
@@ -54,7 +66,10 @@ export class Registry {
   layouts = new Map()
   commands = new Map()
   register(kind, key, definition) {
-    ensure(validId(key) && this[kind] instanceof Map && !this[kind].has(key), 'Повторная регистрация')
+    ensure(
+      validId(key) && this[kind] instanceof Map && !this[kind].has(key),
+      'Повторная регистрация',
+    )
     this[kind].set(key, definition)
     return this
   }
@@ -63,6 +78,17 @@ export function defaults() {
   const r = new Registry()
   for (const [id, label, initial, validate] of [
     ['text', 'Текст', '', str],
+    ['number', 'Число', 0, Number.isFinite],
+    [
+      'multi',
+      'Несколько значений',
+      [],
+      (v, f, s) =>
+        Array.isArray(v) &&
+        new Set(v).size === v.length &&
+        !!s.domains[f.domain] &&
+        v.every((id) => s.domains[f.domain].values.some((x) => x.id === id)),
+    ],
     ['integer', 'Целое число', 0, Number.isSafeInteger],
     ['boolean', 'Флажок', false, (v) => typeof v === 'boolean'],
     [
@@ -76,20 +102,37 @@ export function defaults() {
             Number.isFinite(Date.parse(v)) &&
             new Date(v).toISOString().startsWith(v))),
     ],
-    ['asset', 'Ресурс', null, (v) => v === null || (v?.kind === 'asset' && validId(v.target))],
+    [
+      'asset',
+      'Ресурс',
+      null,
+      (v) => v === null || (v?.kind === 'asset' && (validId(v.target) || validImage(v.image))),
+    ],
     ['node', 'Ссылка на узел', null, (v) => v === null || validRef(v)],
     [
       'rich',
       'Текст со ссылками',
       [''],
-      (v) => Array.isArray(v) && v.length > 0 && v.every((i) => str(i) || validRef(i)),
+      (v) =>
+        Array.isArray(v) &&
+        v.length > 0 &&
+        v.every(
+          (i) =>
+            str(i) ||
+            validRef(i) ||
+            (i?.kind === 'text' &&
+              str(i.text) &&
+              Array.isArray(i.marks) &&
+              i.marks.every((m) => ['bold', 'italic', 'strike', 'underline'].includes(m))),
+        ),
     ],
     [
       'term',
       'Значение словаря',
       null,
       (v, f, s) =>
-        !!s.domains[f.domain]?.values.some((x) => x.id === v) || (v === null && !!s.domains[f.domain]),
+        !!s.domains[f.domain]?.values.some((x) => x.id === v) ||
+        (v === null && !!s.domains[f.domain]),
     ],
   ])
     r.register('types', id, { label, initial, validate })
@@ -98,8 +141,11 @@ export function defaults() {
     ['compact', 'Компактный', 'any'],
     ['inline', 'В строку', 'any'],
     ['inspector', 'Инспектор', 'any'],
-    ['interactive', 'Управление здоровьем', 'block', (b) => b.kind === 'health'],
-    ['meter', 'Шкала', 'field', (f) => f.type === 'integer'],
+    ['interactive', 'Управление ресурсом', 'block', isResource],
+    ...Object.entries(variants)
+      .filter(([id]) => id !== 'compact')
+      .map(([id, label]) => [id, label, 'block', isResource]),
+    ['meter', 'Шкала', 'field', (f) => ['integer', 'number'].includes(f.type)],
   ])
     r.register('renderers', id, {
       label,
@@ -143,6 +189,7 @@ export function block(label, fields = [], kind = 'custom', axis = 'column') {
     id: uid(),
     label,
     kind,
+    ...(kind === 'custom' ? { role: uid() } : {}),
     fields,
     createdAt: time,
     updatedAt: time,
@@ -186,26 +233,38 @@ export const health = () =>
     'row',
   )
 export function changeHP(b, delta) {
-  ensure(b?.kind === 'health')
-  const hp = byKey(b, 'hp'),
-    max = byKey(b, 'max').value,
-    temp = byKey(b, 'temp')
-  if (delta === 'reset') {
-    hp.value = max
-    temp.value = 0
-    return
+  ensure(delta === 'reset' || Number.isSafeInteger(delta))
+  if (delta === 0) return
+  return adjust(
+    b,
+    delta === 'reset' ? 'reset' : delta < 0 ? 'decrease' : 'increase',
+    Math.abs(delta),
+  )
+}
+export function* allFields(n) {
+  for (const b of n.blocks) {
+    yield* b.fields
+    for (const record of b.records ?? []) yield* record.fields
   }
-  ensure(Number.isSafeInteger(delta))
-  const absorbed = Math.min(temp.value, Math.max(0, -delta))
-  temp.value -= absorbed
-  hp.value = Math.max(0, Math.min(max, hp.value + delta + absorbed))
 }
 export function* references(n) {
-  for (const b of n.blocks)
-    for (const f of b.fields) {
-      if (f.type === 'node' && f.value) yield f.value
-      if (f.type === 'rich') for (const part of f.value) if (!str(part)) yield part
-    }
+  for (const f of allFields(n)) {
+    if (f.type === 'node' && f.value) yield f.value
+    if (f.type === 'rich') for (const part of f.value) if (part.kind === 'node') yield part
+  }
+}
+function validateField(f, s, r) {
+  ensure(
+    validId(f.key) && named(f.label) && r.types.get(f.type)?.validate(f.value, f, s),
+    'Проверьте поле «' + f.label + '»',
+  )
+  if (['term', 'multi'].includes(f.type)) ensure(validId(f.domain))
+}
+function checkPolicy(x) {
+  ensure(
+    x.policy === undefined || ['read', 'inline', 'always', 'inherit'].includes(x.policy),
+    'Неизвестная политика',
+  )
 }
 function validateViews(obj, items, r) {
   unique(obj.views)
@@ -219,9 +278,12 @@ function validateViews(obj, items, r) {
         Array.isArray(v.root.children),
       'Неверное представление',
     )
+    checkPolicy(v)
+    if (v.shared) ensure(validId(v.shared))
     const slots = [...walk(v.root)]
     unique(slots)
     for (const c of slots) {
+      checkPolicy(c)
       if (c.children) {
         ensure(
           Array.isArray(c.children) &&
@@ -255,7 +317,26 @@ export function validate(table, x, s, r) {
     return
   }
   if (table === 'templates') {
-    ensure(['node', 'block'].includes(x.kind) && Number.isSafeInteger(x.version) && x.version > 0)
+    ensure(
+      ['node', 'block', 'visualization'].includes(x.kind) &&
+        Number.isSafeInteger(x.version) &&
+        x.version > 0,
+    )
+    if (x.kind === 'visualization') {
+      validateSheet(x, r)
+      for (const d of x.schema) {
+        if (x.level === 'block') validateField(d.definition, s, r)
+        else {
+          const fake = node('Пример', Object.keys(s.categories)[0])
+          if (d.definition.kind === 'identification') {
+            fake.blocks = [d.definition]
+            fake.views = [view('Пример', fake.blocks)]
+          } else fake.blocks.push(d.definition)
+          validate('nodes', fake, s, r)
+        }
+      }
+      return
+    }
     ensure(x.kind === 'node' || x.schema.kind !== 'identification')
     return validate(
       'nodes',
@@ -277,33 +358,59 @@ export function validate(table, x, s, r) {
     x.blocks.filter((b) => b.kind === 'identification').length === 1,
     'Нужен ровно один блок идентификации',
   )
+  checkRoles(x)
+  const appearance = identity(x).appearance
+  if (appearance)
+    ensure(
+      str(appearance.icon) && (!appearance.image || validImage(appearance.image)),
+      'Неверное изображение',
+    )
   const ids = [...x.blocks]
   for (const b of x.blocks) {
     ensure(named(b.label) && validId(b.kind) && time(b.createdAt) && time(b.updatedAt))
     unique(b.fields)
     ids.push(...b.fields)
     ensure(new Set(b.fields.map((f) => f.key)).size === b.fields.length, 'Ключи полей повторяются')
-    for (const f of b.fields) {
-      ensure(
-        validId(f.key) && named(f.label) && r.types.get(f.type)?.validate(f.value, f, s),
-        'Проверьте поле «' + f.label + '»',
-      )
-      if (f.type === 'term') ensure(validId(f.domain))
-    }
+    for (const f of b.fields) validateField(f, s, r)
+    if (b.kind === 'collection') {
+      unique(b.records)
+      for (const record of b.records) {
+        unique(record.fields)
+        ids.push(record, ...record.fields)
+        ensure(
+          time(record.createdAt) &&
+            time(record.updatedAt) &&
+            new Set(record.fields.map((f) => f.key)).size === record.fields.length,
+        )
+        for (const f of record.fields) validateField(f, s, r)
+        for (const f of b.fields) {
+          const value = byKey(record, f.key)
+          ensure(
+            value?.type === f.type && value.domain === f.domain,
+            'Несовместимая запись коллекции',
+          )
+        }
+      }
+    } else ensure(!b.records)
     if (b.kind === 'identification') {
       ensure(
-        ['name', 'summary', 'aliases'].every((k) => byKey(b, k)?.type === 'text') && named(nameOf(x)),
+        ['name', 'summary', 'aliases'].every((k) => byKey(b, k)?.type === 'text') &&
+          named(nameOf(x)),
         'Укажите имя узла',
       )
     }
-    if (b.kind === 'health') {
-      ensure(
-        ['hp', 'temp', 'max'].every((k) => byKey(b, k)?.type === 'integer' && byKey(b, k).value >= 0) &&
-          byKey(b, 'max').value > 0 &&
-          byKey(b, 'hp').value <= byKey(b, 'max').value,
-        'Проверьте предел и текущее здоровье',
-      )
-    }
+    if (isResource(b)) validateResource(b)
+    for (const owner of [b, x])
+      for (const v of owner.views)
+        if (v.shared) {
+          const t = s.templates[v.shared]
+          ensure(
+            t?.kind === 'visualization' &&
+              t.level === (owner === x ? 'node' : 'block') &&
+              (owner === x || t.role === roleOf(owner)),
+            'Нет общего шаблона вида',
+          )
+        }
     validateViews(b, b.fields, r)
   }
   unique([...ids, ...references(x)])
@@ -312,9 +419,10 @@ export function validate(table, x, s, r) {
 export function check(s, r = defaults()) {
   ensure(
     s?.version === 2 &&
+      (s.foundation === 26 || s.foundation === undefined) &&
       validId(s.projectId) &&
       (!s.start || (Array.isArray(s.start) && s.start.every(validId))),
-    'Ожидается проект Nexus 0.2',
+    'Ожидается проект Nexus в формате 2',
   )
   for (const t of tables) {
     ensure(s[t] && typeof s[t] === 'object' && !Array.isArray(s[t]))
@@ -339,7 +447,8 @@ export function fork(source) {
     fresh(obj)
     if (obj.createdAt) obj.createdAt = obj.updatedAt = now()
     for (const child of obj.blocks ?? obj.fields ?? []) visit(child)
-    if (obj.type === 'rich') for (const p of obj.value) if (!str(p)) fresh(p)
+    if (obj.records) for (const row of obj.records) visit(row)
+    if (obj.type === 'rich') for (const p of obj.value) if (p.kind === 'node') fresh(p)
     if (obj.type === 'node' && obj.value) fresh(obj.value)
     for (const v of obj.views ?? []) {
       fresh(v)
@@ -356,10 +465,19 @@ export function fork(source) {
 export function template(name, obj, r = defaults(), native = false) {
   const schema = fork(obj)
   if (!native) {
+    for (const o of [schema, ...(schema.blocks ?? [])]) {
+      if (o.records) o.records = []
+      if (o.kind === 'identification') delete o.appearance
+    }
     for (const b of schema.blocks ?? [schema])
       for (const f of b.fields) {
-        if (b.kind === 'health' && ['hp', 'max', 'temp'].includes(f.key)) {
-          f.value = f.key === 'temp' ? 0 : 10
+        if (isResource(b) && ['hp', 'max', 'temp'].includes(f.key)) {
+          f.value =
+            f.key === 'temp'
+              ? 0
+              : f.key === 'max'
+                ? f.value
+                : (b.resource?.initial ?? Math.min(10, byKey(b, 'max').value))
           continue
         }
         f.value =
@@ -382,12 +500,16 @@ export function instantiate(t, name, category) {
   return x
 }
 export function add(owner, obj, visual = owner.views[0]) {
+  if (owner.blocks) checkRoles({ blocks: [...owner.blocks, obj] })
+  if (owner.records) for (const row of owner.records) row.fields.push(fork(obj))
   ;(owner.blocks ?? owner.fields).push(obj)
   visual.root.children.push(slot(obj.id))
 }
 export function remove(owner, obj) {
   ensure(obj.kind !== 'identification', 'Блок идентификации обязателен')
   const key = owner.blocks ? 'blocks' : 'fields'
+  if (owner.records)
+    for (const row of owner.records) row.fields = row.fields.filter((f) => f.key !== obj.key)
   owner[key] = owner[key].filter((c) => c.id !== obj.id)
   for (const v of owner.views)
     for (const c of walk(v.root))

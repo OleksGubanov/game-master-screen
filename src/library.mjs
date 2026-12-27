@@ -1,3 +1,4 @@
+import { appearance } from './appearance.mjs'
 import { nameOf, byKey, identity, ensure } from './model.mjs'
 export const normalize = (text) => text.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
 export function library({ kind, projectId, items, allowed = () => true, describe = (x) => x }) {
@@ -21,7 +22,10 @@ export function nodes(store, allowed) {
       name: nameOf(n),
       category: n.category,
       aliases: byKey(identity(n), 'aliases').value,
-      detail: store.get('categories', n.category).name + ' · ' + n.id.slice(0, 6),
+      appearance: appearance(n),
+      detail: [store.get('categories', n.category).name, byKey(identity(n), 'aliases').value]
+        .filter(Boolean)
+        .join(' · '),
     }),
   })
 }
@@ -31,7 +35,10 @@ export function query(source, text = '', category = '') {
 }
 export function windowRange(count, columns, height, top, viewport) {
   const start = Math.max(0, Math.floor(top / height) - 2) * columns
-  return [Math.min(start, count), Math.min(count, (Math.ceil((top + viewport) / height) + 2) * columns)]
+  return [
+    Math.min(start, count),
+    Math.min(count, (Math.ceil((top + viewport) / height) + 2) * columns),
+  ]
 }
 export function capture(store, dock) {
   return {

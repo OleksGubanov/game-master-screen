@@ -24,7 +24,8 @@ test('identification, immutable system keys and duplicate names', () => {
   }
   store.transact(
     'name',
-    (tx) => (C.byKey(C.identity(tx.edit('nodes', a)), 'name').value = C.nameOf(store.get('nodes', b))),
+    (tx) =>
+      (C.byKey(C.identity(tx.edit('nodes', a)), 'name').value = C.nameOf(store.get('nodes', b))),
   )
   assert.equal(C.nameOf(get()), C.nameOf(store.get('nodes', b)))
   assert.equal(store.journal.length, 1)
@@ -72,7 +73,10 @@ test('indexed independent occurrences, rename, unresolved and cycle limits', () 
   const { store, a, b, get } = setup()
   const c = store.values('nodes')[2]
   assert(store.reverse.get(b).has(a))
-  store.transact('retarget', (tx) => (tx.edit('nodes', a).blocks[3].fields[2].value = C.reference(c)))
+  store.transact(
+    'retarget',
+    (tx) => (tx.edit('nodes', a).blocks[3].records[0].fields[1].value[3] = C.reference(c)),
+  )
   assert(store.forward.get(a).has(c.id))
   assert(store.forward.get(a).has(b))
   store.transact('rename', (tx) => (C.byKey(C.identity(tx.edit('nodes', b)), 'name').value = 'Имя'))
@@ -141,7 +145,7 @@ test('single transaction creates target plus rich link and undoes both', () => {
     n = C.node('Свидетель', 'person')
   draft.change('data', () => {
     draft.state.extra.push(['nodes', n])
-    draft.state.node.blocks[3].fields[1].value = ['Видел ', C.reference(n)]
+    draft.state.node.blocks[3].records[0].fields[1].value = ['Видел ', C.reference(n)]
   })
   draft.travel()
   assert(!draft.dirty)
@@ -200,7 +204,10 @@ test('custom registry validates commands and native hooks, permission veto', () 
   store.dispatch('custom', data.start[0])
   assert.throws(() => store.transact('deny', (tx) => tx.remove('nodes', data.start[0])))
   assert.throws(() =>
-    store.transact('bad', (tx) => (tx.edit('nodes', data.start[0]).blocks[2].fields.at(-1).value = 3)),
+    store.transact(
+      'bad',
+      (tx) => (tx.edit('nodes', data.start[0]).blocks[2].fields.at(-1).value = 3),
+    ),
   )
   assert.equal(store.journal.length, 1)
 })
@@ -229,7 +236,8 @@ test('malformed layouts, inaccessible fields and unsupported versions rejected',
     (s) => (s.version = 3),
     (s) => (s.nodes[s.start[0]].views[0].root.children[0].target = 'orphan'),
     (s) => (s.nodes[s.start[0]].blocks[2].fields[0].type = 'eval'),
-    (s) => (s.nodes[s.start[0]].blocks[3].fields[0].value = '2026-02-30'),
+    (s) =>
+      Object.assign(s.nodes[s.start[0]].blocks[2].fields[0], { type: 'date', value: '2026-02-30' }),
   ]) {
     const data = C.seed()
     change(data)

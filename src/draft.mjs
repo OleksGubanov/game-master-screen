@@ -1,3 +1,4 @@
+import { sheet } from './sheets.mjs'
 import { ensure } from './model.mjs'
 import { replay } from './store.mjs'
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -13,7 +14,7 @@ export class Draft {
     return this.state.extra.length > 0 || !same(this.base, this.state.node)
   }
   serialize() {
-    return { base: this.base, state: this.state, lane: this.lane }
+    return { foundation: 26, base: this.base, state: this.state, lane: this.lane }
   }
   change(lane, work, key) {
     const before = structuredClone(this.state)
@@ -24,7 +25,8 @@ export class Draft {
       throw error
     }
     if (same(before, this.state)) return
-    if (!key || key !== this.past.at(-1)?.key) this.past.push({ state: before, key, lane: this.lane })
+    if (!key || key !== this.past.at(-1)?.key)
+      this.past.push({ state: before, key, lane: this.lane })
     if (this.past.length > 60) this.past.shift()
     if (lane === 'data') this.lane = lane
     this.future = []
@@ -47,6 +49,16 @@ export class Draft {
       (tx) => {
         for (const [table, obj] of this.state.extra) {
           ensure(!store.get(table, obj.id), 'Этот объект уже существует')
+          if (table === 'templates' && obj.kind === 'visualization') {
+            const owner = [merged, ...merged.blocks].find((o) =>
+              o.views.some((v) => v.shared === obj.id),
+            )
+            const visual = owner?.views.find((v) => v.shared === obj.id)
+            if (visual) {
+              tx.put(table, { ...sheet(visual.name, owner, visual, store.registry), id: obj.id })
+              continue
+            }
+          }
           tx.put(table, obj)
         }
         tx.put('nodes', merged)

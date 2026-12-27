@@ -79,7 +79,9 @@ try {
   assert.equal(n.blocks.length, 3)
   assert.equal(n.views[1].root.children[0].target, n.views[1].root.children[1].target)
   assert.notEqual(n.views[1].root.children[0].target, n.views[1].root.children[2].target)
-  console.log('✓ scratch node, custom block, dictionary, value, custom view, duplicate view vs data')
+  console.log(
+    '✓ scratch node, custom block, dictionary, value, custom view, duplicate view vs data',
+  )
   await btn(left, 'Создать узел').click()
   await menu('Из шаблона…')
   await menu('D&D · Герой')
@@ -93,31 +95,34 @@ try {
   await left.getByLabel('Имя', { exact: true }).fill('Лея')
   await save()
   await btn(left, '＋ Событие').click()
-  await left.getByLabel('Игровая дата').fill('0999-10-14')
+  await left.getByLabel('Игровое время').fill('Перед рассветом')
   await btn(left, '＋ Событие').click()
-  await left.getByLabel('Игровая дата').last().fill('0800-10-14')
+  await left.getByLabel('Игровое время').last().fill('Через час')
   await btn(left, 'Меню конструктора').click()
   await menu('Вид коллекции…')
   await menu('Хронология')
   await save()
-  assert.deepEqual(await left.locator('.timeline .eyebrow').allTextContents(), [
-    '0800-10-14',
-    '0999-10-14',
-    'Без даты',
-  ])
+  assert.deepEqual(
+    await left
+      .locator('.timeline .record textarea[aria-label="Игровое время"]')
+      .evaluateAll((xs) => xs.map((x) => x.value)),
+    ['Перед рассветом', 'Через час'],
+  )
   const exported = await download()
   assert.deepEqual(
     Object.values(exported.nodes)
       .find((n) => n.blocks[0].fields[0].value === 'Лея')
-      .blocks.filter((b) => b.kind === 'event')
-      .map((b) => b.fields[0].value),
-    ['0999-10-14', '0800-10-14'],
+      .blocks.find((b) => b.role === 'journal')
+      .records.map((b) => b.fields[0].value),
+    ['Перед рассветом', 'Через час'],
   )
-  console.log('✓ D&D template, invalid save keeps draft, event chronology preserves canonical order')
+  console.log(
+    '✓ D&D template, invalid save keeps draft, event chronology preserves canonical order',
+  )
   await upload({ version: 1 })
   await p
     .locator('#toast')
-    .getByText(/Ожидается/)
+    .getByText(/Ожидается|Неподдерживаемая/)
     .waitFor()
   assert.equal(await left.getByLabel('Сила', { exact: true }).inputValue(), '17')
   const pending = p.waitForEvent('load')
@@ -145,6 +150,51 @@ try {
   assert.equal(await left.getByLabel('Имя', { exact: true }).inputValue(), 'Новый NPC')
   assert.deepEqual(errors, [])
   console.log('✓ picker creation, tab draft recovery, cancel')
+  // Recreate a database written before foundation metadata existed.
+  await p.evaluate(async () => {
+    const { classicSeed } = await import('/core.mjs')
+    const data = classicSeed()
+    const req = indexedDB.open('nexus-foundation')
+    const db = await new Promise((res, rej) => {
+      req.onsuccess = () => res(req.result)
+      req.onerror = () => rej(req.error)
+    })
+    const tx = db.transaction([...db.objectStoreNames], 'readwrite')
+    for (const key of ['categories', 'domains', 'nodes', 'templates']) {
+      const table = tx.objectStore(key)
+      table.clear()
+      for (const item of Object.values(data[key])) table.put(item, item.id)
+    }
+    const { version, projectId, start } = data
+    tx.objectStore('meta').put({ version, projectId, start, journal: [] }, 'project')
+    await new Promise((res, rej) => {
+      tx.oncomplete = res
+      tx.onerror = () => rej(tx.error)
+    })
+    db.close()
+  })
+  await p.reload()
+  await left.locator('.record').waitFor()
+  assert.equal(await left.getByLabel('Игровое время').inputValue(), '0842-06-12')
+  assert.equal(await left.locator('.record .chip:not(.tray .chip)').count(), 3)
+  const migrated = await download()
+  assert.equal(migrated.foundation, 26)
+  const recordId = migrated.nodes[migrated.start[0]].blocks[3].records[0].id
+  await p.reload()
+  await left.locator('.record').waitFor()
+  assert.equal(await left.locator('.record').getAttribute('data-record'), recordId)
+  const invalid = structuredClone(migrated)
+  invalid.nodes[invalid.start[0]].blocks.push(invalid.nodes[invalid.start[1]].blocks[1])
+  await upload(invalid)
+  await p
+    .locator('#toast')
+    .getByText(/занята/)
+    .waitFor()
+  assert.equal(await left.locator('.record').getAttribute('data-record'), recordId)
+  assert.deepEqual(errors, [])
+  console.log(
+    '✓ IndexedDB upgrade and reload with all legacy links, invalid role import preserves project',
+  )
 } finally {
   await close()
 }
