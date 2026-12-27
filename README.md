@@ -6,7 +6,15 @@
 
 ## Запуск в Windows
 
-Распакуйте весь архив **GMS-Unified-26.1.0-Windows-x64.zip** в доступный для записи каталог. Запустите **GMS-Unified.exe**. Для работы с готовым приложением Node.js и установка зависимостей не требуются. Профиль GMSData создаётся рядом с EXE. Владелец получает этот архив отдельно от публичного репозитория. Внутри есть START.txt с маршрутом проверки.
+### Если нет готового ZIP
+
+[Скачать пакет для получения Portable](https://github.com/OleksGubanov/game-master-screen/archive/7ca38ef328ef4fd6d37fbc5e5104047e0e35a345.zip). Распакуйте исходники в новую папку. В корне дважды нажмите **GMS-Portable.cmd**. Можно [скачать только этот файл](https://github.com/OleksGubanov/game-master-screen/blob/7ca38ef328ef4fd6d37fbc5e5104047e0e35a345/GMS-Portable.cmd) кнопкой Download raw file и запустить его в доступной для записи папке.
+
+Программа сборки для Windows x64 загружает исходники проверенной версии, временный Node.js и зависимости. Нужен доступ к GitHub, nodejs.org и npm. Git и Node.js устанавливать не требуется. После проверки SHA-256 рядом с командным файлом появится **GMS-Unified-26.1.0-Windows-x64.zip**. [Проверка на Windows](https://github.com/OleksGubanov/game-master-screen/actions/runs/52165578244).
+
+### Если готовый ZIP уже есть
+
+Распакуйте весь архив **GMS-Unified-26.1.0-Windows-x64.zip** в доступный для записи каталог. Запустите **GMS-Unified.exe**. Для работы с готовым приложением Node.js и установка зависимостей не требуются. Профиль GMSData создаётся рядом с EXE. Внутри есть START.txt с маршрутом проверки.
 
 Для повторной сборки без Git можно [скачать исходники](https://github.com/OleksGubanov/game-master-screen/archive/refs/heads/experiment/unified-mvp.zip) и распаковать их в новую папку. Потребуются сеть и Node.js с npm. В CI использовался Node.js 22.22.0. В Windows доступна обёртка `evidence\Build-Portable.cmd`, которая запускает команды сборки и сверяет SHA-256. Обёртка добавлена после проверок и отдельно не тестировалась. Проверенные команды приведены ниже.
 
