@@ -109,7 +109,16 @@ export function openStore(data, options = {}) {
       if (options.permit && !options.permit(type, c, meta)) return false
       if (c.table !== 'nodes' || meta[spatial] || meta.redoOf || meta.undoOf) return true
       if (c.id === rootId) return false
-      if (!c.after) return type === 'scenario.undo' && canRemoveNode(store, c.id)
+      if (!c.after) {
+        if (type === 'scenario.delete')
+          return (
+            c.before.blocks.some((b) => b.defId === 'gms-scenario-v1') &&
+            store
+              .values('nodes')
+              .some((n) => n.id !== c.id && n.blocks.some((b) => b.defId === 'gms-scenario-v1'))
+          )
+        return type === 'scenario.undo' && canRemoveNode(store, c.id)
+      }
       return JSON.stringify(c.before && address(c.before)) === JSON.stringify(address(c.after))
     },
   })
@@ -123,6 +132,55 @@ export function canRemoveNode(store, id) {
     !Object.values(w.parties).some((p) => p.ids.includes(id)) &&
     !nodes(store).some((n) => address(n)?.owner === id)
   )
+}
+// Remove dependent spatial bindings in the same undo frame as the object.
+// Text mentions remain addressable as missing targets and can be relinked.
+export function deleteObject(s, id) {
+  object(s, id)
+  ensure(!nodes(s).some((n) => address(n)?.owner === id), 'Сначала переместите вложенные объекты')
+  s.transact(
+    'node.delete',
+    (tx) => {
+      if (!canRemoveNode(s, id)) {
+        const w = tx.edit('nodes', rootId).workspace
+        for (const map of Object.values(w.maps)) {
+          delete map.tokens[id]
+          for (const a of map.marks) if (a.link === id) delete a.link
+        }
+        for (const party of Object.values(w.parties)) {
+          party.ids = party.ids.filter((key) => key !== id)
+          if (!party.ids.length) delete w.parties[party.id]
+        }
+      }
+      tx.remove('nodes', id)
+    },
+    { [spatial]: true },
+  )
+}
+export function duplicateObject(s, id, mapId) {
+  const source = object(s, id)
+  const copy = fork(source)
+  byKey(identity(copy), 'name').value = nameOf(source) + ' · копия'
+  if (!mapId) s.dispatch('node.create', { node: copy })
+  else
+    change(s, 'map.duplicateToken', (w, tx) => {
+      const m = w.maps[mapId],
+        original = m.tokens[id],
+        p = address(source)
+      ensure(original && p?.zone === m.zone, 'Токен недоступен')
+      const step = Math.min(m.grid.size, m.width / 12, (m.width * m.ratio) / 12)
+      placeNode(tx, m, copy, { x: p.x + (p.x + step < m.x + m.width ? step : -step), y: p.y })
+      const refs = new Map(source.blocks.map((b, i) => [b.id, copy.blocks[i].id]))
+      const fields = styleOf(w, original).fields.map((ref) => {
+        const [block, key] = ref.split('/')
+        return (refs.get(block) || block) + '/' + key
+      })
+      Object.assign(m.tokens[copy.id], {
+        style: original.style,
+        override: { ...original.override, fields },
+      })
+    })
+  return copy.id
 }
 export function change(s, command, fn) {
   return s.transact(command, (tx) => fn(tx.edit('nodes', rootId).workspace, tx), {
@@ -220,7 +278,14 @@ export function publicField(n, t, ref) {
   const field = block && byKey(block, key)
   return !!field && !block.secret && !field.secret && !field.unknown && !field.links?.length
 }
-export function tokens(s, m, viewer = false, visible = () => true, imageFor = () => undefined) {
+export function tokens(
+  s,
+  m,
+  viewer = false,
+  visible = () => true,
+  imageFor = () => undefined,
+  motion,
+) {
   const w = state(s),
     out = []
   if (viewer && m.public !== true) return out
@@ -228,6 +293,9 @@ export function tokens(s, m, viewer = false, visible = () => true, imageFor = ()
     const n = object(s, t.id),
       p = address(n)
     if (p?.zone !== m.zone || (viewer && (n.secret || t.public !== true || !visible(p)))) continue
+    // Show interpolated positions only for tokens that are already visible.
+    const at = motion?.ids.includes(t.id) ? { x: p.x + motion.dx, y: p.y + motion.dy } : p
+    if (viewer && at !== p && !visible(at)) continue
     const style = styleOf(w, t),
       can = (ref) => !viewer || publicField(n, t, ref)
     const fields = []
@@ -245,8 +313,8 @@ export function tokens(s, m, viewer = false, visible = () => true, imageFor = ()
         : ''
     // A viewer gets primitive render properties only. No ID, references or templates.
     out.push({
-      x: p.x,
-      y: p.y,
+      x: at.x,
+      y: at.y,
       color: style.color,
       frame: style.frame,
       pulse: style.pulse ?? w.pulse,

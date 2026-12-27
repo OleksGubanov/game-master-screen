@@ -32,6 +32,7 @@ import { zoom } from './chrome.mjs'
 import { tagEditor } from './tag-editor.mjs'
 
 export const catalogs = {
+  materials: 'Материалы проекта',
   views: 'Виды карточек',
   nodes: 'Объекты проекта',
   templates: 'Шаблоны объектов и блоков',
@@ -73,6 +74,7 @@ export function resourceLibrary(d, kind = 'views') {
   if (external) el(head, 'strong', 'grow', 'Изображения хоста')
   else {
     const titles = {
+      materials: 'Материалы',
       views: 'Виды',
       nodes: 'Объекты',
       templates: 'Шаблоны',
@@ -90,6 +92,54 @@ export function resourceLibrary(d, kind = 'views') {
     compact.title = catalogs[kind]
   }
   if (!permanent) toolButton(head, 'close', 'Закрыть каталог', close)
+  if (kind === 'materials') {
+    const api = d.app.materials
+    const search = input(tools, local.query, 'Поиск материалов')
+    search.type = 'search'
+    btn(tools, 'Создать', api.menu, 'primary', 'Создать в библиотеке')
+    const labels = { node: 'Карточка', scene: 'Полотно', map: 'Карта', media: 'Медиа' }
+    const list = div(panel, 'material-list')
+    const render = () => {
+      const items = api
+        .list()
+        .filter((item) => normalize(item.name).includes(normalize(search.value)))
+      list.replaceChildren()
+      for (const item of items) {
+        const row = div(list, 'material-row')
+        const open = btn(
+          row,
+          '',
+          () => api.run(item, 'open'),
+          'material-open',
+          'Открыть · ' + item.name,
+        )
+        if (item.thumbnail) el(open, 'img').src = item.thumbnail
+        const title = div(open, 'material-name')
+        el(title, 'small', 'muted', item.kind === 'media' ? item.summary : labels[item.kind])
+        el(title, 'strong', '', item.name)
+        const actions = div(row, 'material-buttons')
+        const add = (label, key) =>
+          btn(actions, label, () => api.run(item, key), '', label + ' · ' + item.name)
+        add(item.kind === 'node' ? 'Изменить' : 'Переименовать', 'edit')
+        add('Копия', 'copy')
+        if (item.kind === 'node') add('На карту', 'place')
+        if (item.kind === 'media' && item.thumbnail) add('Создать карту', 'map')
+        add('К показу', 'prepare')
+        add('Удалить', 'delete')
+      }
+      count.textContent = 'Материалов · ' + items.length
+      if (!items.length) div(list, 'muted', 'Нет совпадений')
+    }
+    search.oninput = () => {
+      local.query = search.value
+      d.remember()
+      render()
+    }
+    d.refreshRecipients = null
+    state.cleanup = api.subscribe(render)
+    render()
+    return
+  }
   let listReady = false
   if (permanent && kind !== 'definitions') {
     const recipient = select(
@@ -131,6 +181,7 @@ export function resourceLibrary(d, kind = 'views') {
   const create = {
     nodes: (a) => {
       const dock = target()
+      if (!dock && d.app.materials) return d.app.materials.create('node')
       if (!dock) return standaloneCreate(a)
       close()
       dock.create(dock.header)

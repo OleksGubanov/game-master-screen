@@ -41,11 +41,13 @@ export function openActions(d, client, p) {
       n = object(s, id)
     const edit = (fn) => updateTokens(s, m.id, ids, fn)
     const locked = ids.every((id) => m.tokens[id].locked),
-      shown = ids.every((id) => m.tokens[id].public)
+      shown = ids.every((id) => m.tokens[id].public && !object(s, id).secret)
     title = ids.length === 1 ? nameOf(n) : 'Объекты · ' + ids.length
     actions = [
       ['Открыть карточку', 'BookOpen', () => d.host.card(id)],
       ['Свойства выбора', 'Settings2', () => d.section('objects')],
+      ['Настроить токен', 'Settings2', () => d.section('style')],
+      ['Дублировать токен', 'Copy', () => d.duplicateToken(id)],
       [
         locked ? 'Снять фиксацию' : 'Закрепить на месте',
         locked ? 'Unlock' : 'Lock',
@@ -57,10 +59,7 @@ export function openActions(d, client, p) {
       [
         shown ? 'Скрыть токены от игроков' : 'Разрешить показ токенов',
         shown ? 'EyeOff' : 'Eye',
-        () =>
-          edit((t) => {
-            t.public = !shown
-          }),
+        () => d.visibility(ids, !shown),
       ],
     ]
     if (ids.length === 1)
@@ -122,7 +121,8 @@ export function openActions(d, client, p) {
     actions = [['Свойства перехода', 'DoorOpen', () => d.section('travel')]]
   } else {
     title = 'Карта'
-    const inside = p.x >= m.x && p.x <= m.x + m.width && p.y >= m.y && p.y <= m.y + m.width * m.ratio
+    const inside =
+      p.x >= m.x && p.x <= m.x + m.width && p.y >= m.y && p.y <= m.y + m.width * m.ratio
     actions = [
       ...(inside
         ? [
@@ -153,6 +153,7 @@ export function openActions(d, client, p) {
           }),
       ],
       ['Карта и сетка', 'Settings2', () => d.section('maps')],
+      ['Подготовить показ карты', 'Monitor', () => d.host.prepare(m.id)],
       ['Вписать карту', 'Maximize2', () => d.fit()],
     ]
   }

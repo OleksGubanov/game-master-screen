@@ -1,4 +1,4 @@
-import { ensure, uid, state, address } from './world.mjs'
+import { ensure, uid, state, address, object, nameOf, duplicateObject } from './world.mjs'
 import { edit, transform, zoom, camera } from './space.mjs'
 import { draw, surface } from './render.mjs'
 import { bind } from './gestures.mjs'
@@ -160,6 +160,63 @@ export class MapDock {
     this.host.files[key] = url
     this.host.media.set(key, img)
     return { key, img }
+  }
+  duplicateToken(id) {
+    this.v.selection = [duplicateObject(this.s, id, this.map.id)]
+    this.section('objects')
+  }
+  async visibility(ids, on) {
+    const secrets = ids.filter((id) => on && object(this.s, id).secret)
+    if (secrets.length) {
+      const map = this.map
+      const agreed = await new Promise((resolve) => {
+        const box = el(document.body, 'dialog', 'mw-ask')
+        const body = el(box, 'div')
+        el(
+          body,
+          'p',
+          '',
+          'Снять пометку «Только для мастера»? ' +
+            secrets.map((id) => nameOf(object(this.s, id))).join(', '),
+        )
+        el(
+          body,
+          'p',
+          '',
+          'Игроки увидят токены и разрешённые поля. Токены на других картах останутся скрытыми.',
+        )
+        const line = row(body)
+        button(line, 'Отмена', null, () => box.close(), 'Отмена')
+        button(
+          line,
+          'Открыть и показать',
+          null,
+          () => box.close('yes'),
+          'Открыть и показать',
+          'primary',
+        )
+        box.onclose = () => {
+          box.remove()
+          resolve(box.returnValue === 'yes')
+        }
+        box.showModal()
+      })
+      if (this.disposed) return
+      if (!agreed) return this.refresh(false)
+      ensure(map === this.map, 'Карта изменилась. Повторите выбор.')
+    }
+    this.edit('visibility', (m, w, tx) => {
+      for (const id of ids) {
+        const n = object(this.s, id)
+        ensure(m.tokens[id] && address(n)?.zone === m.zone, 'Токен недоступен')
+        if (on && n.secret) {
+          tx.edit('nodes', id).secret = false
+          for (const other of Object.values(w.maps))
+            if (other.tokens[id]) other.tokens[id].public = false
+        }
+        m.tokens[id].public = on
+      }
+    })
   }
   removeMark() {
     this.edit('removeMark', (m) => {

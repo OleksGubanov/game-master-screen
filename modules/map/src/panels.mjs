@@ -59,6 +59,13 @@ const tool = (d, p, key, label, symbol) =>
   action(p, label, symbol, () => d.tool(key), d.v.tool === key ? 'on' : '')
 function maps(d, p) {
   const m = d.map
+  if (d.host.materials) {
+    const line = row(p)
+    const item = { id: m.id, kind: 'map', name: m.title }
+    action(line, 'Новая карта', 'Plus', () => d.host.materials.create('map'))
+    button(line, 'Дублировать карту', 'Copy', () => d.host.materials.run(item, 'copy'))
+    button(line, 'Удалить карту', 'Trash2', () => d.host.materials.run(item, 'delete'))
+  }
   section(p, 'Сетка')
   const grid = (k, x) => d.edit('grid', (map) => (map.grid[k] = x))
   check(p, 'Видна мастеру', m.grid.show, (x) => grid('show', x))
@@ -136,6 +143,7 @@ function roster(d, p) {
     const id = t.id,
       n = object(d.s, id),
       f = d.map.tokens[id],
+      shown = f.public && !n.secret,
       active = ids.includes(id)
     const line = row(p, 'mw-person' + (active ? ' chosen' : ''))
     const b = button(
@@ -158,11 +166,11 @@ function roster(d, p) {
     button(line, 'Фокус · ' + nameOf(n), 'Crosshair', () => d.focus(t))
     button(
       line,
-      (f.public ? 'Скрыть · ' : 'Показать · ') + nameOf(n),
-      f.public ? 'Eye' : 'EyeOff',
-      () => updateTokens(d.s, d.map.id, [id], (q) => (q.public = !q.public)),
+      (shown ? 'Скрыть · ' : 'Показать · ') + nameOf(n),
+      shown ? 'Eye' : 'EyeOff',
+      () => d.visibility([id], !shown),
       '',
-      f.public ? '' : 'muted',
+      shown ? '' : 'muted',
     )
   }
   if (!list.length) hint(p, 'Добавьте узел или перенесите сюда существующий.')
@@ -254,9 +262,10 @@ function objects(d, p) {
     check(
       p,
       'Токены видны игрокам',
-      ids.every((i) => m.tokens[i].public),
-      (x) => sel((t) => (t.public = x)),
+      ids.every((i) => m.tokens[i].public && !object(d.s, i).secret),
+      (x) => d.visibility(ids, x),
     )
+    if (ids.length === 1) action(p, 'Дублировать токен', 'Copy', () => d.duplicateToken(id))
     action(p, 'Снять с карты', 'X', () => sel((t, m) => delete m.tokens[t.id]))
   }
   section(p, 'Размещение')
@@ -369,7 +378,7 @@ function style(d, p) {
   const missing = value.fields.filter((k) => !availableFields.some(([key]) => key === k))
   if (missing.length) hint(p, 'Нет компонента · ' + missing.length + '. Привязка сохранена.')
   section(p, 'Разрешено игрокам')
-  check(p, 'Токен', first.public, (x) => apply((t) => (t.public = x)))
+  check(p, 'Токен', first.public && !object(d.s, id).secret, (x) => d.visibility(ids, x))
   check(p, 'Изображение', first.portrait, (x) => apply((t) => (t.portrait = x)))
   for (const [key, label] of availableFields.filter(
     ([k]) => k === 'identification/name' || current.fields.includes(k),

@@ -15,6 +15,7 @@ import {
   relationsOf,
   nameOf,
 } from '../modules/object-cards/core.mjs'
+import { addMap, duplicateMap, deleteMap, edit } from '../modules/map/src/space.mjs'
 import { localImages } from '../modules/object-cards/src/identity.mjs'
 import { spatialContents } from '../modules/object-cards/src/workspace.mjs'
 import {
@@ -31,7 +32,14 @@ import {
   nodes,
   ui,
 } from '../modules/map/src/index.mjs'
-import { selectable, newNode, canRemoveNode } from '../modules/map/src/world.mjs'
+import {
+  state,
+  selectable,
+  newNode,
+  canRemoveNode,
+  deleteObject,
+  duplicateObject,
+} from '../modules/map/src/world.mjs'
 import {
   scenarioWorld,
   scenarioContent,
@@ -259,7 +267,137 @@ async function boot() {
     canRemove: (id) => canRemoveNode(store, id) && !hasDraft(id),
     navigate,
   })
+  function importFile(asMap = false) {
+    const input = el('input')
+    input.type = 'file'
+    input.accept = 'image/png,image/jpeg,image/webp' + (asMap ? '' : ',video/mp4,video/webm')
+    input.onchange = () =>
+      attempt(async () => {
+        const file = input.files[0]
+        if (!file) return
+        const id = await providers.import(file)
+        if (asMap) return mapFromImage(id, file.name)
+        prepare({ kind: 'media', id })
+      })
+    input.click()
+  }
+  function mapFromImage(id, name) {
+    const img = media.get(id)
+    ensure(img, 'Для карты нужно изображение')
+    openMap(
+      addMap(
+        store,
+        name.replace(/\.[^.]*$/, '') || 'Карта',
+        id,
+        img.naturalHeight / img.naturalWidth,
+      ),
+    )
+  }
+  async function createMaterial(kind) {
+    if (kind === 'media' || kind === 'background') return importFile(kind === 'background')
+    const label = { node: 'Имя объекта', scene: 'Название полотна', map: 'Название карты' }
+    const name = await ui.ask(label[kind])
+    if (!name) return
+    if (kind === 'scene') return navigate({ kind, id: world.create(name) })
+    if (kind === 'map') return openMap(addMap(store, name, null, 0.625))
+    const n = newNode(name)
+    n.secret = true
+    store.dispatch('node.create', { node: n })
+    card(n.id, 'editor')
+  }
+  function prepare({ kind, id }) {
+    const key = { node: 'card', media: 'file', map: 'map', scene: 'scene' }[kind] + '-' + id
+    ensure(providers.sources.items.has(key), 'Источник недоступен')
+    find(controlId)
+    module.prepare(key)
+    notice('Материал готовится к показу. Проверьте доступ и предпросмотр в пульте игроков.')
+  }
+  function place(id) {
+    const d = maps.get(find(typeId))
+    d.existing = id
+    d.v.section = 'objects'
+    d.tool('place')
+    d.canvas.focus()
+    notice('Укажите место для токена на карте «' + d.map.title + '».')
+  }
+  function removeMaterial(item) {
+    const { kind, id, name } = item
+    const subject = store.get('nodes', id)
+    const map = state(store).maps[id]
+    const d = dialog('Удалить «' + name + '»?')
+    const effects = {
+      node: 'Объект и его токены будут удалены. Ссылки в тексте можно будет переназначить.',
+      scene: 'Полотно и его текст будут удалены. Связанные объекты останутся в проекте.',
+      map: 'Переходы на эту карту будут удалены. Объекты и файл фона останутся в проекте.',
+      media: 'Файл будет удалён из проекта. Сохраните копию проекта, если он ещё нужен.',
+    }
+    d.append(el('p', 'muted', effects[kind]))
+    command(d, 'Удалить', 'trash', () => {
+      ensure(world.resolve({ kind, target: id })?.name === name, 'Материал уже изменён')
+      if (kind === 'media') return providers.remove(id)
+      if (kind === 'map') {
+        ensure(state(store).maps[id] === map, 'Карта уже изменена')
+        ensure(
+          !Object.values(workspace.contexts).some((v) => v.draft?.map === id),
+          'Сначала примените или отмените черновик карты',
+        )
+        deleteMap(store, id)
+        return
+      }
+      ensure(store.get('nodes', id) === subject, 'Материал уже изменён')
+      if (kind === 'scene') return world.remove(id)
+      ensure(!hasDraft(id), 'Сначала примените или отмените черновик карточки')
+      deleteObject(store, id)
+    })
+    d.append(button('Отмена', 'x', () => d.close(), 'Отмена'))
+  }
+  const materials = {
+    list: () => world.list(),
+    subscribe: (fn) => world.subscribe(fn),
+    create: createMaterial,
+    menu() {
+      const d = dialog('Создать материал')
+      for (const [kind, name, glyph] of [
+        ['node', 'Карточка объекта', 'card'],
+        ['scene', 'Полотно сценария', 'text'],
+        ['map', 'Пустая карта', 'map'],
+        ['background', 'Карта из файла', 'image'],
+        ['media', 'Изображение или видео', 'upload'],
+      ])
+        command(d, name, glyph, () => createMaterial(kind))
+    },
+    async run(item, action) {
+      const { id, kind, name } = item
+      if (action === 'prepare') return prepare(item)
+      if (action === 'place') return place(id)
+      if (action === 'map') return mapFromImage(id, name)
+      if (action === 'delete') return removeMaterial(item)
+      if (action === 'edit') {
+        if (kind === 'node') return card(id, 'editor')
+        const title = await ui.ask('Название материала', name)
+        if (!title || title === name) return
+        ensure(world.resolve({ kind, target: id })?.name === name, 'Материал уже изменён')
+        if (kind === 'media') return providers.rename(id, title)
+        if (kind === 'map')
+          return edit(store, id, 'title', (m) => {
+            m.title = title
+          })
+        return world.update(id, { name: title }, { name })
+      }
+      if (action === 'copy') {
+        if (kind === 'map') return openMap(duplicateMap(store, id))
+        if (kind === 'node') {
+          ensure(!hasDraft(id), 'Примените черновик перед копированием')
+          return card(duplicateObject(store, id), 'editor')
+        }
+        if (kind === 'scene') return navigate({ kind, id: world.duplicate(id) })
+        return prepare({ kind, id: await providers.duplicate(id) })
+      }
+      return navigate(item)
+    },
+  }
   const scenario = scenarioContent({
+    materials,
     world,
     changed,
     contextFor: (id) => (data.scenario[id] ??= initialContext(data.first)),
@@ -277,6 +415,7 @@ async function boot() {
     },
   }
   const cardHost = {
+    materials,
     workspace: 'unified',
     docks: [],
     tools: contentRegistry(),
@@ -304,7 +443,12 @@ async function boot() {
     host: cardHost,
     initial: ({ areaId, typeId: kind }) => {
       const target = nextTarget || workspace.cards[areaId]?.target || first()
-      return { target, view: view(target), dockId: kind.split('.').at(-1) + '-' + areaId }
+      return {
+        target,
+        view: view(target),
+        mode: kind === 'gms.cards.library' ? 'materials' : undefined,
+        dockId: kind.split('.').at(-1) + '-' + areaId,
+      }
     },
   })
   const native = cardsBridge.contents.map((entry) => ({
@@ -339,6 +483,7 @@ async function boot() {
     notice,
   })
   const mapHost = {
+    materials,
     store,
     media,
     files,
@@ -346,6 +491,7 @@ async function boot() {
     card,
     source: {
       mode: 'follow',
+      motion: providers.motion,
       update: (d) => providers.follow(d),
       clear: () => module.director.curtain(),
     },
@@ -446,15 +592,19 @@ async function boot() {
   const contents = [scenarioEntry, mapEntry, ...native, ...module.contents]
   const off = store.subscribe(null, (event) => {
     changed()
+    if (!store.get('nodes', data.first)) {
+      data.first = world.list().find((item) => item.kind === 'scene').id
+    }
     if (event.targetIds.includes(rootId)) library.update()
     if (!cards.size || !first()) return
     for (const api of cards.values())
       if (
-        !api.captureState().target &&
+        !store.get('nodes', api.captureState().target) &&
         core.layout.areas.some((a) => a.content === cardId && cards.get(a.id) === api)
       ) {
         queueMicrotask(() => {
-          if (!api.captureState().target && first()) attempt(() => card(first()))
+          if (!store.get('nodes', api.captureState().target) && first())
+            attempt(() => card(first()))
         })
         break
       }
@@ -520,14 +670,8 @@ async function boot() {
       ensure(backup, 'Резерв пока пуст')
       await replace(backup.data)
     })
-    command(d, 'Создать объект', 'card', async () => {
-      const name = await ui.ask('Имя объекта')
-      if (!name?.trim()) return
-      const n = newNode(name)
-      n.secret = true
-      store.dispatch('node.create', { node: n })
-      card(n.id)
-    })
+    command(d, 'Создать объект', 'card', () => createMaterial('node'))
+    command(d, 'Создать материал', 'plus', materials.menu)
   }
   function docksMenu() {
     const d = dialog('Доки')
@@ -576,6 +720,8 @@ async function boot() {
   bar.append(
     brand,
     button('Проект', 'layers', projectMenu, 'Проект'),
+    button('Библиотека', 'card', () => attempt(() => find('gms.cards.library')), 'Библиотека'),
+    button('Создать материал', 'plus', materials.menu),
     button('Доки', 'panel', docksMenu, 'Доки'),
     button('Отменить · Ctrl+Z', 'undo', () => attempt(() => travel())),
     button('Вернуть · Ctrl+Y', 'redo', () => attempt(() => travel(true))),
@@ -674,6 +820,7 @@ async function boot() {
       world,
       providers,
       library,
+      materials,
       module,
       cards,
       cardHost,

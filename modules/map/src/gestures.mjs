@@ -13,6 +13,7 @@ export function bind(d) {
     return d.transform().world({ x: e.clientX - box.left, y: e.clientY - box.top })
   }
   function release() {
+    if (d.drag) d.host.source.motion?.(drag.m, null)
     drag = null
     d.gesturing = false
     d.dragLight = null
@@ -148,7 +149,11 @@ export function bind(d) {
         else {
           const id = d.existing
           const old = address(object(d.s, id))
-          if (old && old.zone !== m.zone && !confirm('Перенести объект из текущего места в эту зону?'))
+          if (
+            old &&
+            old.zone !== m.zone &&
+            !confirm('Перенести объект из текущего места в эту зону?')
+          )
             return
           move(d.s, m.id, [id], to, { confirmed: true, place: true })
           v.selection = [id]
@@ -247,13 +252,20 @@ export function bind(d) {
           : { ...lamp, range: Math.max(0.1, Math.min(1e5, distance(lamp, p))) }
       if (performance.now() - (drag.lastLight || 0) > 80) {
         const light = v.draft?.light || d.zone.light
-        d.dragLight = { ...light, lamps: light.lamps.map((l) => (l.id === lamp.id ? d.movingLamp : l)) }
+        d.dragLight = {
+          ...light,
+          lamps: light.lamps.map((l) => (l.id === lamp.id ? d.movingLamp : l)),
+        }
         drag.lastLight = performance.now()
       }
     } else if (drag.type === 'token') {
       const a = drag.expected[0],
         q = snap(drag.m.grid, { x: a.x + dx, y: a.y + dy })
       d.drag = { ids: drag.ids, dx: q.x - a.x, dy: q.y - a.y, q }
+      if (!drag.lastFrame || performance.now() - drag.lastFrame > 50) {
+        drag.lastFrame = performance.now()
+        d.host.source.motion?.(drag.m, d.drag)
+      }
     } else if (drag.type === 'annotation') {
       d.stroke = {
         ...drag.mark,
@@ -313,7 +325,15 @@ export function bind(d) {
               m,
             )
           else {
-            const a = { id: uid(), layer: v.layer, kind, points, color: v.ink, public: false, text: '' }
+            const a = {
+              id: uid(),
+              layer: v.layer,
+              kind,
+              points,
+              color: v.ink,
+              public: false,
+              text: '',
+            }
             if (stroke.diameter) a.diameter = stroke.diameter
             d.mark = a.id
             edit(d.s, m.id, 'draw', (map) => map.marks.push(a), m)

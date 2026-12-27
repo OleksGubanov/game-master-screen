@@ -100,9 +100,13 @@ export class Panels {
     this.popup(create ? 'Новое полотно' : 'Название полотна', anchor, form, field)
     field.select()
   }
-  linkPanel(anchor) {
+  linkPanel(anchor, createOnly = false) {
     const { editor, world } = this
     if (!editor) return
+    if (createOnly && linkRange(editor).ref) {
+      const end = linkRange(editor).selection.to
+      editor.commands.setTextSelection(end)
+    }
     const { ref, text, selection } = linkRange(editor)
     const doc = editor.state.doc
     const range = () => {
@@ -145,6 +149,10 @@ export class Panels {
           e.preventDefault()
           create.click()
         }
+      }
+      if (createOnly) {
+        body.append(field, create)
+        return this.popup('Новый узел', anchor, body, field)
       }
       body.append(field, create, el('div', 'sc-subtitle', 'Выбрать существующий объект'))
       const search = input('Поиск цели', '', 'Найти в библиотеке')
@@ -205,6 +213,31 @@ export class Panels {
           'Отношения',
         )
         body.append(edges)
+        if (this.writable)
+          body.append(
+            button(
+              'Свойства узла',
+              'Pencil',
+              () => {
+                const name = input('Имя узла', item.name)
+                const summary = input('Описание узла', item.summary)
+                const form = this.form(
+                  () => {
+                    const changes = {}
+                    if (name.value !== item.name) changes.name = name.value
+                    if (summary.value !== item.summary) changes.summary = summary.value
+                    if (Object.keys(changes).length) world.update(item.id, changes, item)
+                    this.close()
+                  },
+                  'Применить свойства',
+                  label('Имя', name),
+                  label('Описание', summary),
+                )
+                this.popup('Свойства узла', anchor, form, name)
+              },
+              'Свойства узла',
+            ),
+          )
       }
     } else body.append(el('div', 'sc-help', 'Цель недоступна. Выберите другую или уберите ссылку.'))
     if (!this.writable) {

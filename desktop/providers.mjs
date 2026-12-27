@@ -71,6 +71,7 @@ export async function providers({
     a = data.assets,
     fingerprints = new Map(),
     followers = new Map()
+  let motion
   const epoch = (id) => a.epochs[id] || 0
   const current = (id) => state(store).maps[id.slice(4)]
   const masterCamera = (id) => {
@@ -160,13 +161,14 @@ export async function providers({
         m.title,
         {
           check,
-          read: (l, size) =>
+          read: (l, size, preview) =>
             mapProjection(
               {
                 MapSource,
                 store,
                 media,
                 map: m.id,
+                motion: !preview && motion?.map === current(id) ? motion.drag : null,
                 current: () => current(id),
                 master: () => masterCamera(id),
               },
@@ -256,7 +258,12 @@ export async function providers({
             'map',
             () =>
               ui.attempt(() => {
-                const map = addMap(store, name, key, img.naturalHeight / img.naturalWidth)
+                const map = addMap(
+                  store,
+                  a.names[key] || name,
+                  key,
+                  img.naturalHeight / img.naturalWidth,
+                )
                 d.close()
                 openMap(map)
               }),
@@ -314,9 +321,61 @@ export async function providers({
       const c = dock.cam
       dock.setCamera({ x: c.x + x, y: c.y + y, zoom: Math.max(0.15, Math.min(24, c.zoom * k)) })
     },
+    motion(map, drag) {
+      if (drag && (!map.public || !drag.ids.some((id) => map.tokens[id]?.public))) return
+      if (!drag && motion?.map !== map) return
+      motion = drag ? { map, drag } : null
+      if (state(store).maps[map.id] === map) sources.notify('map-' + map.id)
+    },
     follow(dock) {
       followers.set(dock.map.id, dock)
       sources.notify('map-' + dock.map.id)
+    },
+    rename(key, name) {
+      const item = sources.items.get('file-' + key)
+      ensure(item, 'Файл недоступен')
+      item.name = a.names[key] = name
+      changed()
+      library.update()
+      refresh()
+    },
+    async duplicate(key) {
+      const name = a.names[key] + ' · копия'
+      if (media.has(key)) return registerImage(name, files[key], media.get(key)).key
+      const id = uid(),
+        url = a.videos[key]
+      ensure(url, 'Файл недоступен')
+      await videoSource(id, url, name)
+      a.videos[id] = url
+      a.names[id] = name
+      changed()
+      library.update()
+      refresh()
+      return id
+    },
+    remove(key) {
+      const id = 'file-' + key
+      const w = state(store)
+      const uses = (m) =>
+        m.image === key ||
+        m.terrain.source === key ||
+        Object.values(m.tokens).some((t) => t.override.image === key)
+      ensure(
+        !Object.values(w.maps).some(uses) &&
+          !Object.values(w.styles).some((t) => t.image === key) &&
+          !Object.values(workspace.contexts).some((v) => v.draft?.terrain.source === key),
+        'Файл используется картой или токеном. Сначала замените его в редакторе.',
+      )
+      invalidate(id)
+      sources.items.delete(id)
+      media.delete(key)
+      delete files[key]
+      delete a.videos[key]
+      delete a.names[key]
+      delete a.grants[id]
+      changed()
+      library.update()
+      refresh()
     },
     async import(file) {
       if (file.type.startsWith('image/')) {

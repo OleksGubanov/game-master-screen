@@ -114,7 +114,7 @@ export const dockSizes = Object.freeze({
 export function registerObjectCards(workspace, factory) {
   return registerCards(workspace, factory, [
     { ...Viewer, id: 'workspace', label: 'Карточки', initialMode: 'viewer' },
-    { id: 'library', label: 'Библиотека карточек', initialMode: 'views' },
+    { id: 'library', label: 'Библиотека', initialMode: 'views' },
     { id: 'classification', label: 'Классификация', initialMode: 'Граф' },
   ])
 }

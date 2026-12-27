@@ -124,6 +124,7 @@ kbd {
   color: #babdc4;
 }
 #notice {
+  pointer-events: none;
   position: fixed;
   bottom: 44px;
   left: 50%;
@@ -302,3 +303,38 @@ body {
   .output-actions { flex-wrap: wrap; }
   .output-actions svg { display: none; }
 }
+
+.dock .object-tools,
+.dock .material-buttons {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.dock :is(.object-tools, .material-buttons) button {
+  font-size: 12px;
+  padding: 4px 7px;
+  min-height: 26px;
+  height: auto;
+}
+.dock .material-list { flex: 1; overflow: auto; padding: 4px 10px; }
+.dock .material-row { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.dock .material-open {
+  display: flex;
+  text-align: left;
+  justify-content: flex-start;
+  align-items: center;
+  width: 100%;
+  padding: 5px;
+  background: transparent;
+  gap: 8px;
+  height: auto;
+}
+.material-open img { width: 48px; height: 40px; object-fit: cover; border-radius: 4px; }
+.material-name { min-width: 0; display: grid; gap: 4px; }
+.material-name strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#workspace .pw-control { container-type: size; }
+.pw-control .monitor { max-height: max(90px, calc(100cqh - 198px)); }
+.pw-control .prepared canvas { position: absolute; inset: 0; }
+.pw-control .devices button.warn { color: var(--gold); border-color: var(--gold); }

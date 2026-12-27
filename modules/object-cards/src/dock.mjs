@@ -427,6 +427,8 @@ export class Dock {
         notice('Черновик сохраняется только в памяти')
       }
     } else this.drafts.removeItem(this.draftStorageKey)
+    const apply = this.header?.querySelector('[aria-label="Применить изменения карточки"]')
+    if (apply) apply.disabled = !dirty
     if (!this.editing || !this.saveButton) return
     this.saveButton.disabled = !dirty
     this.saveButton.classList.toggle('dirty', dirty)
@@ -473,6 +475,7 @@ export class Dock {
         },
         (title) => {
           const n = template ? instantiate(template, title.value.trim()) : node(title.value.trim())
+          if (this.app.materials) n.secret = true
           if (tagId && !directTags(n).includes(tagId)) directTags(n).push(tagId)
           this.store.dispatch('node.create', { node: n })
           this.design = false
@@ -559,6 +562,30 @@ export class Dock {
       }
     }
     header(this, n, owner, v)
+    if (this.app.materials && !this.player && !this.store.readOnly && !this.design) {
+      const controls = div(this.header, 'object-tools')
+      btn(controls, '+ Создать', () => this.app.materials.create('node'), '', 'Создать карточку')
+      if (n) {
+        const item = { id: n.id, name: nameOf(n), kind: 'node' }
+        if (this.editing) {
+          btn(controls, 'Применить', () => this.save(), 'primary', 'Применить изменения карточки')
+          btn(controls, 'К виду', () => this.setMode('viewer'), '', 'Просмотр карточки')
+        } else
+          btn(controls, 'Изменить', () => this.setMode('editor'), 'primary', 'Изменить карточку')
+        const command = (label, action) =>
+          btn(
+            controls,
+            label,
+            () => this.app.materials.run(item, action),
+            '',
+            label + ' · ' + item.name,
+          )
+        command('На карту', 'place')
+        command('К показу', 'prepare')
+        command('Копия', 'copy')
+        command('Удалить', 'delete')
+      }
+    }
     if (this.mode === 'editor') {
       if (n && this.editing)
         btn(
@@ -597,6 +624,11 @@ export class Dock {
               [
                 'Удалить узел',
                 () => {
+                  if (this.app.materials)
+                    return this.app.materials.run(
+                      { kind: 'node', id: n.id, name: nameOf(n) },
+                      'delete',
+                    )
                   if (confirm('Удалить узел, включая черновик? Ссылки сохранятся.')) {
                     this.store.transact('node.delete', (tx) => tx.remove('nodes', n.id))
                     this.draft = null
@@ -614,7 +646,9 @@ export class Dock {
       div(this.body, 'empty', 'Источник не выбран или недоступен.')
       btn(this.body, 'Выбрать объект', (_, a) => this.pick(a))
       if (!this.player && !this.store.readOnly)
-        btn(this.body, 'Создать объект', (_, a) => this.create(a))
+        btn(this.body, 'Создать объект', (_, a) =>
+          this.app.materials ? this.app.materials.create('node') : this.create(a),
+        )
     } else if (this.content === 'journal') {
       const events = objectHistory(this.store.journal, n.id)
       const search = input(this.body, this.journalQuery, 'Поиск изменений')

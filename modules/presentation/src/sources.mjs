@@ -15,7 +15,11 @@ export function raster(input, limit = 1920, format = 'image/png') {
 export function permittedMap(store, m, media) {
   return m?.public === true && [m.image, m.terrain.source].every((key) => !key || media.has(key))
 }
-export function mapProjection({ MapSource, store, media, map, master, current }, layer, size) {
+export function mapProjection(
+  { MapSource, store, media, map, master, current, motion },
+  layer,
+  size,
+) {
   if (!permittedMap(store, current(), media)) throw Error('Доступ к карте закрыт')
   let result
   const k = Math.min(1, 3840 / size.width, 2160 / size.height)
@@ -25,7 +29,14 @@ export function mapProjection({ MapSource, store, media, map, master, current },
     if (frame.pixels) result = frame.pixels
   })
   try {
-    renderer.start(map, layer.mode, () => (layer.mode === 'follow' ? master() : layer.camera), w, h)
+    renderer.start(
+      map,
+      layer.mode,
+      () => (layer.mode === 'follow' ? master() : layer.camera),
+      w,
+      h,
+      motion,
+    )
     if (!result) throw Error('Показ карты закрыт')
     const c = document.createElement('canvas')
     c.width = w
@@ -94,7 +105,7 @@ export class Sources {
       const video = preview ? item.poster : this.playing.get(id)
       return { type: 'image', value: raster(video, 960, 'image/jpeg') }
     }
-    const value = await item.read(layer, size)
+    const value = await item.read(layer, size, preview)
     if (!this.allowed(layer)) throw Error('Доступ отозван')
     return { type: item.type === 'text' || item.type === 'card' ? 'text' : 'image', value }
   }

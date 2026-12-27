@@ -62,7 +62,7 @@ export class MapSource {
   get mode() {
     return this.#current?.mode
   }
-  start(id, mode, readCamera, width = 960, height = 540) {
+  start(id, mode, readCamera, width = 960, height = 540, motion) {
     const m = state(this.store).maps[id]
     ensure(m?.public === true, 'Разрешите показ этой карты')
     ensure(['fit', 'follow', 'free', 'fixed', 'snapshot'].includes(mode), 'Неизвестная камера')
@@ -71,6 +71,7 @@ export class MapSource {
       id,
       mode,
       readCamera,
+      motion,
       c: { ...readCamera() },
       width,
       height,
@@ -120,7 +121,7 @@ export class MapSource {
       const cameraValue = q.mode === 'fit' ? camera(m) : q.mode === 'follow' ? q.readCamera() : q.c
       if (!cameraValue) return this.clear()
       const g = canvas(width, height).getContext('2d')
-      draw(g, width, height, this.store, m, cameraValue, this.media, q.layer)
+      draw(g, width, height, this.store, m, cameraValue, this.media, q.layer, null, 0, q.motion)
       const pixels = g.getImageData(0, 0, width, height)
       seal(pixels, m, cameraValue, q.layer)
       q.ready = true

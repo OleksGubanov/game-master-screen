@@ -252,7 +252,7 @@ function drawToken(g, v, t, selected, time) {
   if (v.fields.length) tag(g, v.fields.join(' · '), 0, -r - 12, v.color)
   g.restore()
 }
-export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0) {
+export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0, motion) {
   const viewer = !ui,
     t = transform(m, c, w, h)
   g.save()
@@ -334,7 +334,7 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0) {
     const p = t.screen(gate.point)
     tag(g, '◇ ' + gate.title, p.x, p.y, '#ffdb93')
   }
-  const pieces = tokens(s, m, viewer, layer.canSee, (key) => media.get(key))
+  const pieces = tokens(s, m, viewer, layer.canSee, (key) => media.get(key), motion)
   const plot = () => {
     for (const v of pieces) {
       if (ui?.drag?.ids?.includes(v.id)) {
@@ -440,7 +440,13 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0) {
       g.moveTo(p.x, p.y)
       g.lineTo(q.x, q.y)
       g.stroke()
-      tag(g, distance(...ui.measure).toFixed(2) + ' м', (p.x + q.x) / 2, (p.y + q.y) / 2 - 13, '#ffdb93')
+      tag(
+        g,
+        distance(...ui.measure).toFixed(2) + ' м',
+        (p.x + q.x) / 2,
+        (p.y + q.y) / 2 - 13,
+        '#ffdb93',
+      )
     }
   }
   g.restore()

@@ -239,7 +239,25 @@ export function unpack(input) {
     saved.journal.every((item) => item.projectId === saved.world.projectId),
     'Чужой журнал',
   )
-  const store = openStore(saved.world, { journal: saved.journal })
+  const store = openStore(saved.world, {
+    journal: saved.journal,
+    permit(type, c, meta) {
+      if (c.id === rootId && (meta.undoOf || meta.redoOf)) {
+        const w = c.after.workspace
+        const exists = (id) => !id || Object.hasOwn(saved.files, id)
+        ensure(
+          Object.values(w.maps).every(
+            (m) =>
+              exists(m.image) &&
+              exists(m.terrain.source) &&
+              Object.values(m.tokens).every((t) => exists(t.override.image)),
+          ) && Object.values(w.styles).every((t) => exists(t.image)),
+          'Файл карты был удалён',
+        )
+      }
+      return true
+    },
+  })
   validate(store, saved.files)
   for (const ctx of Object.values(saved.workspace.contexts)) {
     if (ctx.draft) {

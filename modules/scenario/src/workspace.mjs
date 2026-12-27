@@ -17,10 +17,11 @@ import {
 } from './document.mjs'
 
 export class Workspace extends Panels {
-  constructor(container, { world, context, changed = () => {}, cover = false }) {
+  constructor(container, { world, materials, context, changed = () => {}, cover = false }) {
     super()
     this.context = context ?? initialContext(world.list().find((i) => i.kind === 'scene')?.id)
     this.world = world
+    this.materials = materials
     this.changed = changed
     this.cover = cover
     this.sessions = new Map()
@@ -181,6 +182,19 @@ export class Workspace extends Panels {
       heading.append(
         button('Переименовать полотно', 'Pencil', (e) => this.namePanel(e.currentTarget, false)),
       )
+    if (this.writable && this.materials) {
+      const item = () => this.world.resolve({ kind: 'scene', target: id })
+      for (const [label, symbol, action] of [
+        ['Дублировать полотно', 'Copy', 'copy'],
+        ['Подготовить показ полотна', 'Eye', 'prepare'],
+        ['Удалить полотно', 'Trash2', 'delete'],
+      ])
+        heading.append(
+          button(label, symbol, () =>
+            this.materials.run(item(), action).catch((e) => this.notify(e.message, true)),
+          ),
+        )
+    }
     const header = el(
       'div',
       'sc-banner' + (this.cover === true || this.cover === id ? ' sc-illustrated' : ''),
@@ -284,7 +298,10 @@ export class Workspace extends Panels {
       format('blockquote', 'Цитата', 'TextQuote', 'toggleBlockquote'),
       div(),
     )
-    const controls = el('div', 'sc-edit', tools, link, add)
+    const create = button('Создать узел сценария', 'UserRoundPlus', (e) =>
+      this.linkPanel(e.currentTarget, true),
+    )
+    const controls = el('div', 'sc-edit', tools, link, create, add)
     controls.hidden = !this.writable
     this.searchButton = button('Найти · Ctrl+F', 'Search', () => this.find())
     const read = this.context.mode === 'read'
@@ -500,6 +517,10 @@ export class Workspace extends Panels {
     }
     filter.oninput = update
     update()
+    if (this.materials)
+      this.tools.append(
+        button('Создать материал в сценарии', 'Plus', this.materials.menu, 'Создать материал'),
+      )
     this.tools.append(
       filter,
       el(

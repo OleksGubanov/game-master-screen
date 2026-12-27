@@ -15,13 +15,34 @@ import {
 } from './world.mjs'
 export function addMap(s, title, image, ratio, zoneId) {
   const zone = zoneId ? state(s).zones[zoneId] : newZone(title)
-  ensure(zone && title.trim() && ratio > 0 && Number.isFinite(ratio), 'Проверьте карту и зону')
+  ensure(
+    zone && title.trim() && ratio >= 0.02 && ratio <= 50,
+    'Проверьте карту, зону и пропорции изображения',
+  )
   const m = newMap(title, zone.id, image, ratio)
   change(s, 'map.add', (w) => {
     w.zones[zone.id] = zone
     w.maps[m.id] = m
   })
   return m.id
+}
+export function duplicateMap(s, id) {
+  const map = structuredClone(state(s).maps[id])
+  map.id = uid()
+  map.title += ' · копия'
+  map.public = false
+  for (const t of Object.values(map.tokens)) t.public = false
+  change(s, 'map.duplicate', (w) => {
+    w.maps[map.id] = map
+  })
+  return map.id
+}
+export function deleteMap(s, id) {
+  change(s, 'map.delete', (w) => {
+    ensure(w.maps[id] && Object.keys(w.maps).length > 1, 'В проекте должна остаться одна карта')
+    delete w.maps[id]
+    for (const m of Object.values(w.maps)) m.gates = m.gates.filter((g) => g.to !== id)
+  })
 }
 export function edit(s, map, key, fn, expected) {
   ensure(!expected || state(s).maps[map] === expected, 'Карта уже изменилась. Повторите действие')
@@ -42,7 +63,10 @@ export function locate(s, id) {
   }
 }
 function group(ids) {
-  ensure(ids.length && new Set(ids).size === ids.length && ids.every(validId), 'Проверьте состав группы')
+  ensure(
+    ids.length && new Set(ids).size === ids.length && ids.every(validId),
+    'Проверьте состав группы',
+  )
 }
 export function contain(s, id, owner, kind = 'container') {
   ensure(['container', 'equipment'].includes(kind), 'Неизвестный вид вложения')
@@ -54,7 +78,13 @@ export function contain(s, id, owner, kind = 'container') {
     identity(tx.edit('nodes', id)).location = { owner, kind }
   })
 }
-export function move(s, from, ids, target, { expected, gate, confirmed = false, place = false } = {}) {
+export function move(
+  s,
+  from,
+  ids,
+  target,
+  { expected, gate, confirmed = false, place = false } = {},
+) {
   group(ids)
   const source = state(s).maps[from]
   const portal = gate && source.gates.find((g) => g.id === gate)

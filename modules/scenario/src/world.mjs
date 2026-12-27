@@ -1,7 +1,8 @@
 import {
   block,
   field,
-  byKey, isResource,
+  byKey,
+  isResource,
   identity,
   definition,
   node,
@@ -123,13 +124,33 @@ export function scenarioWorld(
     )
     return n.id
   }
+  function duplicate(id) {
+    const doc = structuredClone(read(id))
+    visit(doc, (n) => {
+      if (n.type === 'piece' || n.type === 'mention') n.attrs.id = uid()
+    })
+    return create(nameOf(available(id)) + ' · копия', doc)
+  }
+  function remove(id) {
+    requireWrite(id, 'scenario.delete')
+    read(id)
+    ensure(list().filter((i) => i.kind === 'scene').length > 1, 'Оставьте хотя бы одно полотно')
+    store.transact('scenario.delete', (tx) => tx.remove('nodes', id), meta)
+  }
   function inspect(n) {
     return {
       id: n.id,
       kind: content(n) ? 'scene' : 'node',
       name: nameOf(n),
       summary: summary(n).value,
-      resources:n.blocks.filter(isResource).map(b=>({block:b.id,label:b.label,value:byKey(b,'hp').value,max:byKey(b,'max').value})),
+      resources: n.blocks
+        .filter(isResource)
+        .map((b) => ({
+          block: b.id,
+          label: b.label,
+          value: byKey(b, 'hp').value,
+          max: byKey(b, 'max').value,
+        })),
     }
   }
   function list() {
@@ -234,6 +255,8 @@ export function scenarioWorld(
   }
   return {
     create,
+    duplicate,
+    remove,
     read,
     resolve,
     list,
