@@ -284,6 +284,16 @@ export function installCommands(registry) {
           f.unknown = true
           return
         }
+        if (f.type === 'text' && (f.links || a.links)) {
+          ensure(
+            Object.hasOwn(a, 'beforeLinks') &&
+              JSON.stringify(a.beforeLinks ?? []) === JSON.stringify(f.links ?? []),
+            'Проверьте ссылки перед заменой текста',
+          )
+          ensure(Array.isArray(a.links), 'Передайте ссылки вместе с текстом')
+          if (a.links.length) f.links = structuredClone(a.links)
+          else delete f.links
+        }
         f.value = structuredClone(a.value)
         delete f.unknown
       },

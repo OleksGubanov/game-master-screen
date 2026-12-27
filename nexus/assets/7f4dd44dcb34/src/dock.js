@@ -171,6 +171,7 @@ export class Dock {
     })
     this.root.addEventListener('focusin', () => this.activate())
     this.header = div(this.root, 'dockhead')
+    this.header.cardsOwner = this
     this.body = div(this.root, 'body')
     this.footer = div(this.root, 'palette')
     this.root.style.setProperty('--ui-scale', Math.min(1.4, Math.max(0.85, host.uiScale ?? 1)))
@@ -272,6 +273,36 @@ export class Dock {
       ...this.store.values('domains'),
       ...(this.draft?.state.extra ?? []).filter(([t]) => t === 'domains').map(([, x]) => x),
     ]
+  }
+  openReference(id, view) {
+    if (!guardInline(this)) return
+    ensure(this.store.resolve(id, this.allowed), 'Узел недоступен')
+    const trail = (this.referenceTrail ??= [])
+    const { target, content, design, preview, blockId, viewOrigin, shared, view: oldView } = this
+    if (target && (target !== id || view !== oldView || content !== 'viewer'))
+      trail.push({
+        target,
+        content,
+        design,
+        preview,
+        blockId,
+        viewOrigin,
+        shared,
+        view: oldView,
+      })
+    if (trail.length > 32) trail.shift()
+    this.open(id, view, 'viewer')
+  }
+  returnFromReference() {
+    if (!guardInline(this)) return
+    while (this.referenceTrail?.length) {
+      const last = this.referenceTrail.pop()
+      if (!this.store.resolve(last.target, this.allowed)) continue
+      Object.assign(this, last)
+      this.render()
+      return
+    }
+    this.render()
   }
   open(id, view, content = this.content) {
     if (!guardInline(this)) return
@@ -506,7 +537,9 @@ export class Dock {
           const source = this.store.resolve(this.viewOrigin, this.allowed)
           const local = source?.views.find((x) => x.id === this.view)
           if (local) {
-            v = project(sheet(local.name, source, local, this.store.registry), n, { id: local.id })
+            v = project(sheet(local.name, source, local, this.store.registry), n, {
+              id: local.id,
+            })
             delete v.shared
           }
         }

@@ -7,18 +7,20 @@ const layouts = {
   pair: 'Две карточки',
   single: 'Один док',
   stack: 'Библиотека и теги',
+  organize: 'Каталоги рядом',
   narrow: 'Узкая колонка',
 }
 const type = (name) => 'gms.cards.' + name
 
 function initialLayout(mode) {
   const layout = single(1280, 800, 'first')
-  layout.areas[0].content = type('workspace')
+  layout.areas[0].content = type(mode === 'organize' ? 'library' : 'workspace')
   const core = new DockCore(layout)
   function split(id, newId, side, content, at) {
     const result = core.execute({ type: 'split', id, newId, side, at, content: type(content) })
     if (!result.ok) throw Error(result.reason)
   }
+  if (mode === 'organize') split('first', 'tags', 'right', 'classification', 630)
   if (mode === 'pair') split('first', 'second', 'right', 'workspace')
   if (mode === 'narrow') split('first', 'second', 'right', 'workspace', 942)
   if (mode === 'stack') {
@@ -35,6 +37,7 @@ export function spatialHost(app, top, main) {
   main.className = 'spatial-host'
   const { store } = app
   const vessel = store.get('nodes', 'demo-vessel')
+  const requested = new URLSearchParams(location.search).get('layout')
   const choices = Object.entries(layouts)
   if (vessel) choices.splice(1, 0, ['vessel', 'Судно · три ресурса'])
   app.assets = sampleAssets(store)
@@ -50,6 +53,7 @@ export function spatialHost(app, top, main) {
       notice('Не удалось записать раскладку')
     }
   })
+  if (choices.some(([key]) => key === requested)) saved.mode = requested
   const selector = select(top, choices, saved.mode ?? 'pair', show, 'Раскладка SpatialDock')
   selector.className = 'scenario'
   function run(command) {
@@ -103,6 +107,11 @@ export function spatialHost(app, top, main) {
       selector.value = saved.mode
       return notice('Завершите ввод перед сменой раскладки')
     }
+    if (renderer && requested && location.protocol !== 'file:') {
+      const url = new URL(location.href)
+      url.searchParams.delete('layout')
+      history.replaceState(null, '', url)
+    }
     if (renderer) {
       save()
       unsubscribe()
@@ -126,10 +135,14 @@ export function spatialHost(app, top, main) {
           (v) => v.shared === (mode === 'vessel' ? 'ship-parts' : 'battle'),
         )
         return {
+          ...(mode === 'organize' &&
+            typeId === type('classification') && { graphScope: 'project' }),
           dockId: 'sd-' + areaId + '-' + typeId.split('.').at(-1),
           target: target?.id,
           view: example?.id ?? target?.views[0]?.id,
-          ...(typeId === type('workspace') && { mode: areaId === 'first' ? 'editor' : 'viewer' }),
+          ...(typeId === type('workspace') && {
+            mode: areaId === 'first' ? 'editor' : 'viewer',
+          }),
         }
       },
     })
