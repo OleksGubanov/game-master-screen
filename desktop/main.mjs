@@ -243,6 +243,11 @@ function boot() {
   ipcMain.on('black', (e) => {
     if (gm(e)) blackout()
   })
+  ipcMain.on('reload-project', (e) => {
+    if (!gm(e)) return
+    disconnect()
+    master.webContents.reload()
+  })
   ipcMain.on('disconnect', (e) => {
     if (gm(e)) disconnect()
   })

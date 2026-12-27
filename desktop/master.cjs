@@ -1,5 +1,6 @@
 const { ipcRenderer: ipc, contextBridge } = require('electron')
 contextBridge.exposeInMainWorld('presentationHost', {
+  reloadProject: () => ipc.send('reload-project'),
   list: () => ipc.invoke('displays'),
   connect: (id) => ipc.send('connect', id),
   disconnect: () => ipc.send('disconnect'),

@@ -92,7 +92,7 @@ async function boot() {
             attempt(async () => {
               await openProject(backup.data)
               await save(db, backup.data, record.revision, false)
-              location.reload()
+              host.reloadProject()
             }),
           'Восстановить резерв',
         ),
@@ -427,19 +427,23 @@ async function boot() {
   }
   async function replace(raw) {
     const incoming = await openProject(raw)
-    if (
-      !confirm(
-        'Заменить активный проект? Текущий проект останется в резерве до следующего сохранения.',
+    const agreed = await new Promise(resolve => {
+      const box = dialog('Заменить активный проект?')
+      box.append(
+        el('p','muted','Показ будет отключён. Текущая запись останется в резерве до следующего сохранения.'),
+        button('Заменить проект','check',()=>box.close('replace'),'Заменить проект','accent'),
+        button('Отмена','x',()=>box.close(),'Отмена'),
       )
-    )
-      return
+      box.addEventListener('close',()=>resolve(box.returnValue==='replace'),{once:true})
+    })
+    if (!agreed) return
     document.body.inert = true
     try {
       module.director.curtain()
       host.disconnect()
       await io.replace(incoming.data)
       leaving = true
-      location.reload()
+      host.reloadProject()
     } catch (e) {
       document.body.inert = false
       throw e

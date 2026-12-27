@@ -346,12 +346,13 @@ try {
   await button('Показать').click()
   await status('В эфире')
   await go(()=>gmsTest.io.flush())
-  page.once('dialog',dialog=>dialog.accept())
-  const nav=page.waitForEvent('load',{timeout:12000})
-  await go(()=>gmsTest.replace(gmsTest.blank())).catch(e=>{
-    if(!/context was destroyed|frame was detached/i.test(e.message))throw e
-  })
-  await nav
+  console.log('U13 Crash, close, black reconnect; switching project')
+  await button('Проект').click()
+  await button('Новый проект').click()
+  await Promise.all([
+    page.waitForEvent('load',{timeout:15000}),
+    button('Заменить проект').click(),
+  ])
   await page.waitForFunction(()=>!!window.gmsTest)
   await status('Окно не подключено')
   assert.equal(app.windows().length,1)
