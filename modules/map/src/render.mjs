@@ -1,0 +1,298 @@
+import { state, tokens } from './world.mjs'
+import { lattice, transform, distance } from './space.mjs'
+import { cell, index, raster, illumination, sources, visible } from './terrain.mjs'
+export function canvas(w, h) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  return c
+}
+export function surface(m, light, hour, media, overlay = false) {
+  const { width, height } = raster({ ...m, terrain: { edits: [] } })
+  let source
+  if (m.terrain.source) {
+    const g = canvas(width, height).getContext('2d')
+    g.drawImage(media.get(m.terrain.source), 0, 0, width, height)
+    source = g.getImageData(0, 0, width, height).data.filter((_, i) => i % 4 === 0)
+  }
+  const r = raster(m, source),
+    mask = canvas(width, height),
+    shade = canvas(width, height)
+  const fg = mask.getContext('2d'),
+    bg = shade.getContext('2d')
+  const fog = fg.createImageData(width, height),
+    field = bg.createImageData(width, height)
+  const src = sources(r, light, hour)
+  const covered = new Uint8Array(width * height)
+  for (let i = 0; i < r.z.length; i++) {
+    const p = cell(r, i),
+      j = i * 4
+    if (!visible(r, m.fog, p)) {
+      covered[i] = 1
+      fog.data.set([12, 16, 26, 255], j)
+    }
+    if (overlay) {
+      const f = Math.min(1, Math.max(0, 0.15 + (r.z[i] / m.terrain.range) * 0.85))
+      field.data.set([255 * f, 225 * (1 - Math.abs(2 * f - 1)), 240 * (1 - f), 148], j)
+    } else if (light.enabled) {
+      const a = illumination(r, i, src)
+      for (let k = 0; k < 3; k++) field.data[j + k] = 255 * Math.pow(a[k], 1 / 2.2)
+      field.data[j + 3] = 255
+    }
+  }
+  fg.putImageData(fog, 0, 0)
+  bg.putImageData(field, 0, 0)
+  return {
+    r,
+    shade,
+    mask,
+    covered,
+    overlay,
+    lit: light.enabled,
+    canSee: (p) => covered[index(r, p)] === 0,
+  }
+}
+function mesh(g, m, t, w, h) {
+  const grid = m.grid,
+    d = grid.size,
+    { r, offsets, w: dx, h: dy } = lattice(grid)
+  if (d * t.k < 7) return
+  const start = t.world({ x: 0, y: 0 }),
+    end = t.world({ x: w, y: h })
+  g.beginPath()
+  for (const [i, j] of offsets) {
+    const x0 = grid.x + i + Math.floor((start.x - grid.x - i) / dx) * dx
+    const y0 = grid.y + j + Math.floor((start.y - grid.y - j) / dy) * dy
+    for (let x = x0; x <= end.x + dx; x += dx)
+      for (let y = y0; y <= end.y + dy; y += dy) {
+        if (grid.type === 'square') g.rect(x - d / 2, y - d / 2, d, d)
+        else {
+          for (let k = 0; k < 6; k++) {
+            const a = (k * Math.PI) / 3 + (grid.type === 'pointy' ? Math.PI / 6 : 0)
+            g[k ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * Math.sin(a))
+          }
+          g.closePath()
+        }
+      }
+  }
+  g.strokeStyle = '#eef4ff52'
+  g.lineWidth = 1 / t.k
+  g.stroke()
+}
+function path(g, kind, ps) {
+  const a = ps[0],
+    b = ps.at(-1)
+  g.beginPath()
+  if (kind === 'rect') g.rect(a.x, a.y, b.x - a.x, b.y - a.y)
+  else if (kind === 'ellipse')
+    g.ellipse(
+      (a.x + b.x) / 2,
+      (a.y + b.y) / 2,
+      Math.abs(b.x - a.x) / 2,
+      Math.abs(b.y - a.y) / 2,
+      0,
+      0,
+      Math.PI * 2,
+    )
+  else {
+    g.moveTo(a.x, a.y)
+    for (const p of ps) g.lineTo(p.x, p.y)
+  }
+}
+function drawMark(g, a, t, selected) {
+  const p = a.points[0]
+  g.save()
+  g.strokeStyle = g.fillStyle = a.color
+  g.lineWidth = Math.max(0.08, 2 / t.k)
+  g.lineJoin = g.lineCap = 'round'
+  if (a.kind === 'text') {
+    g.font = 'bold ' + Math.max(13 / t.k, 0.55) + 'px system-ui'
+    g.shadowColor = '#000'
+    g.shadowBlur = 4
+    g.fillText(a.text, p.x, p.y)
+  } else {
+    path(g, a.kind, a.points)
+    g.stroke()
+  }
+  if (selected) {
+    g.fillStyle = 'white'
+    for (const q of [p, a.points.at(-1)]) g.fillRect(q.x - 4 / t.k, q.y - 4 / t.k, 8 / t.k, 8 / t.k)
+  }
+  g.restore()
+}
+function tag(g, text, x, y, color = '#f2f5f9') {
+  g.font = '600 12px system-ui'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  const label = text.slice(0, 38),
+    width = g.measureText(label).width + 14
+  g.fillStyle = '#0a1019ee'
+  g.beginPath()
+  g.roundRect(x - width / 2, y - 10, width, 21, 5)
+  g.fill()
+  g.fillStyle = color
+  g.fillText(label, x, y + 0.5)
+}
+export const radius = (t) => Math.min(55, Math.max(13, t.k * 0.79))
+function drawToken(g, v, t, selected, time) {
+  const { x, y } = t.screen(v),
+    r = radius(t)
+  g.save()
+  g.translate(x, y)
+  if (v.pulse > 0) {
+    const f = (time * v.pulse) % 1
+    g.globalAlpha = 0.76 * (1 - f)
+    g.strokeStyle = v.color
+    g.lineWidth = 3
+    g.beginPath()
+    g.arc(0, 0, r + 3 + f * 14, 0, Math.PI * 2)
+    g.stroke()
+    g.globalAlpha = 1
+  }
+  g.shadowBlur = 10
+  g.shadowColor = '#000c'
+  g.shadowOffsetY = 3
+  g.beginPath()
+  if (v.frame === 'diamond') {
+    g.moveTo(0, -r * 1.15)
+    g.lineTo(r * 1.15, 0)
+    g.lineTo(0, r * 1.15)
+    g.lineTo(-r * 1.15, 0)
+    g.closePath()
+  } else if (v.frame === 'square') g.roundRect(-r, -r, 2 * r, 2 * r, 5)
+  else g.arc(0, 0, r, 0, Math.PI * 2)
+  g.fillStyle = '#141c28'
+  g.fill()
+  g.shadowBlur = 0
+  g.shadowOffsetY = 0
+  if (selected) {
+    g.lineWidth = 8
+    g.strokeStyle = 'white'
+    g.stroke()
+  }
+  g.strokeStyle = '#09101c'
+  g.lineWidth = 5
+  g.stroke()
+  g.save()
+  g.clip()
+  if (v.portrait) g.drawImage(v.portrait, -r, -r, 2 * r, 2 * r)
+  else {
+    g.fillStyle = v.color + '36'
+    g.fill()
+    g.fillStyle = v.color
+    g.font = 'bold ' + Math.floor(r) + 'px system-ui'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(v.name?.[0]?.toUpperCase() || '•', 0, 0)
+  }
+  g.restore()
+  g.strokeStyle = v.color
+  g.lineWidth = 2.8
+  g.stroke()
+  if (v.name) tag(g, (v.locked ? '◆ ' : '') + v.name, 0, r + 15)
+  if (v.fields.length) tag(g, v.fields.join(' · '), 0, -r - 12, v.color)
+  g.restore()
+}
+export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0) {
+  const viewer = !ui,
+    t = transform(m, c, w, h)
+  g.save()
+  g.fillStyle = '#0b1017'
+  g.fillRect(0, 0, w, h)
+  if (viewer && !m.public) {
+    g.restore()
+    return
+  }
+  const rect = [m.x, m.y, m.width, m.width * m.ratio]
+  const world = () => {
+    g.translate(t.ox, t.oy)
+    g.scale(t.k, t.k)
+  }
+  g.save()
+  world()
+  g.beginPath()
+  g.rect(...rect)
+  g.clip()
+  g.fillStyle = '#222d39'
+  g.fillRect(...rect)
+  if (m.image) g.drawImage(media.get(m.image), ...rect)
+  if (layer.lit || layer.overlay) {
+    g.globalCompositeOperation = layer.overlay ? 'source-over' : 'multiply'
+    g.drawImage(layer.shade, ...rect)
+    g.globalCompositeOperation = 'source-over'
+  }
+  if (viewer ? m.grid.public : m.grid.show) mesh(g, m, t, w, h)
+  for (const l of m.layers) {
+    if (!l.show || (viewer && !l.public)) continue
+    for (const a of m.marks) {
+      if (a.layer !== l.id || (viewer && !a.public)) continue
+      drawMark(g, a, t, ui?.mark === a.id)
+    }
+  }
+  g.restore()
+  const a = t.screen(m),
+    width = m.width * t.k,
+    height = m.width * m.ratio * t.k
+  g.save()
+  g.beginPath()
+  g.rect(a.x, a.y, width, height)
+  g.clip()
+  for (const gate of m.gates) {
+    if (viewer && !(gate.public && gate.discovered && layer.canSee(gate.point))) continue
+    const p = t.screen(gate.point)
+    tag(g, '◇ ' + gate.title, p.x, p.y, '#ffdb93')
+  }
+  const pieces = tokens(s, m, viewer, layer.canSee, (key) => media.get(key))
+  const plot = () => {
+    for (const v of pieces) {
+      if (ui?.drag?.ids?.includes(v.id)) {
+        v.x += ui.drag.dx
+        v.y += ui.drag.dy
+      }
+      drawToken(g, v, t, ui?.selection.includes(v.id), time)
+    }
+  }
+  if (viewer) plot()
+  // Composite the opaque mask LAST. The recipient never sees the original
+  // bitmap, off-screen annotations, backing pixels, DOM, source or asset IDs.
+  g.globalAlpha = viewer ? 1 : 0.68
+  g.imageSmoothingEnabled = false
+  g.drawImage(layer.mask, a.x, a.y, width, height)
+  g.globalAlpha = 1
+  if (ui) {
+    plot()
+    if (ui.lamps)
+      for (const l of ui.lamps) {
+        const p = t.screen(l)
+        g.strokeStyle = l.color
+        g.lineWidth = 2
+        g.beginPath()
+        g.arc(p.x, p.y, 7, 0, Math.PI * 2)
+        g.stroke()
+      }
+    if (ui.stroke) {
+      const st = ui.stroke
+      g.save()
+      world()
+      path(g, st.kind, st.points)
+      g.strokeStyle = st.color || '#ffbd65'
+      g.globalAlpha = 0.78
+      g.lineCap = g.lineJoin = 'round'
+      g.lineWidth = st.kind === 'brush' && st.radius ? st.radius * 2 : 2 / t.k
+      g.stroke()
+      g.restore()
+    }
+    if (ui.measure) {
+      const [p, q] = ui.measure.map(t.screen)
+      g.strokeStyle = '#ffce73'
+      g.lineWidth = 2
+      g.beginPath()
+      g.moveTo(p.x, p.y)
+      g.lineTo(q.x, q.y)
+      g.stroke()
+      tag(g, distance(...ui.measure).toFixed(2) + ' м', (p.x + q.x) / 2, (p.y + q.y) / 2 - 13, '#ffdb93')
+    }
+  }
+  g.restore()
+  g.restore()
+}

@@ -45,3 +45,19 @@ test('real Cards Store • same ID and resource, definition rename, safe values,
   assert.throws(() => s.transact('field', (tx) => delete identity(tx.edit('nodes', id)).location))
   assert.deepEqual(s.snapshot(), before)
 })
+test('Explicit binding uses one definition and independent component IDs, undo removes both binding and value', async () => {
+  const { useResource } = await import('../src/world.mjs')
+  const s = project(),
+    key = Object.keys(state(s).maps)[0]
+  const a = create(s, key, { x: 1, y: 1 }),
+    b = create(s, key, { x: 2, y: 1 })
+  const id = addResource(s, [a], 'Ловкость', 6, key)
+  adjustResource(s, a, id, -2)
+  useResource(s, [b], id, key)
+  const values = () => tokens(s, state(s).maps[key]).map((t) => t.fields)
+  assert.deepEqual(values(), [['4'], ['6']])
+  s.undo()
+  assert.deepEqual(values(), [['4'], []])
+  s.redo()
+  assert.deepEqual(values(), [['4'], ['6']])
+})

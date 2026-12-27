@@ -1,0 +1,74 @@
+[
+  {
+    "id": "cards.core",
+    "owner": "gms.object-cards",
+    "pin": "cards",
+    "entry": "core.mjs",
+    "consumers": ["world.mjs", "host.mjs"],
+    "symbols": ["Store", "resource", "contentRegistry"],
+    "test": "slice.test.mjs"
+  },
+  {
+    "id": "cards.workspace",
+    "owner": "gms.object-cards",
+    "pin": "cards",
+    "entry": "src/workspace.mjs",
+    "consumers": ["host.mjs"],
+    "symbols": ["spatialContents"],
+    "test": "browser.mjs"
+  },
+  {
+    "id": "spatialdock.layout",
+    "owner": "SpatialDock",
+    "pin": "dock",
+    "entry": "dist/{core,renderer}/index.js",
+    "consumers": ["host.mjs"],
+    "symbols": ["DockCore", "DockRenderer"],
+    "test": "browser.mjs"
+  },
+  {
+    "id": "gms.map.workspace",
+    "owner": "gms.map",
+    "version": 1,
+    "entry": "index.mjs",
+    "consumers": ["host.mjs"],
+    "symbols": ["MapDock", "typeId"],
+    "test": "browser.mjs"
+  },
+  {
+    "id": "map.tokens.read",
+    "owner": "gms.map",
+    "version": 1,
+    "entry": "world.mjs",
+    "consumers": ["render.mjs", "panels.mjs", "gestures.mjs"],
+    "symbols": ["tokens"],
+    "test": "visibility.test.mjs"
+  },
+  {
+    "id": "map.public.frame",
+    "owner": "gms.map",
+    "version": 1,
+    "entry": "presentation.mjs",
+    "consumers": ["host.mjs", "recipient.mjs"],
+    "symbols": ["MapSource", "consumer"],
+    "test": "recipient.mjs"
+  },
+  {
+    "id": "map.project",
+    "owner": "gms.map",
+    "version": 2,
+    "entry": "archive.mjs",
+    "consumers": ["host.mjs"],
+    "symbols": ["pack", "unpack"],
+    "test": "archive.test.mjs"
+  },
+  {
+    "id": "map.spatial",
+    "owner": "gms.map",
+    "version": 1,
+    "entry": "space.mjs",
+    "consumers": ["panels.mjs", "gestures.mjs"],
+    "symbols": ["move", "contain", "party", "convert"],
+    "test": "space.test.mjs"
+  }
+]

@@ -14,7 +14,8 @@
     "start": "node scripts/serve.mjs",
     "browser": "node scripts/browser.mjs",
     "portable": "node scripts/portable.mjs",
-    "verify": "npm test && npm run build && npm run browser"
+    "verify": "npm run test:contracts && npm test && npm run build && npm run browser",
+    "test:contracts": "node scripts/contracts.mjs"
   },
   "devDependencies": {
     "@electron/get": "3.1.0",

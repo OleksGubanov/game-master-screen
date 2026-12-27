@@ -1,0 +1,35 @@
+{
+  "module": "gms.map",
+  "requires": {
+    "cards.core": "26.6.0",
+    "cards.workspace": "26.6.0",
+    "spatialdock.layout": "26.8.4"
+  },
+  "consumers": {
+    "world.mjs": [
+      "cards.core"
+    ],
+    "host.mjs": [
+      "cards.core",
+      "cards.workspace",
+      "spatialdock.layout",
+      "gms.map.workspace",
+      "map.public.frame",
+      "map.project"
+    ],
+    "render.mjs": [
+      "map.tokens.read"
+    ],
+    "panels.mjs": [
+      "map.tokens.read",
+      "map.spatial"
+    ],
+    "gestures.mjs": [
+      "map.tokens.read",
+      "map.spatial"
+    ],
+    "recipient.mjs": [
+      "map.public.frame"
+    ]
+  }
+}

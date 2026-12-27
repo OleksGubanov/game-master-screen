@@ -8,6 +8,7 @@ import {
   identity,
   resource,
   add,
+  fork,
   isResource,
   byKey,
   validId,
@@ -129,21 +130,31 @@ export function create(s, map, p, label, meter) {
   change(s, 'map.create', (w, tx) => placeNode(tx, w.maps[map], n, p))
   return n.id
 }
-export function addResource(s, ids, title, max) {
+export function addResource(s, ids, title, max, mapId) {
   ensure(title.trim() && max > 0 && Number.isFinite(max), 'Укажите имя и предел')
   const r = resource(title, uid(), { initial: max }, max)
-  s.transact(
-    'map.addResource',
-    (tx) => {
-      for (const id of ids) {
-        object(s, id)
-        const b = resource(title, r.role, { initial: max }, max)
-        b.defId = r.defId
-        add(tx.edit('nodes', id), b)
+  return attachResource(s, ids, r, mapId)
+}
+export function useResource(s, ids, definitionId, mapId) {
+  const def = s.get('definitions', definitionId)
+  ensure(isResource(def?.schema), 'Определение ресурса недоступно')
+  return attachResource(s, ids, def.schema, mapId)
+}
+function attachResource(s, ids, r, mapId) {
+  change(s, 'map.addResource', (w, tx) => {
+    ensure(ids.length && new Set(ids).size === ids.length, 'Выберите объекты')
+    for (const id of ids) {
+      object(s, id)
+      const b = fork(r)
+      add(tx.edit('nodes', id), b)
+      if (mapId) {
+        const m = w.maps[mapId],
+          t = m.tokens[id]
+        ensure(t && address(object(s, id))?.zone === m.zone, 'Токен недоступен')
+        t.override.fields = [...styleOf(w, t).fields, b.defId + '/hp']
       }
-    },
-    { origin: 'map' },
-  )
+    }
+  })
   return r.defId
 }
 export function adjustResource(s, id, defId, delta) {
@@ -155,17 +166,25 @@ export function adjustResource(s, id, defId, delta) {
     { origin: 'map' },
   )
 }
-export function fieldValue(n, ref) {
+export function fieldValue(n, ref, store) {
   const [def, key] = ref.split('/')
   const block = n.blocks.find((b) => b.defId === def)
   const f = block && byKey(block, key)
   if (!f) return
   if (['number', 'integer', 'date', 'text', 'boolean'].includes(f.type)) return f.value
+  if (['term', 'multi'].includes(f.type) && store) {
+    const domain = store.get('domains', f.domain)
+    const values = f.type === 'multi' ? f.value : [f.value]
+    return values
+      .map((id) => domain?.values.find((v) => v.id === id)?.label)
+      .filter(Boolean)
+      .join(', ')
+  }
 }
 export function styleOf(w, t) {
   return { ...w.styles[t.style], ...t.override }
 }
-export function tokens(s, m, viewer = false, visible = () => true) {
+export function tokens(s, m, viewer = false, visible = () => true, imageFor = () => undefined) {
   const w = state(s),
     out = []
   if (viewer && m.public !== true) return out
@@ -178,7 +197,7 @@ export function tokens(s, m, viewer = false, visible = () => true) {
     const fields = []
     for (const ref of style.fields) {
       if (!can(ref)) continue
-      const v = fieldValue(n, ref)
+      const v = fieldValue(n, ref, s)
       if (v === undefined || (style.nonzero && !v)) continue
       fields.push(typeof v === 'boolean' ? (v ? 'Да' : 'Нет') : String(v))
     }
@@ -192,6 +211,7 @@ export function tokens(s, m, viewer = false, visible = () => true) {
       pulse: style.pulse ?? w.pulse,
       name,
       fields,
+      portrait: (!viewer || t.portrait === true) && style.image ? imageFor(style.image) : undefined,
       ...(!viewer ? { id: t.id, locked: t.locked } : {}),
     })
   }

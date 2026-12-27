@@ -125,9 +125,9 @@ const context = z.object({
   ink: color.optional(),
   note: txt.optional(),
   height: num.optional(),
-  mode: txt.optional(),
-  form: txt.optional(),
-  draft: z.object({ map: id, base: txt.or(z.string()), light: lighting, terrain }).optional(),
+  mode: z.enum(['set', 'add', 'reset']).optional(),
+  form: z.enum(['brush', 'ellipse', 'rect']).optional(),
+  draft: z.object({ map: id, base: z.string(), light: lighting, terrain }).optional(),
 })
 const workspace = z.object({
   layout: z.string().optional(),
@@ -140,7 +140,22 @@ const bundle = z.object({
   world: z.object({}).passthrough(),
   files: z.record(id, file),
   workspace,
-  journal: z.array(z.unknown()).max(200),
+  journal: z
+    .array(
+      z
+        .object({
+          eventId: id,
+          transactionId: id,
+          projectId: id,
+          commandType: txt,
+          targetIds: z.array(id),
+          lane: z.enum(['data', 'layout']),
+          timestamp: z.string(),
+          information: z.array(z.object({ id, labels: z.array(z.string()) })).optional(),
+        })
+        .passthrough(),
+    )
+    .max(200),
 })
 function unique(items) {
   ensure(new Set(items.map((i) => i.id)).size === items.length, 'Повторный ID')
@@ -160,6 +175,10 @@ export function validate(s, files) {
     media(m.image)
     media(m.terrain.source)
     unique([...m.layers, ...m.marks, ...m.gates])
+    for (const shape of [...m.terrain.edits, ...m.fog.strokes, ...m.marks]) {
+      if (['rect', 'line', 'ellipse'].includes(shape.kind))
+        ensure(shape.points.length === 2, 'Требуются две опорные точки')
+    }
     for (const a of m.marks) {
       ensure(
         m.layers.some((l) => l.id === a.layer),
@@ -207,7 +226,18 @@ export function unpack(input) {
     data.journal = []
   }
   const saved = bundle.parse(data)
+  ensure(
+    saved.journal.every((item) => item.projectId === saved.world.projectId),
+    'Чужой журнал',
+  )
   const store = openStore(saved.world, { journal: saved.journal })
   validate(store, saved.files)
+  for (const ctx of Object.values(saved.workspace.contexts)) {
+    if (ctx.draft) {
+      ensure(ctx.draft.map === ctx.map, 'Черновик другой карты')
+      const source = ctx.draft.terrain.source
+      ensure(!source || saved.files[source], 'Растр черновика отсутствует')
+    }
+  }
   return { store, files: saved.files, workspace: saved.workspace }
 }
