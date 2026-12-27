@@ -1,0 +1,19 @@
+{
+  "source":"7f4c9dcb325cf6467ee9c3f9af48f20087722712",
+  "platform":"Debian 13 x86_64",
+  "node":"24.22.3",
+  "npm":"11.19.1",
+  "chromium":"156.0.8078.79",
+  "playwright":"1.66.1",
+  "command":"npm ci && npm run deps && npm run verify",
+  "nodeTests":14,
+  "browserTests":14,
+  "contracts":8,
+  "separateProviderTests":{"cards":32,"spatialdock":74,"map":12},
+  "cleanBuildSameBytes":true,
+  "sha256":{
+    "dist/index.html":"41584449e7decd0c6daa41fc9256ef718e2375230cdd52d37a6011b632a0814e",
+    "dist/scenario.mjs":"c997df71549f3505884d5e1ed793e1297e1c48174c6b7ce531cecf51b7428403",
+    "dist/scenario.css":"160de04fd7e3fc06995be4a143bd046597b6334aa33f00c6b550f011b55787ed"
+  }
+}
