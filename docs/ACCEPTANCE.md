@@ -1,6 +1,6 @@
 # Сквозная приёмка GMS Unified 26.1.0
 
-**READY_FOR_MANUAL_ACCEPTANCE** · проверен код `fcb0452de03f12e05bf0d5d3c35ac6b758b3607a`. [Полный журнал CI](https://github.com/OleksGubanov/game-master-screen/actions/runs/52162265640). Краткие [логи](../evidence/results.txt), [манифест Windows](../evidence/build.json) и [контрольные суммы](../evidence/SHA256SUMS) относятся к этому SHA. Позднейший коммит добавляет только документацию и материалы приёмки.
+**READY_FOR_MANUAL_ACCEPTANCE** · проверен код `fcb0452de03f12e05bf0d5d3c35ac6b758b3607a`. [Полный журнал CI](https://github.com/OleksGubanov/game-master-screen/actions/runs/52162265640). Краткие [логи](../evidence/results.txt), [манифест Windows](../evidence/build.json) и [контрольные суммы](../evidence/SHA256SUMS) относятся к этому SHA. Последующие коммиты добавляют только документацию и материалы приёмки.
 
 ## Стенд и границы
 
@@ -27,3 +27,8 @@ U01–U14 выполнялись на Ubuntu 24.04 x64 с Chromium Ozone headles
 ## Повторение
 
 Последовательность команд и версии зафиксированы в [.github/workflows/unified.yml](../.github/workflows/unified.yml). В Linux выполняются `npm ci`, `npm run build`, `npm test`, `npm run test:electron`, `npm run portable` и проверка хешей. В Windows после упаковки архив распаковывается в пустой dist/portable и запускается `node tests/portable.mjs`. Для проверки на мониторах см. [маршрут](WINDOWS.md). Результат не является подтверждением готовности проводить игру без ручной приёмки.
+
+
+## Проверка перед передачей
+
+После восстановления облачной машины выполнена третья сборка через git archive того же SHA в чистый каталог. На Linux x64 с Node 24.22.3 повторно прошли 50 модульных и интеграционных тестов, 74 проверки SpatialDock и сценарий с двумя окнами Electron. ZIP и внешний build.json совпадают по SHA-256 с контрольными файлами в evidence. Две независимые CI-сборки в Windows и Linux дали тот же хеш ZIP. Проверка unzip -tq также завершилась без ошибок.
