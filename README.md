@@ -1,0 +1,15 @@
+# Философия GMS
+
+GMS — локальная модульная студия для создания, исследования, проведения и сохранения живых миров настольных ролевых игр. Эта ветка развивает продуктовые принципы независимо от истории и версий приложения.
+
+Начните с [GMS_PHILOSOPHY.md](GMS_PHILOSOPHY.md). За примером работы мастера от написания сценария до продолжения игры после перезапуска обратитесь к [сквозной приёмке](Design/Interaction.md#сквозная-приёмка).
+
+| Тема | Документы |
+| --- | --- |
+| Мир и данные | [Узлы](World/Nodes.md), [информационные блоки](World/Information_Blocks.md), [ссылки](World/References.md), [отношения](World/Relations.md), [пространство](World/Spatial_World.md), [время и история](World/Time_and_History.md) |
+| Архитектура | [Карта модулей](Architecture/Modules.md), [владение данными и хранение](Architecture/Data_Ownership.md), [контракты и приёмка](Architecture/Module_Contracts.md), [команды](Architecture/Commands.md), [рабочий контекст](Architecture/Workspace_Context.md) |
+| Интерфейс | [Взаимодействие](Design/Interaction.md), [контекстные действия](Design/Context_Actions.md), [обнаружимость](Design/Discoverability.md) |
+| Инструменты | [SpatialDock](Modules/SpatialDock.md), [Object Cards](Modules/Object_Cards.md), [карта и освещение](Modules/Map.md), [публичный показ и второй экран](Modules/Presentation.md), [сценарий](Modules/Scenario.md), [Паутина](Modules/Relations.md), [медиатека](Modules/Media_Library.md), [звук](Modules/Audio.md) |
+| Решения и источники | [Согласованные решения](Decisions/Accepted.md), [открытые вопросы](Decisions/Open_Questions.md), [источники и расхождения](Decisions/Sources.md) |
+
+Правила работы с веткой описаны в [AGENTS.md](AGENTS.md).
