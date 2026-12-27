@@ -1,4 +1,4 @@
-const BUILD="bed1aa59e1db", FILES=["pwa/icon.svg","pwa/icon-192.png","pwa/icon-512.png","app.webmanifest","assets/bed1aa59e1db/demo.js","assets/bed1aa59e1db/demo-host.js","assets/bed1aa59e1db/demo-data.js","assets/bed1aa59e1db/core.js","assets/bed1aa59e1db/style.css","assets/bed1aa59e1db/src/appearance.js","assets/bed1aa59e1db/src/catalog.js","assets/bed1aa59e1db/src/chrome.js","assets/bed1aa59e1db/src/classification.js","assets/bed1aa59e1db/src/composer.js","assets/bed1aa59e1db/src/definitions.js","assets/bed1aa59e1db/src/deployment.js","assets/bed1aa59e1db/src/dock.js","assets/bed1aa59e1db/src/draft.js","assets/bed1aa59e1db/src/export.js","assets/bed1aa59e1db/src/functions.js","assets/bed1aa59e1db/src/gesture.js","assets/bed1aa59e1db/src/history.js","assets/bed1aa59e1db/src/host.js","assets/bed1aa59e1db/src/identity.js","assets/bed1aa59e1db/src/interaction.js","assets/bed1aa59e1db/src/library.js","assets/bed1aa59e1db/src/migration.js","assets/bed1aa59e1db/src/model.js","assets/bed1aa59e1db/src/output-canvas.js","assets/bed1aa59e1db/src/output.js","assets/bed1aa59e1db/src/picker.js","assets/bed1aa59e1db/src/pictures.js","assets/bed1aa59e1db/src/references.js","assets/bed1aa59e1db/src/resource-ui.js","assets/bed1aa59e1db/src/resources.js","assets/bed1aa59e1db/src/seed.js","assets/bed1aa59e1db/src/sheets.js","assets/bed1aa59e1db/src/spatial.js","assets/bed1aa59e1db/src/storage.js","assets/bed1aa59e1db/src/store.js","assets/bed1aa59e1db/src/tag-editor.js","assets/bed1aa59e1db/src/template-editor.js","assets/bed1aa59e1db/src/ui.js","assets/bed1aa59e1db/src/workspace.js","index.html"]
+const BUILD="75d99e60e448", FILES=["pwa/icon.svg","pwa/icon-192.png","pwa/icon-512.png","app.webmanifest","assets/75d99e60e448/demo.js","assets/75d99e60e448/demo-host.js","assets/75d99e60e448/spatial-host.js","assets/75d99e60e448/spatial-sdk.js","assets/75d99e60e448/demo-data.js","assets/75d99e60e448/core.js","assets/75d99e60e448/style.css","assets/75d99e60e448/src/appearance.js","assets/75d99e60e448/src/catalog.js","assets/75d99e60e448/src/chrome.js","assets/75d99e60e448/src/classification.js","assets/75d99e60e448/src/composer.js","assets/75d99e60e448/src/definitions.js","assets/75d99e60e448/src/deployment.js","assets/75d99e60e448/src/dock.js","assets/75d99e60e448/src/draft.js","assets/75d99e60e448/src/export.js","assets/75d99e60e448/src/functions.js","assets/75d99e60e448/src/gesture.js","assets/75d99e60e448/src/history.js","assets/75d99e60e448/src/host.js","assets/75d99e60e448/src/identity.js","assets/75d99e60e448/src/interaction.js","assets/75d99e60e448/src/library.js","assets/75d99e60e448/src/migration.js","assets/75d99e60e448/src/model.js","assets/75d99e60e448/src/output-canvas.js","assets/75d99e60e448/src/output.js","assets/75d99e60e448/src/picker.js","assets/75d99e60e448/src/pictures.js","assets/75d99e60e448/src/project.js","assets/75d99e60e448/src/projection.js","assets/75d99e60e448/src/references.js","assets/75d99e60e448/src/resource-ui.js","assets/75d99e60e448/src/resources.js","assets/75d99e60e448/src/seed.js","assets/75d99e60e448/src/sheets.js","assets/75d99e60e448/src/spatial.js","assets/75d99e60e448/src/storage.js","assets/75d99e60e448/src/store.js","assets/75d99e60e448/src/tag-editor.js","assets/75d99e60e448/src/template-editor.js","assets/75d99e60e448/src/ui.js","assets/75d99e60e448/src/workspace.js","assets/75d99e60e448/src/world.js","index.html"]
 // Build injects a content ID and a same-scope list of immutable shell resources.
 const scope = self.registration.scope
 const prefix = 'nexus-shell:' + scope + ':'
@@ -17,7 +17,20 @@ self.addEventListener('install', (e) =>
     })(),
   ),
 )
-// No skipWaiting: don't replace the runtime underneath an active editor.
+// Only the last window can explicitly consent to replacing its runtime.
+self.addEventListener('message', (e) => {
+  if (e.data !== 'apply-update' || !e.source?.url.startsWith(scope)) return
+  e.waitUntil(
+    (async () => {
+      const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      if (tabs.some((tab) => tab.url.startsWith(scope) && tab.id !== e.source.id)) {
+        e.ports[0]?.postMessage('busy')
+        return
+      }
+      await self.skipWaiting()
+    })(),
+  )
+})
 self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
