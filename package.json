@@ -17,10 +17,12 @@
     "verify": "npm test && npm run build && npm run browser"
   },
   "devDependencies": {
+    "@electron/get": "3.1.0",
     "esbuild": "0.28.2",
-    "playwright": "1.58.2",
     "lucide": "0.577.0",
+    "playwright": "1.58.2",
+    "prettier": "3.8.1",
     "typescript": "5.9.3",
-    "prettier": "3.8.1"
+    "zod": "4.3.6"
   }
 }
