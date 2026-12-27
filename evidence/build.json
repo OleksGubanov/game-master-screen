@@ -1,5 +1,5 @@
 {
-  "sha": "fcb0452de03f12e05bf0d5d3c35ac6b758b3607a",
+  "sha": "38b7475bb69255f1f2305c78006725669105c5c0",
   "pins": {
     "cards": {
       "repo": "game-master-screen",
@@ -50,13 +50,13 @@
       "license": "GPL-3.0"
     }
   },
-  "version": "26.1.0",
+  "version": "26.2.0",
   "electron": "45.8.2",
   "platform": "win32",
   "arch": "x64",
-  "filename": "GMS-Unified-26.1.0-Windows-x64.zip",
-  "zipSHA256": "8c6370b6b75a25c35b60bcf110aee0cc25f3c45f8b0b0c212ee5b113d9f8830a",
+  "filename": "GMS-Unified-26.2.0-Windows-x64.zip",
+  "zipSHA256": "e95ea81a2c866a103f965ef316cefa6147117428fdb79069e069ebdf4f627cd4",
   "electronSHA256": "995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3",
-  "bytes": 163069509,
+  "bytes": 163078253,
   "entries": 85
 }

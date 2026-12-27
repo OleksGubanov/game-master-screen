@@ -1,9 +1,9 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title GMS Unified 26.1.0 - Windows x64 Portable
-set "GMS_OUT=%~dp0GMS-Unified-26.1.0-Windows-x64.zip"
-set "GMS_SHA=8c6370b6b75a25c35b60bcf110aee0cc25f3c45f8b0b0c212ee5b113d9f8830a"
-set "GMS_SRC=fcb0452de03f12e05bf0d5d3c35ac6b758b3607a"
+title GMS Unified 26.2.0 - Windows x64 Portable
+set "GMS_OUT=%~dp0GMS-Unified-26.2.0-Windows-x64.zip"
+set "GMS_SHA=e95ea81a2c866a103f965ef316cefa6147117428fdb79069e069ebdf4f627cd4"
+set "GMS_SRC=38b7475bb69255f1f2305c78006725669105c5c0"
 set "GMS_NODE=node-v22.22.0-win-x64"
 set "GMS_BASE=https://nodejs.org/dist/v22.22.0"
 set "GMS_TEST="
@@ -11,7 +11,7 @@ set "GMS_ELECTRON_ZIP="
 set "ELECTRON_SKIP_BINARY_DOWNLOAD=1"
 set "NODE_ENV=development"
 
-echo GMS Unified 26.1.0 - Windows x64 Portable
+echo GMS Unified 26.2.0 - Windows x64 Portable
 echo This will download the pinned GMS sources and a temporary Node.js toolchain.
 echo No installation is required. The ZIP will be saved next to this file.
 echo.
@@ -41,7 +41,7 @@ call npm.cmd ci --no-audit --no-fund --ignore-scripts || goto :stop
 call npm.cmd run build || goto :stop
 echo [4/4] Packaging Electron for Windows x64. This can take a few minutes...
 call npm.cmd run portable || goto :stop
-powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $z=(Resolve-Path 'artifacts/GMS-Unified-26.1.0-Windows-x64.zip').Path; if ((Get-FileHash -LiteralPath $z -Algorithm SHA256).Hash -ne $env:GMS_SHA) { throw 'Portable checksum mismatch' }; [IO.File]::Copy($z,$env:GMS_OUT,$false)" || goto :stop
+powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $z=(Resolve-Path 'artifacts/GMS-Unified-26.2.0-Windows-x64.zip').Path; if ((Get-FileHash -LiteralPath $z -Algorithm SHA256).Hash -ne $env:GMS_SHA) { throw 'Portable checksum mismatch' }; [IO.File]::Copy($z,$env:GMS_OUT,$false)" || goto :stop
 popd
 call :cleanup
 :verify

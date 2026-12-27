@@ -48,14 +48,27 @@ for (const pass of [1, 2]) {
     )
     const native = await app.browserWindow(player)
     const fullscreen = () => native.evaluate((w) => w.isFullScreen())
+    // Playwright's CDP keyboard targets the DOM directly. Electron handles
+    // these window shortcuts earlier, in webContents.before-input-event.
+    const press = async (keyCode) => {
+      await native.evaluate((w) => {
+        w.focus()
+        w.webContents.focus()
+      })
+      await expect.poll(() => native.evaluate((w) => w.isFocused())).toBe(true)
+      await native.evaluate((w, keyCode) => {
+        w.webContents.sendInputEvent({ type: 'keyDown', keyCode })
+        w.webContents.sendInputEvent({ type: 'keyUp', keyCode })
+      }, keyCode)
+    }
     await page.getByRole('button', { name: 'На весь экран', exact: true }).click()
     await expect.poll(fullscreen).toBe(true)
     await expect(page.getByRole('button', { name: 'В оконный режим', exact: true })).toBeVisible()
-    await player.keyboard.press('Escape')
+    await press('Escape')
     await expect.poll(fullscreen).toBe(false)
     await expect(page.locator('.pw-control .badge')).toHaveText('Скрыто')
     assert.equal(app.windows().length, 2)
-    await player.keyboard.press('F11')
+    await press('F11')
     await expect.poll(fullscreen).toBe(true)
     await page.getByRole('button', { name: 'В оконный режим', exact: true }).click()
     await expect.poll(fullscreen).toBe(false)

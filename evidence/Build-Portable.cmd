@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0.." || exit /b 1
-title GMS Unified 26.1.0 - local portable build
+title GMS Unified 26.2.0 - local portable build
 if not exist "package-lock.json" goto :source
 if exist ".git" goto :source
 if exist "node_modules" goto :source
@@ -13,12 +13,12 @@ node -e "const [m,n]=process.versions.node.split('.').map(Number);process.exit(m
 set "GMS_TEST="
 set "GMS_ELECTRON_ZIP="
 set "ELECTRON_SKIP_BINARY_DOWNLOAD=1"
->REVISION echo fcb0452de03f12e05bf0d5d3c35ac6b758b3607a
+>REVISION echo 38b7475bb69255f1f2305c78006725669105c5c0
 call npm.cmd ci --no-audit --no-fund || goto :failed
 call npm.cmd run build || goto :failed
 call npm.cmd run portable || goto :failed
-powershell.exe -NoProfile -Command "$h = (Get-FileHash -Algorithm SHA256 -LiteralPath 'artifacts/GMS-Unified-26.1.0-Windows-x64.zip').Hash; if ($h -ne '8c6370b6b75a25c35b60bcf110aee0cc25f3c45f8b0b0c212ee5b113d9f8830a') { Write-Error 'Archive does not match acceptance build'; exit 1 }" || goto :failed
-echo Verified GMS Unified 26.1.0 Windows x64 ZIP.
+powershell.exe -NoProfile -Command "$h = (Get-FileHash -Algorithm SHA256 -LiteralPath 'artifacts/GMS-Unified-26.2.0-Windows-x64.zip').Hash; if ($h -ne 'e95ea81a2c866a103f965ef316cefa6147117428fdb79069e069ebdf4f627cd4') { Write-Error 'Archive does not match acceptance build'; exit 1 }" || goto :failed
+echo Verified GMS Unified 26.2.0 Windows x64 ZIP.
 echo Extract the ZIP from the artifacts folder before opening GMS-Unified.exe.
 start "" explorer.exe "%CD%\artifacts"
 pause

@@ -19,14 +19,28 @@ jobs:
         shell: cmd
         run: |
           mkdir "Clean folder"
+          echo previous>"Clean folder\GMS-Unified-26.1.0-Windows-x64.zip"
           copy GMS-Portable.cmd "Clean folder\"
           set "PATH=%SystemRoot%\System32;%SystemRoot%;%SystemRoot%\System32\WindowsPowerShell\v1.0"
           call "Clean folder\GMS-Portable.cmd" --ci
       - name: Verify ZIP against acceptance SHA-256
         run: |
-          $zip = 'Clean folder/GMS-Unified-26.1.0-Windows-x64.zip'
+          $expected = Get-Content -Raw evidence/build.json | ConvertFrom-Json
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          if ($expected.version -ne $version) { throw 'Stale build manifest' }
+          $zip = "Clean folder/GMS-Unified-$version-Windows-x64.zip"
           $h = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
-          if ($h -ne '8c6370b6b75a25c35b60bcf110aee0cc25f3c45f8b0b0c212ee5b113d9f8830a') { throw 'Unexpected package' }
+          if ($h -ne $expected.zipSHA256) { throw 'Unexpected package' }
           Write-Output $h
           Expand-Archive -LiteralPath $zip -DestinationPath dist/portable
           if (!(Test-Path dist/portable/GMS-Unified.exe)) { throw 'Missing executable' }
+          $actual = Get-Content -Raw dist/portable/resources/app/build.json | ConvertFrom-Json
+          if ($actual.sha -ne $expected.sha -or $actual.version -ne $version) { throw 'Stale application' }
+          Write-Output "Verified $version from $($actual.sha)"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.22.0
+      - name: Test the exact package created by the helper
+        run: |
+          npm ci --no-fund --no-audit --ignore-scripts
+          node tests/portable.mjs
