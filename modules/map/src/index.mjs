@@ -278,6 +278,44 @@ export class MapDock {
     this.draw()
     if (persist) this.save()
   }
+  requestLight(job) {
+    this.nextLight = job
+    if (this.lightBusy || !this.nextLight) return
+    this.lightBusy = true
+    this.nextLight = null
+    if (!this.lightWorker) {
+      this.workerUrl = URL.createObjectURL(new Blob([MAP_LIGHT_WORKER], { type: 'text/javascript' }))
+      this.lightWorker = new Worker(this.workerUrl)
+    }
+    const finish = (layer) => {
+      this.lightBusy = false
+      if (this.disposed || this.keys !== job.keys || !layer) {
+        layer?.shade.close()
+        layer?.mask.close()
+      } else {
+        if (this.layer?.worker) {
+          this.layer.shade.close()
+          this.layer.mask.close()
+        }
+        this.layer = { ...layer, worker: true }
+        this.draw()
+      }
+      if (!this.disposed && this.nextLight) this.requestLight(this.nextLight)
+    }
+    this.lightWorker.onmessage = ({ data }) => finish(data)
+    this.lightWorker.onerror = () => finish(null)
+    const { map, light, hour, overlay } = job
+    const image = this.host.media.get(map.terrain.source)
+    const send = (source) => {
+      if (this.disposed) {
+        source?.close()
+        return
+      }
+      this.lightWorker.postMessage({ map, light, hour, overlay, source }, source ? [source] : [])
+    }
+    if (image) createImageBitmap(image).then(send, () => finish(null))
+    else send(null)
+  }
   draw() {
     const w = this.stage.clientWidth,
       h = this.stage.clientHeight
@@ -296,8 +334,30 @@ export class MapDock {
       terrain = v.draft?.terrain || m.terrain
     const keys = [m.id, m.x, m.y, m.width, m.fog, light, terrain, this.w.hour, this.overlay]
     if (!this.keys || keys.some((k, i) => k !== this.keys[i])) {
-      this.layer = surface({ ...m, terrain }, light, this.w.hour, this.host.media, this.overlay)
+      const previous = this.keys
       this.keys = keys
+      const asyncLight =
+        light.enabled &&
+        !this.overlay &&
+        typeof MAP_LIGHT_WORKER !== 'undefined' &&
+        typeof Worker !== 'undefined' &&
+        typeof OffscreenCanvas !== 'undefined'
+      if (!asyncLight || !previous || previous[0] !== m.id || previous[4] !== m.fog) {
+        if (this.layer?.worker) {
+          this.layer.shade.close()
+          this.layer.mask.close()
+        }
+        this.layer = surface(
+          { ...m, terrain },
+          asyncLight ? { ...light, enabled: false } : light,
+          this.w.hour,
+          this.host.media,
+          this.overlay,
+        )
+      }
+      if (asyncLight)
+        this.requestLight({ keys, map: { ...m, terrain }, light, hour: this.w.hour, overlay: false })
+      else this.nextLight = null
     }
     this.last = performance.now()
     this.animated = Object.values(m.tokens).some(
@@ -318,7 +378,17 @@ export class MapDock {
         drag: this.drag,
         stroke: this.stroke,
         measure: this.measure,
-        lamps: v.section === 'light' ? light.lamps : null,
+        lamps:
+          v.section === 'light' || v.tool === 'lamp'
+            ? light.lamps.map((l) => (l.id === this.movingLamp?.id ? this.movingLamp : l))
+            : null,
+        lampRange: v.tool === 'lamp',
+        brush:
+          this.brushPoint &&
+          ['height', 'cover', 'reveal'].includes(v.tool) &&
+          (v.tool !== 'height' || v.form === 'brush')
+            ? { point: this.brushPoint, radius: v.brush, tool: v.tool }
+            : null,
       },
       this.last / 1000,
     )
@@ -330,6 +400,12 @@ export class MapDock {
     this.disposed = true
     cancelAnimationFrame(this.frame)
     this.observer.disconnect()
+    this.lightWorker?.terminate()
+    if (this.workerUrl) URL.revokeObjectURL(this.workerUrl)
+    if (this.layer?.worker) {
+      this.layer.shade.close()
+      this.layer.mask.close()
+    }
     this.off()
   }
 }

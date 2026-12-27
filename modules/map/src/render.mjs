@@ -2,10 +2,44 @@ import { state, tokens } from './world.mjs'
 import { lattice, transform, distance } from './space.mjs'
 import { cell, index, raster, illumination, sources, visible } from './terrain.mjs'
 export function canvas(w, h) {
+  if (typeof document === 'undefined') return new OffscreenCanvas(w, h)
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
   return c
+}
+// Filter light on the receiving surface without blurring across height steps.
+function softenLight(field, r, src) {
+  const { width, height, step, z } = r
+  const raw = new Uint8ClampedArray(field.data)
+  const tilt = Math.hypot(src.dx, src.dy) || 1
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x
+      const left = z[x ? i - 1 : i],
+        right = z[x + 1 < width ? i + 1 : i]
+      const top = z[y ? i - width : i],
+        bottom = z[y + 1 < height ? i + width : i]
+      const gx = (right - left) / (2 * step),
+        gy = (bottom - top) / (2 * step)
+      const facing = -(gx * src.dx + gy * src.dy) / (tilt * Math.hypot(1, gx, gy))
+      const contrast = src.power ? 0.12 * facing : 0
+      const total = [0, 0, 0]
+      let weight = 0
+      for (let yy = Math.max(0, y - 2); yy <= Math.min(height - 1, y + 2); yy++) {
+        for (let xx = Math.max(0, x - 2); xx <= Math.min(width - 1, x + 2); xx++) {
+          const j = yy * width + xx
+          const w =
+            ((3 - Math.abs(yy - y)) * (3 - Math.abs(xx - x))) / (1 + (12 * Math.abs(z[j] - z[i])) / step)
+          weight += w
+          for (let k = 0; k < 3; k++) total[k] += w * raw[4 * j + k]
+        }
+      }
+      for (let k = 0; k < 3; k++) {
+        field.data[4 * i + k] = total[k] / weight + 255 * contrast
+      }
+    }
+  }
 }
 export function surface(m, light, hour, media, overlay = false) {
   const { width, height } = raster({ ...m, terrain: { edits: [] } })
@@ -41,6 +75,7 @@ export function surface(m, light, hour, media, overlay = false) {
     }
   }
   fg.putImageData(fog, 0, 0)
+  if (light.enabled && !overlay) softenLight(field, r, src)
   bg.putImageData(field, 0, 0)
   return {
     r,
@@ -267,9 +302,28 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0) {
         g.strokeStyle = l.color
         g.lineWidth = 2
         g.beginPath()
+        if (ui.lampRange) {
+          g.save()
+          g.globalAlpha = 0.65
+          g.setLineDash([5, 5])
+          g.arc(p.x, p.y, l.range * t.k, 0, Math.PI * 2)
+          g.stroke()
+          g.restore()
+          g.beginPath()
+        }
         g.arc(p.x, p.y, 7, 0, Math.PI * 2)
         g.stroke()
       }
+    if (ui.brush) {
+      const { point, radius, tool } = ui.brush
+      const p = t.screen(point)
+      g.beginPath()
+      g.arc(p.x, p.y, radius * t.k, 0, Math.PI * 2)
+      g.lineWidth = 1.5
+      g.strokeStyle = tool === 'cover' ? '#bbc6ff' : tool === 'reveal' ? '#7ef0cb' : '#ffd08b'
+      g.stroke()
+      tag(g, (radius * 2).toFixed(1) + ' м', p.x, p.y + radius * t.k + 13)
+    }
     if (ui.stroke) {
       const st = ui.stroke
       g.save()

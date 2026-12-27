@@ -16,6 +16,7 @@ export function bind(d) {
     drag = null
     d.drag = null
     d.stroke = null
+    d.movingLamp = null
     d.draw()
   }
   d.cancel = () => {
@@ -25,6 +26,13 @@ export function bind(d) {
   }
   c.onwheel = (e) => {
     e.preventDefault()
+    if (e.altKey && ['height', 'cover', 'reveal'].includes(v.tool)) {
+      v.brush = Math.max(0.05, Math.min(100, v.brush * Math.exp(-Math.sign(e.deltaY) * 0.15)))
+      d.brushPoint = point(e)
+      d.draw()
+      d.save()
+      return
+    }
     const k = Math.exp(-Math.sign(e.deltaY) * 0.16)
     d.setCamera(zoom(d.cam, point(e), k))
   }
@@ -150,6 +158,13 @@ export function bind(d) {
         return
       }
       if (tool === 'lamp') {
+        const lights = v.draft?.light || d.zone.light
+        const lamp = lights.lamps.find((l) => distance(l, p) * t.k <= 15)
+        if (lamp) {
+          begin('lamp')
+          drag.lamp = lamp
+          return
+        }
         d.preview((q) => q.light.lamps.push({ ...p, id: uid(), color: '#ffae50', height: 2, range: 9 }))
         return
       }
@@ -186,13 +201,20 @@ export function bind(d) {
   c.onpointermove = (e) => {
     const p = point(e)
     d.cursor.textContent = p.x.toFixed(1) + ' · ' + p.y.toFixed(1) + ' м'
-    if (!drag || drag.pointer !== e.pointerId) return
+    d.brushPoint = p
+    if (!drag || drag.pointer !== e.pointerId) {
+      if (['height', 'cover', 'reveal'].includes(v.tool)) d.draw()
+      return
+    }
     const dx = (e.clientX - drag.screen[0]) / drag.k,
       dy = (e.clientY - drag.screen[1]) / drag.k
     drag.moved ||= Math.hypot(dx, dy) * drag.k > 3
     if (!drag.moved) return
     if (drag.type === 'pan') d.setCamera({ ...drag.cam, x: drag.cam.x - dx, y: drag.cam.y - dy })
-    else if (drag.type === 'token') {
+    else if (drag.type === 'lamp') {
+      const lamp = drag.lamp
+      d.movingLamp = { ...lamp, x: lamp.x + dx, y: lamp.y + dy }
+    } else if (drag.type === 'token') {
       const a = drag.expected[0],
         q = snap(drag.m.grid, { x: a.x + dx, y: a.y + dy })
       d.drag = { ids: drag.ids, dx: q.x - a.x, dy: q.y - a.y, q }
@@ -214,6 +236,15 @@ export function bind(d) {
       const { m, type, mark, ids, expected } = drag,
         stroke = d.stroke
       try {
+        if (type === 'lamp' && d.movingLamp && d.map.id === m.id) {
+          const { id, x, y } = d.movingLamp
+          d.preview((q) =>
+            Object.assign(
+              q.light.lamps.find((l) => l.id === id),
+              { x, y },
+            ),
+          )
+        }
         if (type === 'token' && d.drag) move(d.s, m.id, ids, d.drag.q, { expected })
         if (type === 'annotation' && stroke)
           edit(
@@ -248,6 +279,10 @@ export function bind(d) {
         release()
       }
     })
+  c.onpointerleave = () => {
+    d.brushPoint = null
+    d.draw()
+  }
   c.onpointercancel = release
   c.onlostpointercapture = () => {
     if (drag) release()

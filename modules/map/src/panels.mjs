@@ -428,22 +428,47 @@ function draw(d, p) {
     v.note = x
     d.save()
   })
-  section(p, 'Слой')
-  select(
-    p,
-    'Активный',
-    l.id,
-    m.layers.map((a) => [a.id, a.title]),
-    (x) => {
-      v.layer = x
-      d.mark = null
-      d.refresh()
-    },
+  section(p, 'Слои')
+  const layers = el(p, 'div', 'mw-layer-list')
+  const editLayer = (id, fn) => d.edit('layer', (map) => fn(map.layers.find((a) => a.id === id)))
+  for (const layer of [...m.layers].reverse()) {
+    const line = row(layers, 'mw-layer-row')
+    const active = layer.id === v.layer
+    action(
+      line,
+      layer.title,
+      null,
+      () => {
+        v.layer = layer.id
+        d.mark = null
+        d.refresh()
+      },
+      active ? 'on' : '',
+    )
+    button(
+      line,
+      (layer.show ? 'Скрыть слой · ' : 'Показать слой · ') + layer.title,
+      layer.show ? 'Eye' : 'EyeOff',
+      () =>
+        editLayer(layer.id, (a) => {
+          a.show = !a.show
+        }),
+    )
+    button(
+      line,
+      (layer.public ? 'Закрыть доступ · ' : 'Разрешить игрокам · ') + layer.title,
+      layer.public ? 'Unlock' : 'Lock',
+      () =>
+        editLayer(layer.id, (a) => {
+          a.public = !a.public
+        }),
+    )
+  }
+  input(p, 'Имя слоя', l.title, (x) =>
+    editLayer(l.id, (a) => {
+      a.title = x
+    }),
   )
-  const layer = (fn) => d.edit('layer', (m) => fn(m.layers.find((a) => a.id === l.id)))
-  input(p, 'Имя', l.title, (x) => layer((a) => (a.title = x)))
-  check(p, 'Виден мастеру', l.show, (x) => layer((a) => (a.show = x)))
-  check(p, 'Разрешён игрокам', l.public, (x) => layer((a) => (a.public = x)))
   action(p, 'Новый слой', 'Layers3', async () => {
     const title = await ask('Название слоя')
     if (!title) return
@@ -545,6 +570,34 @@ function draw(d, p) {
     action(p, 'Сделать переходом', 'DoorOpen', () => run('gate', to.value))
   }
 }
+function brushSize(d, p) {
+  const control = input(
+    p,
+    'Размер кисти, м',
+    d.v.brush * 2,
+    (size) => {
+      d.v.brush = size / 2
+      d.save()
+      d.draw()
+    },
+    0.1,
+    200,
+  )
+  const slider = el(control.parentElement, 'input', 'mw-brush-slider')
+  slider.type = 'range'
+  slider.min = '.1'
+  slider.max = '20'
+  slider.step = '.1'
+  slider.value = d.v.brush * 2
+  slider.setAttribute('aria-label', 'Диаметр кисти')
+  slider.oninput = () => {
+    control.value = slider.value
+    d.v.brush = slider.valueAsNumber / 2
+    d.draw()
+  }
+  slider.onchange = () => d.save()
+  hint(p, 'Alt + колесо меняет диаметр над картой.')
+}
 function fog(d, p) {
   const f = d.map.fog,
     v = d.v
@@ -562,17 +615,7 @@ function fog(d, p) {
   const r = row(p)
   tool(d, r, 'reveal', 'Раскрыть', 'Eye')
   tool(d, r, 'cover', 'Скрыть', 'EyeOff')
-  input(
-    p,
-    'Радиус, м',
-    v.brush,
-    (x) => {
-      v.brush = x
-      d.save()
-    },
-    0.05,
-    100,
-  )
+  brushSize(d, p)
   hint(p, 'Ведите кистью по карте. Последний штрих меняет только территорию.')
   section(p, 'Линия видимости')
   tool(d, p, 'los', 'Поставить наблюдателя', 'Crosshair')
@@ -600,6 +643,9 @@ function light(d, p) {
   const v = d.v,
     t = v.draft?.terrain || d.map.terrain,
     l = v.draft?.light || d.zone.light
+  const tabs = row(p)
+  action(tabs, 'Рельеф', 'Mountain', () => d.section('terrain'), v.section === 'terrain' ? 'on' : '')
+  action(tabs, 'Свет', 'Sun', () => d.section('light'), v.section === 'light' ? 'on' : '')
   if (v.section === 'terrain') {
     file(p, 'Импорт высот', async (f) => {
       const m = d.map,
@@ -619,34 +665,40 @@ function light(d, p) {
     })
     hint(p, 'Синий · 0 м, красный · ' + t.range + ' м. Слой высот виден только мастеру.')
     section(p, 'Редактирование')
-    select(
-      p,
-      'Форма',
-      v.form,
-      [
-        ['brush', 'Кисть'],
-        ['rect', 'Прямоугольник'],
-        ['ellipse', 'Эллипс'],
-      ],
-      (x) => {
-        v.form = x
-        d.tool('height')
-      },
-    )
-    select(
-      p,
-      'Режим',
-      v.mode,
-      [
-        ['set', 'Задать'],
-        ['add', 'Прибавить'],
-        ['reset', 'Исходник'],
-      ],
-      (x) => {
-        v.mode = x
-        d.tool('height')
-      },
-    )
+    const shapes = el(p, 'div', 'mw-tools')
+    for (const [value, label] of [
+      ['brush', 'Кисть'],
+      ['rect', 'Прямоугольник'],
+      ['ellipse', 'Эллипс'],
+    ]) {
+      action(
+        shapes,
+        label,
+        null,
+        () => {
+          v.form = value
+          d.tool('height')
+        },
+        v.form === value && v.tool === 'height' ? 'on' : '',
+      )
+    }
+    const ops = el(p, 'div', 'mw-tools')
+    for (const [value, label] of [
+      ['set', 'Задать высоту'],
+      ['add', 'Прибавить'],
+      ['reset', 'Восстановить исходник'],
+    ]) {
+      action(
+        ops,
+        label,
+        null,
+        () => {
+          v.mode = value
+          d.tool('height')
+        },
+        v.mode === value ? 'on' : '',
+      )
+    }
     input(
       p,
       'Высота, м',
@@ -658,17 +710,7 @@ function light(d, p) {
       -10000,
       10000,
     )
-    input(
-      p,
-      'Радиус, м',
-      v.brush,
-      (x) => {
-        v.brush = x
-        d.save()
-      },
-      0.05,
-      100,
-    )
+    brushSize(d, p)
     tool(d, p, 'height', 'Править высоты', 'Mountain')
     if (t.edits.length)
       action(p, 'Убрать последний штрих', 'Undo2', () => d.preview((q) => q.terrain.edits.pop()))
@@ -696,6 +738,7 @@ function light(d, p) {
     }
     section(p, 'Локальный свет')
     tool(d, p, 'lamp', 'Поставить свет', 'Plus')
+    hint(p, 'Щелчок добавляет источник. Потяните его за центр, чтобы переместить.')
     for (const [i, a] of l.lamps.entries()) {
       const setLamp = (key, x) => d.preview((q) => (q.light.lamps[i][key] = x))
       tint(p, 'Источник ' + (i + 1), a.color, (x) => setLamp('color', x))

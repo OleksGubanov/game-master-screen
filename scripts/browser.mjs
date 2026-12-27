@@ -173,6 +173,13 @@ try {
   await label('Освещение зоны').check()
   await click('Поставить свет')
   await stroke(0.45, 0.48, 0.45, 0.48)
+  await page.waitForFunction(() => probe.maps.get('atlas').layer.worker === true)
+  const lampX = () => evaluate(() => probe.maps.get('atlas').v.draft.light.lamps[0].x)
+  const firstLampX = await lampX()
+  await stroke(0.45, 0.48, 0.52, 0.5)
+  assert.ok((await lampX()) > firstLampX)
+  await page.waitForFunction(() => !probe.maps.get('atlas').lightBusy)
+
   assert.equal(await frame(), beforeFrame)
   await shot('04-light')
   await sync()
@@ -335,13 +342,11 @@ try {
   const hasBackup = await evaluate(async () => !!(await probe.load(probe.db, 'backup'))?.data)
   assert.equal(hasBackup, true)
   await click('Проект и файлы')
-  await page
-    .locator('#files input[type=file]')
-    .setInputFiles({
-      name: 'restore.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(archive)),
-    })
+  await page.locator('#files input[type=file]').setInputFiles({
+    name: 'restore.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(archive)),
+  })
   await page.waitForFunction(() => window.probe?.maps.get('atlas')?.map.title === 'Dungeon')
   await stage()
   assert.equal((await map()).width, 60)

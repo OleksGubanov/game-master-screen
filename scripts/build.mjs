@@ -6,12 +6,24 @@ const { version } = JSON.parse(await read('package.json'))
 const root = 'modules/map/'
 const dest = 'dist/GMS-Map-' + version + '.html'
 await mkdir('dist', { recursive: true })
+const {
+  outputFiles: [worker],
+} = await build({
+  entryPoints: [root + 'src/light-worker.mjs'],
+  write: false,
+  bundle: true,
+  format: 'iife',
+  target: 'es2022',
+  minify: true,
+})
+const workerDefinition = { MAP_LIGHT_WORKER: JSON.stringify(worker.text) }
 // Reusable public entry, without the host, fixtures or test instrumentation.
 await build({
   entryPoints: [root + 'src/index.mjs'],
   format: 'esm',
   bundle: true,
   outfile: 'dist/map.mjs',
+  define: workerDefinition,
   target: 'es2022',
   charset: 'utf8',
 })
@@ -45,7 +57,7 @@ for (const test of [false, true]) {
     format: 'iife',
     target: 'chrome120',
     charset: 'utf8',
-    define: { GMS_TEST: String(test) },
+    define: { ...workerDefinition, GMS_TEST: String(test) },
   })
   const js = result.outputFiles[0].text.replaceAll('</script', '<\\/script')
   const out = template

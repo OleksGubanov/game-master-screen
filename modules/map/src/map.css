@@ -500,3 +500,27 @@
 .mw-ask::backdrop {
   background: #060b11aa;
 }
+.mw input.mw-brush-slider {
+  grid-column: 1 / -1;
+  padding: 0;
+  min-height: 24px;
+  accent-color: var(--accent);
+}
+.mw-layer-list {
+  display: grid;
+  gap: 4px;
+}
+.mw-layer-row {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 2px;
+}
+.mw-layer-row button:first-child {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+}
+.mw-layer-row button:first-child span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
