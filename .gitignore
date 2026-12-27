@@ -1,0 +1,6 @@
+.deps/
+node_modules/
+dist/
+artifacts/
+test-results/
+playwright-report/

@@ -1,0 +1,29 @@
+{
+  "name": "gms-scenario-workspace",
+  "version": "26.1.0",
+  "type": "module",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "engines": {"node": ">=22.13"},
+  "scripts": {
+    "deps": "node scripts/deps.mjs",
+    "build": "node scripts/build.mjs",
+    "demo": "npm run build && node scripts/serve.mjs",
+    "test": "node --test modules/scenario/tests/*.test.mjs tests/*.test.mjs",
+    "test:browser": "playwright test",
+    "verify": "npm test && npm run build && npm run test:browser"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-highlight": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "lucide": "0.577.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "esbuild": "0.28.2",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3"
+  }
+}
