@@ -52,6 +52,7 @@ export class Panels {
         const next=this.world.create(field.value)
         delete this.page.form[key]
         this.switchTo(next,'write')
+        this.editor.view.focus()
       }else{
         this.world.update(id,{name:field.value},{name:current})
         delete this.page.form[key]

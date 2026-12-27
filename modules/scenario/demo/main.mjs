@@ -99,6 +99,7 @@ async function start(){
   })
   menu.append(el('hr'))
   option('Текст для игроков','Eye',host.text)
+  option('Вернуть закрытый док','RefreshCw',host.reopen)
   option('Вложить док','Layers',host.nest)
   option('Повторить раскладку','Redo2',()=>host.history(true))
   menu.append(el('small','','Scenario '+__VERSION__+'  ·  '+__COMMIT__))

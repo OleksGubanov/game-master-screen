@@ -3,6 +3,7 @@ import { el,button,input,select,icon,glyph } from './dom.mjs'
 import { createEditor,synchronize } from './editor.mjs'
 import { initialContext,currentPage } from './context.mjs'
 import { transfer } from './views.mjs'
+import {trackReading} from './reading.mjs'
 import { Panels } from './panels.mjs'
 import { restoreSelection,position,pieceAt,kinds,mention,insertReference,types,schema } from './document.mjs'
 
@@ -80,9 +81,9 @@ export class Workspace extends Panels {
   }
   teardown(){
     this.close(false)
-    cancelAnimationFrame(this.frame)
     if(this.editor){
-      if(this.scroll.clientHeight)this.page.scroll=this.scroll.scrollTop
+      this.reading?.dispose()
+      this.reading=null
       if(this.editor.view.composing)this.page.recovery=this.editor.getJSON()
       this.editor.destroy()
       this.editor=null
@@ -128,38 +129,29 @@ export class Workspace extends Panels {
     const mount=el('div','sc-writing')
     this.paper=el('div','sc-paper',header,mount)
     this.scroll=el('div','sc-scroll',this.paper)
-    this.scroll.onscroll=()=>{
-      if(!this.scroll.clientHeight ||this.restoring)return
-      this.page.scroll=this.scroll.scrollTop
-      this.changed()
-    }
     this.count=el('span','sc-count')
     this.percent=button('Масштаб 100%',null,()=>this.zoom(100))
     this.status=el('footer','sc-status',this.count,
       el('div','sc-scale',button('Уменьшить','Minus',()=>this.zoom(this.page.zoom-10)),this.percent,button('Увеличить','Plus',()=>this.zoom(this.page.zoom+10))))
     const main=el('main','sc-main',this.toolbar(),this.scroll,this.status)
-    main.addEventListener('pointerdown',()=>this.hideDrawer())
+    this.scroll.addEventListener('pointerdown',()=>this.hideDrawer())
     this.root.append(this.sidebar,main)
-    this.restoring=true
     this.editor=createEditor(this,mount)
     if(this.page.selection)this.editor.view.dispatch(restoreSelection(this.editor.state.tr,this.page.selection))
     this.zoom(this.page.zoom,false)
     this.refresh()
-    this.frame=requestAnimationFrame(()=>{
-      this.scroll.scrollTop=this.page.scroll
-      this.restoring=false
-    })
+    this.reading=trackReading(this.scroll,this.editor,this.page,this.changed)
   }
   zoom(value,persist=true){
     this.page.zoom=Math.max(70,Math.min(180,value))
     this.percent.textContent=this.page.zoom+'%'
     this.paper.style.setProperty('--sc-scale',String(this.page.zoom/100))
-    if(persist)this.changed()
+    if(persist){this.reading?.restore();this.changed()}
   }
   toolbar(){
     const bar=el('div','sc-toolbar')
     const toggle=button('Панель навигации','PanelLeft',()=>{
-      if(this.root.clientWidth<840)this.root.classList.toggle('sc-drawer')
+      if(this.root.clientWidth<950)this.root.classList.toggle('sc-drawer')
       else {this.page.hidden=!this.page.hidden;this.refreshSide();this.changed()}
     })
     this.undo=button('Отменить · Ctrl+Z','Undo2',()=>this.travel(false))

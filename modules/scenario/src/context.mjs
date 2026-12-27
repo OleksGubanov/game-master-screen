@@ -18,10 +18,15 @@ export function validateContexts(contexts) {
     ensure(validId(context.target)&&['write','read'].includes(context.mode))
     for(const [,modes] of entries(context.pages)){
       for(const [,page] of entries(modes,['write','read'])) {
-        entries(page,['scroll','selection','zoom','tool','draft','query','recovery','form','hidden'])
+        entries(page,['scroll','selection','zoom','tool','draft','query','recovery','form','hidden','bookmark'])
         ensure(Number.isFinite(page.scroll)&&page.scroll>=0&&Number.isInteger(page.zoom)&&page.zoom>=70&&page.zoom<=180)
         ensure(['outline','library','draft'].includes(page.tool)&&typeof page.draft==='string'&&typeof page.query==='string')
         ensure(page.hidden===undefined || typeof page.hidden==='boolean')
+        if(page.bookmark!==undefined){
+          const b=page.bookmark
+          entries(b,['id','offset','y'])
+          ensure(validId(b.id)&&Number.isSafeInteger(b.offset)&&b.offset>=0&&Number.isFinite(b.y))
+        }
         if(page.selection!==undefined) {
           const s=page.selection
           entries(s,['type','anchor','head'])

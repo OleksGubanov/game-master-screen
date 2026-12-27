@@ -141,7 +141,7 @@
   .sc-toolbar button{padding-inline:5px}
   .sc-illustrated .sc-title{font-size:1.7em}
 }
-@container scenario (max-width:839px){
+@container scenario (max-width:949px){
   .sc-app .sc-side{display:none}
   .sc-app.sc-drawer .sc-side{display:flex;position:absolute;inset:0 auto 0 0;box-shadow:10px 0 22px #1c18471a}
   .sc-side .sc-narrow{display:flex}
@@ -149,7 +149,7 @@
   .sc-illustrated .sc-heading-wrap{padding-left:22px}
   .sc-piece .sc-handle{left:-31px}
 }
-@container scenario (max-width:680px){
+@container scenario (max-width:700px){
   .sc-toolbar{flex-wrap:wrap;min-height:auto;padding:4px 7px}
   .sc-edit{display:contents}
   .sc-toolbar .sc-format{width:100%;order:3;border-top:1px solid #ecebf4;padding-top:2px}
@@ -161,6 +161,8 @@
   .sc-status{padding-inline:9px}
 }
 @container scenario (max-width:495px){
+  .sc-toolbar .sc-format{flex-wrap:wrap;justify-content:center}
+  .sc-toolbar .sc-format .sc-divider{display:none}
   .sc-paper{padding:16px 16px 60px 31px}
   .sc-toolbar .sc-labeled{gap:0;font-size:0}
   .sc-toolbar .sc-edit>.sc-labeled:nth-child(2){font-size:12px;gap:5px}

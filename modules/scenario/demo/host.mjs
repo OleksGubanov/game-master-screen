@@ -121,6 +121,27 @@ export function startHost(project,change,alertUser){
       const {left,right,top,bottom}=area.rect
       return renderer.run({type:'split',id:area.id,newId:uid(),side:right-left>=640||bottom-top<540?'right':'bottom',content:scenarioType})
     },
+    reopen(){
+      const present=new Set()
+      function collect(layout){
+        for(const a of layout.areas){present.add(a.id);if(a.child)collect(a.child)}
+      }
+      collect(core.layout)
+      const closed=Object.entries(contexts).filter(([id])=>!present.has(id))
+      if(!closed.length)return alertUser('Нет закрытых доков сценария')
+      const dialog=modal('Вернуть закрытый док')
+      const choices=el('div','host-catalog')
+      for(const [id,context] of closed){
+        const title=world.resolve({kind:'scene',target:context.target})?.name??'Полотно недоступно'
+        const draft=context.pages[context.target]?.[context.mode]?.draft
+        choices.append(button(title,'BookOpen',()=>{
+          const area=active()
+          const ok=renderer.run({type:'split',id:area.id,newId:id,side:'right',content:scenarioType}).ok
+          if(ok)dialog.close()
+        },title+' · '+(draft?'с черновиком · ':'')+id.slice(0,6)))
+      }
+      dialog.append(choices)
+    },
     nest(){renderer.run({type:'nest',id:active().id,layout:layout(uid())})},
     text(){
       const id=contexts[active().id]?.target
