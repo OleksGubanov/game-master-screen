@@ -76,6 +76,12 @@ export class OutputLink {
     this.size = size
     this.black()
   }
+  resize(size) {
+    if (!this.size || !viewport(size)) return
+    if (size.width === this.size.width && size.height === this.size.height) return
+    this.size = size
+    this.notify({ kind: 'resize', session: this.session, size })
+  }
   stop() {
     clearTimeout(this.timer)
     this.pending = null
@@ -106,7 +112,9 @@ export class OutputLink {
     this.rev = rev
     this.pending = { session, rev, black: p.scene === null }
     this.notify({ kind: 'sending', session, rev, size: this.size })
-    this.timer = setTimeout(() => this.disconnect('error'), rev ? this.timeout : 2000)
+    this.timer = setTimeout(() => {
+      this.notify({ kind: 'delayed', session, rev })
+    }, this.timeout)
     this.deliver(p)
   }
   async ack(a, copy) {

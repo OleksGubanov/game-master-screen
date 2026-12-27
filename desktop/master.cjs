@@ -3,6 +3,8 @@ contextBridge.exposeInMainWorld('presentationHost', {
   reloadProject: () => ipc.send('reload-project'),
   list: () => ipc.invoke('displays'),
   connect: (id) => ipc.send('connect', id),
+  fullscreen: () => ipc.send('fullscreen'),
+  restore: () => ipc.send('restore-player'),
   disconnect: () => ipc.send('disconnect'),
   black: () => ipc.send('black'),
   send: (packet) => ipc.send('show', packet),
@@ -12,4 +14,3 @@ contextBridge.exposeInMainWorld('presentationHost', {
     return () => ipc.removeListener('output', handler)
   },
 })
-setInterval(() => ipc.send('pulse'), 1000)

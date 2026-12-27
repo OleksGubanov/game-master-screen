@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { OutputLink, newer, sceneValid } from '../modules/presentation/src/protocol.mjs'
 import { Director, compose } from '../modules/presentation/src/director.mjs'
-import { displaysFor } from '../desktop/placement.mjs'
+import { displaysFor, windowBounds } from '../desktop/placement.mjs'
 const size = { width: 1200, height: 700 }
 const part = { id: 'secret-key', visible: true, x: 0, y: 0, scale: 100 }
 const draft = { background: '#000000', layers: [part] }
@@ -143,23 +143,22 @@ test('P04 failed capture cannot confirm an image', async () => {
   assert.equal(d.status, 'error')
   assert.equal(d.confirmed, null)
 })
-test('P12 exclude primary, mirrored and overlapping screens including negative coordinates', () => {
+test('P12 prefer an extended display, allow negative origins, overlaps and manual placement', () => {
   const first = { id: 1, bounds: { x: 0, y: 0, ...size } },
     mirror = { ...first, id: 2 },
-    other = { id: 3, bounds: { x: -1200, y: 0, ...size } }
+    other = { id: 3, bounds: { x: -1195, y: 0, ...size } }
   const list = [first, mirror, other]
   assert.deepEqual(
-    displaysFor(list, 1, first.bounds).map((x) => x.id),
-    ['test', '3'],
+    displaysFor(list, 1).map((x) => x.id),
+    ['3', 'test', '1', '2'],
   )
-  assert.deepEqual(
-    displaysFor(list, 1, { ...first.bounds, x: -5 }).map((x) => x.id),
-    ['test'],
-  )
-  assert.deepEqual(displaysFor([other], 1, other.bounds), [])
+  assert.ok(displaysFor(list, 1).find((d) => d.id === '2').shared)
+  assert.equal(displaysFor(list, 3)[0].id, '1')
+  assert.equal(displaysFor([other], 3)[0].id, 'test')
+  assert.deepEqual(windowBounds(other.bounds), { x: -1075, y: 70, width: 960, height: 560 })
 })
 
-test('P04 P09 invalid renderer and timeout fail closed', async () => {
+test('P04 P09 a slow ACK warns without ending the session, invalid renderer still fails closed', async () => {
   const events = []
   const link = new OutputLink({
     deliver() {},
@@ -176,9 +175,13 @@ test('P04 P09 invalid renderer and timeout fail closed', async () => {
   const scene = await compose(draft, { resolve: () => field }, size)
   assert.equal(link.send({ session: link.session, rev: 1, scene }), true)
   await new Promise((resolve) => setTimeout(resolve, 35))
+  assert.equal(events.at(-1).kind, 'delayed')
+  assert.equal(link.size, size)
+  assert.equal(await link.ack({ session: link.session, rev: 1, state: 'drawn' }), true)
+  link.black()
+  assert.equal(await link.ack({ session: link.session, rev: 0, state: 'drawn' }), false)
   assert.equal(events.at(-1).kind, 'error')
   assert.equal(link.size, null)
-  assert.equal(await link.ack({ session: link.session - 1, rev: 1, state: 'drawn' }), false)
 })
 test('P08 malformed messages cannot bring file URLs or hidden layer metadata across the boundary', () => {
   for (const extra of [
@@ -252,4 +255,21 @@ test('Visible edits coalesce, restrictive edits clear a pending image without dr
   await ack()
   assert.equal(d.status, 'hidden')
   assert.equal(d.active, null)
+})
+
+test('P12 resize requests a fresh projection without resetting the active session', async () => {
+  const { director: d, link, ack, wire } = setup()
+  await ack()
+  d.publish(draft)
+  await tick()
+  const session = d.session
+  link.resize({ width: 900, height: 500 })
+  link.resize({ width: 900, height: 600 })
+  await ack()
+  await tick()
+  await ack()
+  assert.equal(d.session, session)
+  assert.deepEqual(d.size, { width: 900, height: 600 })
+  assert.equal(d.confirmed.rev, 2)
+  assert.equal(wire.filter((p) => !p.scene).length, 1)
 })

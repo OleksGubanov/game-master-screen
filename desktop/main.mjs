@@ -12,7 +12,7 @@ import {
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { OutputLink, viewport } from '../modules/presentation/src/protocol.mjs'
-import { displaysFor, contained } from './placement.mjs'
+import { displaysFor, windowBounds } from './placement.mjs'
 const masterURL = 'gms://master/index.html',
   playerURL = 'gms://screen/screen.html'
 protocol.registerSchemesAsPrivileged([
@@ -38,10 +38,11 @@ function restricted(role, files) {
     { urls: ['http://*/*', 'https://*/*', 'file://*/*', 'ws://*/*', 'wss://*/*'] },
     (_, cb) => cb({ cancel: true }),
   )
-  s.on('will-download', (e,item) => {
-   if(role!=='master'||!item.getURL().startsWith('blob:gms://master/')) return e.preventDefault()
-   item.setSaveDialogOptions({title:'Сохранить локальную копию'})
- })
+  s.on('will-download', (e, item) => {
+    if (role !== 'master' || !item.getURL().startsWith('blob:gms://master/'))
+      return e.preventDefault()
+    item.setSaveDialogOptions({ title: 'Сохранить локальную копию' })
+  })
   s.protocol.handle('gms', async (req) => {
     const file = files.find((f) => 'gms://' + role + '/' + f === req.url)
     if (!file || req.method !== 'GET') return new Response(null, { status: 404 })
@@ -94,7 +95,7 @@ function boot() {
   Menu.setApplicationMenu(null)
   const privateSession = restricted('master', ['index.html', 'master.js', 'master.css'])
   const publicSession = restricted('screen', ['screen.html'])
-  const { id: home, workArea } = screen.getPrimaryDisplay()
+  const { workArea } = screen.getPrimaryDisplay()
   const width = Math.min(1440, workArea.width),
     height = Math.min(920, workArea.height)
   const master = launch(
@@ -110,21 +111,16 @@ function boot() {
     privateSession,
     'master.cjs',
   )
-  let player,
-    target,
-    pulse = Date.now(),
-    isReady = false,
-    startup
+  let player, target, moving
   const notify = (e) => {
     if (!master.isDestroyed() && !master.webContents.isCrashed())
       master.webContents.send('output', e)
   }
   const disconnect = (reason = 'offline') => {
-    clearTimeout(startup)
     link.stop()
     const old = player
     player = target = null
-    isReady = false
+    moving = null
     if (old && !old.isDestroyed()) old.destroy()
     notify({ kind: reason })
   }
@@ -148,7 +144,36 @@ function boot() {
   })
   const active = (e) => trusted(e, player, playerURL)
   const gm = (e) => trusted(e, master, masterURL)
-  const options = () => displaysFor(screen.getAllDisplays(), home, master.getBounds())
+  const displayOf = (win) => screen.getDisplayMatching(win.getBounds()).id
+  const options = () => displaysFor(screen.getAllDisplays(), displayOf(master))
+  function reportWindow() {
+    if (!player || player.isDestroyed()) return
+    const actual = String(displayOf(player))
+    if (!moving) target = actual
+    notify({
+      kind: 'window',
+      display: actual,
+      fullscreen: player.isFullScreen(),
+      minimized: player.isMinimized(),
+    })
+  }
+  function place(win, choice) {
+    const destination = choice.bounds
+    const move = () => {
+      if (win !== player || moving !== choice) return
+      if (destination) win.setBounds(windowBounds(destination))
+      if (win.isMinimized()) win.restore()
+      win.showInactive()
+      if (destination) win.setFullScreen(true)
+      moving = null
+      reportWindow()
+    }
+    moving = choice
+    if (win.isFullScreen()) {
+      win.once('leave-full-screen', move)
+      win.setFullScreen(false)
+    } else move()
+  }
   const blackout = () => {
     if (link.size) link.black()
     else if (player) disconnect()
@@ -156,6 +181,15 @@ function boot() {
   const shortcut = globalShortcut.register('CommandOrControl+Shift+B', blackout)
   const keys = (win) =>
     win.webContents.on('before-input-event', (e, k) => {
+      if (
+        win === player &&
+        k.type === 'keyDown' &&
+        (k.key === 'F11' || (k.key === 'Escape' && win.isFullScreen()))
+      ) {
+        e.preventDefault()
+        if (!k.isAutoRepeat) win.setFullScreen(!win.isFullScreen())
+        return
+      }
       if (
         k.type === 'keyDown' &&
         ((k.control && k.shift && k.code === 'KeyB') || (k.key === 'Escape' && win === player))
@@ -166,59 +200,57 @@ function boot() {
     })
   keys(master)
   ipcMain.handle('displays', (e) => (gm(e) ? { displays: options(), shortcut } : null))
+  ipcMain.on('fullscreen', (e) => {
+    if (!gm(e) || !player) return
+    if (player.isMinimized()) player.restore()
+    player.setFullScreen(!player.isFullScreen())
+  })
+  ipcMain.on('restore-player', (e) => {
+    if (!gm(e) || !player) return
+    player.restore()
+    player.showInactive()
+    reportWindow()
+  })
   ipcMain.on('connect', async (e, id) => {
     if (!gm(e) || typeof id !== 'string') return
     const choice = options().find((d) => d.id === id)
     if (!choice) {
-      disconnect('error')
-      notify({ kind: 'displays' })
+      notify({ kind: 'displays', missing: true })
       return
     }
-    disconnect()
-    const test = id === 'test'
-    const bounds = test ? { width: 900, height: 550 } : choice.bounds
+    if (player) return place(player, choice)
     const win = launch(
       {
-        ...bounds,
+        ...(choice.bounds ? windowBounds(choice.bounds) : { width: 900, height: 550 }),
         title: 'GMS · Экран игроков',
-        frame: test,
-        fullscreen: !test,
-        movable: test,
-        resizable: test,
-        alwaysOnTop: !test,
-        skipTaskbar: !test,
-        minimizable: test,
       },
       publicSession,
       'player.cjs',
     )
     player = win
-    target = test ? null : choice
-    pulse = Date.now()
+    target = choice.id
     const lost = () => {
       if (player === win) disconnect('error')
     }
-    const close = () => {
-      if (player === win) disconnect()
-    }
-    startup = setTimeout(lost, 7000)
     keys(win)
-    win.once('closed', close)
-    win.on('unresponsive', lost)
-    win.on('minimize', close)
+    win.once('closed', () => {
+      if (player === win) disconnect()
+    })
     win.webContents.on('render-process-gone', lost)
-    if (!test) {
-      win.on('leave-full-screen', close)
-      win.on('move', () => {
-        if (isReady && !contained(win.getBounds(), bounds)) close()
+    for (const event of [
+      'move',
+      'enter-full-screen',
+      'leave-full-screen',
+      'minimize',
+      'restore',
+      'show',
+    ])
+      win.on(event, () => {
+        if (player === win) reportWindow()
       })
-    }
     try {
       await win.loadURL(playerURL)
-      if (player === win) {
-        if (!test && !contained(win.getBounds(), bounds)) return lost()
-        win.showInactive()
-      }
+      if (player === win) place(win, choice)
     } catch {
       lost()
     }
@@ -226,16 +258,14 @@ function boot() {
   ipcMain.on('ready', (e, size) => {
     if (!active(e)) return
     if (!viewport(size)) return disconnect('error')
-    if (isReady && link.size?.width === size.width && link.size?.height === size.height) return
-    clearTimeout(startup)
-    isReady = true
-    link.start(size)
+    if (link.size) link.resize(size)
+    else link.start(size)
   })
   ipcMain.on('ack', (e, ack) => {
     if (active(e)) link.ack(ack)
   })
   ipcMain.on('show', (e, p) => {
-    if (gm(e) && !link.send(p) && p?.session === link.session) disconnect('error')
+    if (gm(e) && p?.session === link.session && p.rev > link.rev && !link.send(p)) link.black()
   })
   ipcMain.on('curtain', (e) => {
     if (active(e)) blackout()
@@ -251,55 +281,25 @@ function boot() {
   ipcMain.on('disconnect', (e) => {
     if (gm(e)) disconnect()
   })
-  ipcMain.on('lost', (e) => {
-    if (active(e)) disconnect('error')
-  })
-  ipcMain.on('pulse', (e) => {
-    if (gm(e)) pulse = Date.now()
-  })
-  const timer = setInterval(() => {
-    if (!player) return
-    if (Date.now() - pulse > 5000) return disconnect('error')
-    player.webContents.send('pulse')
-  }, 900)
   function topology() {
-    if (
-      !screen.getAllDisplays().some((d) => d.id === home) ||
-      screen.getPrimaryDisplay().id !== home
-    ) {
-      master.hide()
-      disconnect()
-      app.quit()
-      return
-    }
-    disconnect()
     notify({ kind: 'displays' })
+    reportWindow()
   }
-  for (const event of ['display-added', 'display-removed', 'display-metrics-changed'])
-    screen.on(event, topology)
+  screen.on('display-removed', (_, display) => {
+    if (player && String(display.id) === target) disconnect('removed')
+    topology()
+  })
+  screen.on('display-added', topology)
+  screen.on('display-metrics-changed', topology)
+  master.on('moved', topology)
   powerMonitor.on('suspend', () => disconnect())
   powerMonitor.on('lock-screen', () => disconnect())
-  for (const event of ['move', 'resize']) {
-    master.on(event, () => {
-      if (target && !options().some((d) => d.id === target.id)) disconnect()
-    })
-  }
-  for (const event of ['will-move', 'will-resize']) {
-    master.on(event, (e, rect) => {
-      if (target && !optionsFor(rect)) e.preventDefault()
-    })
-  }
-  function optionsFor(rect) {
-    return displaysFor(screen.getAllDisplays(), home, rect).some((d) => d.id === target.id)
-  }
-  master.on('unresponsive', () => disconnect())
   master.webContents.on('render-process-gone', () => {
     disconnect()
     app.quit()
   })
   master.webContents.on('did-start-loading', () => disconnect())
   master.on('closed', () => {
-    clearInterval(timer)
     disconnect()
     globalShortcut.unregisterAll()
     app.quit()

@@ -530,6 +530,7 @@ export function prepView(node, api, areaId) {
 export const statuses = {
   offline: 'Окно не подключено',
   error: 'Связь потеряна',
+  removed: 'Монитор отключён',
   hidden: 'Скрыто',
   hiding: 'Затемнение…',
   loading: 'Загрузка…',
@@ -548,6 +549,89 @@ export function controlView(node, api, areaId) {
   node.className = 'pw-control'
   const badge = el('span', 'badge')
   const monitor = el('div', 'monitor')
+  const { host } = api
+  const target = select('Монитор', [], '', (id) => {
+    if (d.session) host.connect(id)
+  })
+  const connect = button(
+    'Подключить',
+    'power',
+    () => host.connect(target.value),
+    'Подключить',
+    'connect',
+  )
+  const close = button('Отключить', 'power', () => host.disconnect())
+  const mode = button('На весь экран', 'fit', () => host.fullscreen())
+  const restore = button('Восстановить окно', 'monitor', () => host.restore(), 'Вернуть')
+  const devices = el('div', 'row devices', target, connect, mode, restore, close)
+  const screenState = el('small', 'muted')
+  let options
+  function connection() {
+    if (options !== host.screens.displays) {
+      const last = target.value
+      options = host.screens.displays
+      target.replaceChildren(...options.map((o) => new Option(o.name, o.id)))
+      if (options.some((o) => o.id === last)) target.value = last
+    }
+    if (d.window?.display && options.some((o) => o.id === d.window.display))
+      target.value = d.window.display
+    connect.hidden = !!d.session
+    close.hidden = mode.hidden = !d.session
+    restore.hidden = !d.window?.minimized
+    mode.title = d.window?.fullscreen ? 'В оконный режим' : 'На весь экран'
+    mode.setAttribute('aria-label', mode.title)
+    screenState.textContent = d.window?.minimized
+      ? 'Окно свёрнуто'
+      : d.window?.fullscreen
+        ? 'Во весь экран · Esc — в окно'
+        : d.session
+          ? 'Оконный режим · F11 — во весь экран'
+          : ''
+  }
+  const choose = select('Материал для показа', [], '', (id) => {
+    if (!id) return
+    api.apply((s) => {
+      s.layers = [layerOf(id)]
+    })
+    showPreview(true)
+  })
+  const settings = button('Доступ к материалу', 'settings', () => {
+    const layer = api.draft().layers.find((l) => l.visible)
+    if (layer) sourceTools(api, layer, p.sources.items.get(layer.id))
+  })
+  const layers = button('Открыть редактор слоёв', 'layers', api.editLayers)
+  const prep = el('div', 'row devices', choose, settings, layers)
+  let ticket = 0,
+    disposed = false,
+    previewing = false
+  const prepared = el('div', 'monitor prepared')
+  const previewButton = button(
+    'Предпросмотр',
+    'eye',
+    () => showPreview(!previewing),
+    'Предпросмотр',
+  )
+  function showPreview(on) {
+    previewing = on
+    prepared.hidden = !on
+    monitor.hidden = bar.hidden = on
+    previewButton.textContent = on ? 'К эфиру' : 'Предпросмотр'
+    previewButton.setAttribute('aria-pressed', String(on))
+    preview()
+  }
+  async function preview() {
+    const job = ++ticket
+    if (!previewing) return
+    const data = structuredClone(api.draft())
+    try {
+      const frame = await api.preview(data, { width: 800, height: 450 })
+      if (job === ticket && !disposed)
+        prepared.replaceChildren(frame, el('span', 'preview-label', 'Только мастер'))
+    } catch {
+      if (job === ticket && !disposed)
+        prepared.replaceChildren(el('span', 'empty', 'Проверьте доступ к материалу'))
+    }
+  }
   const rev = el('span', 'muted grow')
   const percent = button('Вписать кадр', null, () => zoom(0))
   function zoom(delta) {
@@ -569,7 +653,9 @@ export function controlView(node, api, areaId) {
   const show = button('Показать', 'radio', () => publish(), 'Показать', 'accent')
   const update = button('Обновить', 'refresh', () => publish(), 'Обновить', 'accent')
   function publish() {
-    if (!d.publish(api.draft(), sound.checked)) api.notice('Проверьте разрешения и видимость слоёв')
+    if (!d.publish(api.draft(), sound.checked))
+      return api.notice('Проверьте разрешения и видимость слоёв')
+    showPreview(false)
     sound.checked = false
   }
   const hide = button('Скрыть', 'hidden', () => d.curtain(), 'Скрыть')
@@ -577,9 +663,22 @@ export function controlView(node, api, areaId) {
   const pause = button('Пауза видео', 'pause', () => d.togglePause(), 'Пауза видео')
   const revoke = button('Отозвать', 'revoke', api.revoke, 'Отозвать', 'warn')
   const source = el('div', 'active-source')
-  const mainActions = el('div','output-actions row', show, update, hide)
+  const mainActions = el('div', 'output-actions row', previewButton, show, update, hide)
   const buttons = el('div', 'buttons', freeze, pause, revoke)
-  const area = el('div', 'output-area', monitor, bar, source, buttons, audio)
+  const area = el(
+    'div',
+    'output-area',
+    devices,
+    prep,
+    monitor,
+    prepared,
+    bar,
+    screenState,
+    source,
+    buttons,
+    audio,
+  )
+  showPreview(false)
   node.append(heading('Экран игроков', 'monitor', badge), area, mainActions)
   let last
   function control() {
@@ -587,8 +686,15 @@ export function controlView(node, api, areaId) {
     const video = p.sources.videoActive()
     const waiting = d.busy || (d.pending !== null && d.pending !== undefined)
     const live = d.confirmed
-    badge.textContent = statuses[d.status]
-    badge.className = 'badge ' + (active ? 'on' : '')
+    connection()
+    badge.textContent = d.window?.minimized
+      ? 'Свёрнуто'
+      : d.delayed
+        ? 'Нет подтверждения'
+        : statuses[d.status]
+    badge.className = 'badge ' + (live && !d.window?.minimized && !d.delayed ? 'on' : '')
+    if (previewing && ['hiding', 'revoked', 'error', 'removed'].includes(d.status))
+      showPreview(false)
     if (live) {
       if (last !== live) {
         const image = el('img')
@@ -629,17 +735,22 @@ export function controlView(node, api, areaId) {
         : 'Нет сигнала'
     source.replaceChildren(
       el('small', 'muted', active ? 'ВЫВОД' : 'К ПОКАЗУ'),
-      el('strong', '', (d.active || api.draft()).name),
+      el('strong', '', (d.displayed || d.active || api.draft()).name),
       el(
         'small',
         'muted',
-        (d.active || api.draft()).layers
+        (d.displayed || d.active || api.draft()).layers
           .filter((l) => l.visible)
           .map((l) => p.sources.items.get(l.id)?.name)
           .filter((n) => n && n !== (d.active || api.draft()).name)
           .join(' · '),
       ),
     )
+    const visible = api.draft().layers.filter((l) => l.visible)
+    const blocked = visible.find((l) => !p.sources.allowed(l))
+    settings.disabled = visible.length !== 1 || !p.sources.items.has(visible[0]?.id)
+    settings.classList.toggle('warn', !!blocked)
+    settings.title = blocked ? 'Проверить доступ к материалу' : 'Настройки доступа'
     show.hidden = active
     update.hidden = !active
     show.disabled = update.disabled =
@@ -668,5 +779,25 @@ export function controlView(node, api, areaId) {
       .layers.some((l) => l.visible && p.sources.items.get(l.id)?.type === 'video')
     if (!d.session || audio.hidden) sound.checked = false
   }
-  return { render: control, control }
+  function render() {
+    const draft = api.draft()
+    choose.replaceChildren(
+      new Option('Слои · ' + draft.name, ''),
+      ...Array.from(p.sources.items, ([id, o]) => new Option(types[o.type] + ' · ' + o.name, id)),
+    )
+    choose.options[0].disabled = true
+    choose.value =
+      draft.layers.length === 1 && p.sources.items.has(draft.layers[0].id) ? draft.layers[0].id : ''
+    control()
+    preview()
+  }
+  return {
+    render,
+    control,
+    preview,
+    dispose() {
+      disposed = true
+      ticket++
+    },
+  }
 }

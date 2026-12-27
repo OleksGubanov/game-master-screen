@@ -35,6 +35,7 @@ export class Director {
     this.paused = false
     this.frozen = false
     this.confirmed = null
+    this.delayed = false
     this.status = status
   }
   curtain(reason = 'hidden') {
@@ -44,7 +45,15 @@ export class Director {
     this.changed()
   }
   event(e) {
-    if (e.kind === 'offline' || e.kind === 'error') {
+    if (e.kind === 'window') {
+      this.window = e
+    } else if (e.kind === 'delayed' && e.session === this.session && e.rev === this.rev) {
+      this.delayed = true
+    } else if (e.kind === 'resize' && e.session === this.session) {
+      this.size = e.size
+      this.refresh()
+    } else if (['offline', 'removed', 'error'].includes(e.kind)) {
+      this.window = null
       this.session = 0
       this.reason = null
       this.reset(e.kind)
@@ -56,6 +65,7 @@ export class Director {
       this.size = e.size
     } else if (e.kind === 'ack') {
       if (e.session !== this.session || e.rev !== this.rev || !this.session) return
+      this.delayed = false
       if (e.rev === 0) {
         if (this.status !== 'hiding') return
         this.status = this.reason || 'hidden'

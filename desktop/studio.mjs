@@ -45,7 +45,6 @@ import {
   el,
   button,
   icon,
-  select,
   dialog,
   statuses,
 } from '../modules/presentation/src/index.mjs'
@@ -320,6 +319,7 @@ async function boot() {
     },
     registerImage: providers.registerImage,
     prepare(id) {
+      find(controlId)
       find(prepId)
       module.prepare('map-' + id)
       notice('Карта в подготовке. Для вывода нажмите «Показать».')
@@ -345,16 +345,12 @@ async function boot() {
     },
   }
   const brand = el('div', 'brand', el('i', 'mark', icon('layers', 23)), el('strong', '', 'Ширма'))
-  const output = el('div', 'row connection')
-  const target = select('Монитор', [], null, () => {})
-  const connect = button(
-    'Подключить',
-    'power',
-    () => host.connect(target.value),
-    'Подключить',
-    'connect',
-  )
-  const close = button('Отключить', 'power', () => host.disconnect(), 'Отключить')
+  const signal = el('span')
+  const output = button('Открыть пульт игроков', 'monitor', () => attempt(() => {
+    find(controlId)
+    root.querySelector('.pw-control select')?.focus()
+  }), 'Экран игроков', 'connection')
+  output.append(signal)
   const blackout = button(
     'Затемнить · Ctrl+Shift+B',
     'black',
@@ -365,34 +361,31 @@ async function boot() {
   const key = el('kbd', '', 'Ctrl Shift B')
   blackout.append(key)
   const hint = el('span', 'hint')
-  async function reloadDisplays() {
-    const { displays, shortcut } = await host.list()
-    target.replaceChildren(...displays.map((d) => new Option(d.name, d.id)))
-    hint.textContent = shortcut ? 'Ctrl+Shift+B · глобально' : 'Ctrl+Shift+B · в окне'
-  }
-  await reloadDisplays()
-
+  const screens = await host.list()
+  hint.textContent = screens.shortcut ? 'Ctrl+Shift+B · глобально' : 'Ctrl+Shift+B · в окне'
+  let request = 0
   const bridge = {
-    ...host,
-    listen: (fn) =>
-      host.listen((e) => {
-        if (e.kind === 'displays') reloadDisplays()
-        else fn(e)
-      }),
+    ...host, screens,
+    listen: fn => host.listen(async e => {
+      if (e.kind !== 'displays') return fn(e)
+      if (e.missing) notice('Монитор недоступен. Выберите другой экран.')
+      const ticket = ++request
+      const result = await host.list()
+      if (ticket !== request) return
+      screens.displays = result.displays
+      module.controls()
+    }),
   }
-  const status = (d) => {
-    const connected = !!d.session
-    if (['hiding', 'offline', 'error'].includes(d.status))
-      document.querySelectorAll('.private-trial').forEach((v) => {
+  const status = d => {
+    if (['hiding', 'offline', 'removed', 'error'].includes(d.status))
+      document.querySelectorAll('.private-trial').forEach(v => {
         v.muted = true
         v.pause()
       })
-    connect.hidden = connected
-    close.hidden = !connected
-    target.disabled = connected
-    hint.title = statuses[d.status]
-    if (d.status === 'error')
-      notice('Экран отключён. Проверьте дисплей и разрешение всплывающих окон.')
+    signal.textContent = d.window?.minimized ? 'Свёрнуто' : d.delayed ? 'Нет подтверждения' : statuses[d.status]
+    output.classList.toggle('on', !!d.confirmed && !d.window?.minimized && !d.delayed)
+    if (d.status === 'error') notice('Связь с окном игроков потеряна. Подключите его снова.')
+    if (d.status === 'removed') notice('Монитор игроков отключён. Выберите другой экран.')
   }
   module = mountPresentation({
     state: data.show,
@@ -401,6 +394,7 @@ async function boot() {
     save: changed,
     notice,
     status,
+    editLayers: () => attempt(() => find(prepId)),
   })
   status(module.director)
 
@@ -511,7 +505,6 @@ async function boot() {
     ensure(store.can('data', redo, origin), 'В этом редакторе история пуста')
     store[op]('data', origin)
   }
-  output.append(icon('monitor', 18), target, connect, close)
   bar.append(
     brand,
     button('Проект', 'layers', projectMenu, 'Проект'),
@@ -563,9 +556,6 @@ async function boot() {
       e.preventDefault()
       attempt(() => travel(e.code === 'KeyY' || e.shiftKey, e.altKey))
     }
-  })
-  navigator.mediaDevices?.addEventListener('devicechange', () => {
-    if (providers.sources.videoActive()) module.director.curtain()
   })
   addEventListener('beforeunload', (e) => {
     if (!io.busy || leaving) return

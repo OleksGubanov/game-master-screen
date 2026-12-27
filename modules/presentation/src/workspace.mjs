@@ -5,7 +5,15 @@ import { prepView, controlView, icon } from './views.mjs'
 
 export const prepId = 'gms.presentation.prepare',
   controlId = 'gms.presentation.monitor'
-export function mountPresentation({ state, host, providers, save, notice, status = () => {} }) {
+export function mountPresentation({
+  state,
+  host,
+  providers,
+  save,
+  notice,
+  editLayers,
+  status = () => {},
+}) {
   validateState(state)
   const { sources } = providers
   const views = new Map(),
@@ -22,7 +30,7 @@ export function mountPresentation({ state, host, providers, save, notice, status
   let previewTimer
   const off = sources.subscribe(({ id, revoke }) => {
     if (sources.items.get(id)?.type === 'video') return
-    if (!draft()?.layers.some(l=>l.id===id && l.visible)) return
+    if (!draft()?.layers.some((l) => l.id === id && l.visible)) return
     const repaint = () => {
       previewTimer = null
       for (const v of views.values()) v.preview?.()
@@ -30,7 +38,7 @@ export function mountPresentation({ state, host, providers, save, notice, status
     if (revoke) {
       clearTimeout(previewTimer)
       repaint()
-    } else if (!previewTimer) previewTimer = setTimeout(repaint,80)
+    } else if (!previewTimer) previewTimer = setTimeout(repaint, 80)
   })
   const draft = () => state.scenes.find((s) => s.key === state.selected)
   function apply(fn) {
@@ -61,6 +69,8 @@ export function mountPresentation({ state, host, providers, save, notice, status
   }
   const api = {
     director,
+    host,
+    editLayers,
     providers,
     save,
     notice,
@@ -100,8 +110,11 @@ export function mountPresentation({ state, host, providers, save, notice, status
   })
   return {
     director,
+    controls,
     history,
     prepare(id) {
+      if (draft().layers.length === 1 && draft().layers[0].id === id && draft().layers[0].visible)
+        return
       apply((s) => {
         s.layers = [layerOf(id)]
       })
@@ -109,7 +122,7 @@ export function mountPresentation({ state, host, providers, save, notice, status
     refresh,
     contents: [
       content(prepId, 'Подготовка', 'layers', prepView),
-      content(controlId, 'Контроль', 'monitor', controlView),
+      content(controlId, 'Пульт игроков', 'monitor', controlView),
     ],
     dispose() {
       for (const v of views.values()) v.dispose?.()

@@ -279,3 +279,26 @@ body {
     gap: 6px;
   }
 }
+
+#bar .connection span {
+  color: var(--muted);
+  font-size: 12px;
+}
+#bar .connection.on span { color: #8fdcbc; }
+.pw-control .devices { margin-bottom: 6px; gap: 5px; }
+.pw-control .devices select { flex: 1; width: 0; }
+.pw-control .prepared canvas { width: 100%; height: 100%; object-fit: contain; }
+.pw-control .preview-label {
+  position: absolute;
+  inset: 5px auto auto 5px;
+  background: #151515e0;
+  color: var(--gold);
+  font-size: 12px;
+  padding: 4px 7px;
+  border-radius: 4px;
+}
+.pw-control .output-actions button { padding-inline: 6px; font-size: 13px; }
+@container (max-width: 350px) {
+  .output-actions { flex-wrap: wrap; }
+  .output-actions svg { display: none; }
+}
