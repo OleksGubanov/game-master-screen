@@ -50,7 +50,8 @@ export const validPacket = (p) =>
   exact(p, ['session', 'rev', 'scene']) &&
   positive(p.session) &&
   Number.isSafeInteger(p.rev) &&
-  (p.rev === 0 ? p.scene === null : p.rev > 0 && sceneValid(p.scene))
+  p.rev >= 0 &&
+  (p.scene === null || (p.rev > 0 && sceneValid(p.scene)))
 export const validAck = (a) =>
   exact(a, ['session', 'rev', 'state']) &&
   positive(a.session) &&
@@ -93,7 +94,7 @@ export class OutputLink {
       !validPacket(p) ||
       p.session !== this.session ||
       p.rev <= this.rev ||
-      this.pending
+      (this.pending && p.scene !== null)
     )
       return false
     this.issue(p)
@@ -103,7 +104,7 @@ export class OutputLink {
     clearTimeout(this.timer)
     const { session, rev } = p
     this.rev = rev
-    this.pending = { session, rev }
+    this.pending = { session, rev, black: p.scene === null }
     this.notify({ kind: 'sending', session, rev, size: this.size })
     this.timer = setTimeout(() => this.disconnect('error'), rev ? this.timeout : 2000)
     this.deliver(p)
@@ -118,7 +119,7 @@ export class OutputLink {
       a.rev !== pending.rev
     )
       return false
-    if (a.state === 'error' || (a.rev === 0) !== (a.state === 'black')) {
+    if (a.state === 'error' || pending.black !== (a.state === 'black')) {
       this.disconnect('error')
       return false
     }

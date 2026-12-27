@@ -1,7 +1,7 @@
 import { publicFrame, nameOf, uid, ensure } from '../modules/object-cards/core.mjs'
 import { MapSource, state, nodes, ui, decode } from '../modules/map/src/index.mjs'
 import { edit, camera, addMap } from '../modules/map/src/space.mjs'
-import { policy } from '../modules/map/src/presentation.mjs'
+import { mapAccess, accessReduced } from '../modules/map/src/presentation.mjs'
 import {
   Sources,
   raster,
@@ -56,6 +56,7 @@ export function resources({ store, files, media, data }) {
 export async function providers({
   store,
   data,
+  workspace,
   files,
   media,
   world,
@@ -76,16 +77,17 @@ export async function providers({
     const key = id.slice(4),
       d = followers.get(key)
     return (
-      (d?.map.id === key && !d.disposed ? d.cam : findMap(key)?.cam) ??
-      data.map.workspace.contexts?.[d?.id]?.cameras?.[key] ??
+      d?.v.cameras[key] ??
+      findMap(key)?.cam ??
+      Object.values(workspace.contexts).find((v) => v.cameras?.[key])?.cameras[key] ??
       camera(current(id))
     )
   }
-  function invalidate(id) {
+  function invalidate(id, redraw = false) {
     a.epochs[id] = epoch(id) + 1
     for (const [key, shot] of Object.entries(a.shots))
       if (shot.parent === id) sources.notify(key, true)
-    sources.notify(id, true)
+    sources.notify(id, !redraw, redraw)
   }
   function permission(id, allow) {
     const src = sources.items.get(id)
@@ -127,7 +129,8 @@ export async function providers({
         flag(d, b.label + ' · ' + f.label, !!a.fields[id]?.some(same), (on) => {
           a.fields[id] = (a.fields[id] || []).filter((r) => !same(r))
           if (on) a.fields[id].push({ block: b.id, key: f.key })
-          invalidate(id)
+          if (!on) invalidate(id, sources.allowed({ id }))
+          else sources.notify(id)
           changed()
           refresh()
         })
@@ -142,11 +145,10 @@ export async function providers({
       const src = sources.items.get(id)
       src.name = name
       if (type === 'map') src.granted = current(id).public
-      if (prev && fingerprints.get(id) !== stamp) invalidate(id)
-      else if (prev && affected) {
-        if (event.undoOf || event.redoOf || !sources.allowed({ id })) sources.notify(id, true)
-        else sources.notify(id)
-      }
+      const before = fingerprints.get(id)
+      const restricted = prev && (type === 'map' ? accessReduced(before, stamp) : before !== stamp)
+      if (restricted) invalidate(id, sources.allowed({ id }))
+      else if (prev && affected) sources.notify(id, !sources.allowed({ id }))
       fingerprints.set(id, stamp)
     }
     for (const m of Object.values(state(store).maps)) {
@@ -180,7 +182,7 @@ export async function providers({
               ),
             ),
         },
-        policy(store, m) + check(),
+        mapAccess(store, m, media, fingerprints.get(id)),
         event?.targetIds.some((k) => k === 'gms-map-project' || Object.hasOwn(m.tokens, k)),
       )
     }
@@ -188,11 +190,15 @@ export async function providers({
       const id = 'card-' + n.id
       const grant = () => ({ allowed: true, id: n.id, fields: a.fields[id] || [] })
       const adapter = worldAdapters({ publicFrame, store, grant })
-      const signature = n.blocks.map((b) => [
-        b.id,
-        b.secret,
-        b.fields.map((f) => [f.key, f.secret, f.unknown, f.links]),
-      ])
+      const signature = n.blocks
+        .filter((b) => a.fields[id]?.some((r) => r.block === b.id))
+        .map((b) => [
+          b.id,
+          b.secret,
+          b.fields
+            .filter((f) => a.fields[id].some((r) => r.block === b.id && r.key === f.key))
+            .map((f) => [f.key, f.secret, f.unknown, f.links]),
+        ])
       register(
         id,
         'card',

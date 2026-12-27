@@ -12,7 +12,7 @@ import {
   adjustResource,
 } from '../src/world.mjs'
 import { edit, updateTokens, move } from '../src/space.mjs'
-import { consumer, seal } from '../src/presentation.mjs'
+import { consumer, seal, mapAccess, accessReduced } from '../src/presentation.mjs'
 import { camera } from '../src/space.mjs'
 test('permission intersection, inherited and overridden styles, images, conditions and missing fields', () => {
   const s = project(),
@@ -64,7 +64,10 @@ test('permission intersection, inherited and overridden styles, images, conditio
 test('stale frames cannot revive a revoked image, fractional boundaries are sealed', () => {
   const seen = [],
     target = {
-      getContext: () => ({ putImageData: (image) => seen.push(image), fillRect: () => seen.push(null) }),
+      getContext: () => ({
+        putImageData: (image) => seen.push(image),
+        fillRect: () => seen.push(null),
+      }),
     }
   const send = consumer(target),
     pixels = { width: 43, height: 25, data: new Uint8ClampedArray(43 * 25 * 4).fill(255) }
@@ -90,4 +93,40 @@ test('denied second write rolls back first write, no commit events', () => {
   assert.deepEqual(s.snapshot(), base.snapshot())
   assert.equal(count, 0)
   assert.equal(s.can('data'), false)
+})
+
+test('Live policy distinguishes reveals, movement, private fields, partial fog and undo', () => {
+  const s = project(),
+    id = Object.keys(state(s).maps)[0]
+  const actor = create(s, id, { x: 4, y: 3 }, 'Secret name')
+  const m = () => state(s).maps[id]
+  updateTokens(s, id, [actor], (t, map) => {
+    map.public = t.public = true
+    t.fields = ['identification/name']
+  })
+  const read = (previous) => mapAccess(s, m(), new Map(), previous)
+  const start = read()
+  move(s, id, [actor], { x: 6, y: 4 })
+  assert.equal(accessReduced(start, read(start)), false)
+  s.transact('private name', (tx) => {
+    tx.edit('nodes', actor).blocks[0].fields[0].secret = true
+  })
+  assert.equal(tokens(s, m(), true)[0].name, '')
+  const hidden = read(start)
+  assert.equal(accessReduced(start, hidden), true)
+  const stroke = (cover) =>
+    edit(s, id, 'fog', (map) => {
+      map.fog.strokes.push({ kind: 'brush', points: [{ x: 16, y: 12 }], radius: 2, cover })
+    })
+  stroke(true)
+  const covered = read(hidden)
+  assert.equal(accessReduced(hidden, covered), true)
+  move(s, id, [actor], { x: 16, y: 12 })
+  const inside = read(covered)
+  assert.equal(accessReduced(covered, inside), true)
+  stroke(false)
+  const open = read(inside)
+  assert.equal(accessReduced(inside, open), false)
+  s.undo('data', 'map')
+  assert.equal(accessReduced(open, read(open)), true)
 })

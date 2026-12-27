@@ -50,6 +50,7 @@ function setup(resolve = () => field, capture = () => 'screen') {
     wire,
     director,
     ack,
+    update: (redact = false) => update({ id: part.id, redact }),
     revoke() {
       permitted = false
       update({ id: part.id, revoke: true })
@@ -190,4 +191,65 @@ test('P08 malformed messages cannot bring file URLs or hidden layer metadata acr
     const layer = { ...field, x: 0, y: 0, scale: 100, ...extra }
     assert.equal(sceneValid({ background: '#000000', layers: [layer] }), false)
   }
+})
+
+test('Visible edits coalesce, restrictive edits clear a pending image without dropping camera or session', async () => {
+  let value = 'start',
+    finish
+  const {
+    director: d,
+    wire,
+    ack,
+    update,
+  } = setup(() =>
+    value === 'slow'
+      ? new Promise((r) => {
+          finish = r
+        })
+      : { ...field, value },
+  )
+  const camera = { x: 2, y: 3, zoom: 1.4 }
+  await ack()
+  const session = d.session
+  d.publish({ ...draft, layers: [{ ...part, mode: 'free', camera }] })
+  await tick()
+  await ack()
+  value = 'slow'
+  update()
+  for (let i = 0; i < 40; i++) {
+    value = 'next' + i
+    update()
+  }
+  finish({ ...field, value: 'obsolete' })
+  await tick()
+  assert.equal(wire.length, 3)
+  const dropped = wire.at(-1)
+  assert.equal(dropped.scene.layers[0].value, 'next39')
+  update(true)
+  assert.equal(wire.at(-1).scene, null)
+  assert.equal(await ack(dropped), false)
+  assert.equal(d.confirmed, null)
+  value = 'safe'
+  update(true)
+  await ack()
+  await tick()
+  assert.equal(wire.at(-1).scene.layers[0].value, 'safe')
+  await ack()
+  assert.deepEqual(d.active.layers[0].camera, camera)
+  assert.equal(d.session, session)
+  assert.equal(d.status, 'live')
+  d.toggleFreeze()
+  update(true)
+  await ack()
+  assert.equal(d.status, 'frozen')
+  assert.equal(d.confirmed, null)
+  d.toggleFreeze()
+  await tick()
+  update(true)
+  const blank = wire.at(-1)
+  d.curtain()
+  assert.equal(await ack(blank), false)
+  await ack()
+  assert.equal(d.status, 'hidden')
+  assert.equal(d.active, null)
 })

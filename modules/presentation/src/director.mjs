@@ -24,9 +24,10 @@ export class Director {
     this.offSources = sources.subscribe((e) => this.invalidate(e))
   }
   reset(status) {
-    clearTimeout(this.loadTimer)
     this.ticket++
     this.sources.stop()
+    this.displayed = null
+    this.redacting = false
     this.active = null
     this.pending = null
     this.busy = false
@@ -62,6 +63,14 @@ export class Director {
       } else {
         if (!this.pending || this.status === 'hiding') return
         this.pending = null
+        if (this.redacting) {
+          this.redacting = false
+          this.status = this.frozen ? 'frozen' : 'loading'
+          if (!this.frozen) this.refresh()
+          this.changed()
+          return
+        }
+        this.displayed = this.active
         this.status = this.frozen ? 'frozen' : this.paused ? 'paused' : 'live'
         this.confirmed = { rev: e.rev, image: e.image }
         this.sources.audible?.()
@@ -73,10 +82,25 @@ export class Director {
   allowed() {
     return this.active?.layers.every((l) => this.sources.allowed(l)) === true
   }
-  invalidate({ id, revoke = false }) {
-    if (!this.active?.layers.some((l) => l.id === id)) return
-    if (revoke || !this.allowed()) return this.curtain('revoked')
-    if (!this.frozen) this.refresh()
+  invalidate({ id, revoke = false, redact = false }) {
+    const uses = (scene) => scene?.layers.some((l) => l.id === id)
+    const current = uses(this.active)
+    // While switching materials the outgoing image is still on the screen.
+    if (!current && !uses(this.displayed)) return
+    if ((current && revoke) || !this.allowed()) return this.curtain('revoked')
+    if (redact || revoke) {
+      if (this.redacting) return
+      // A revision within this session clears pixels immediately and cancels
+      // any in-flight decode. Only an emergency curtain rotates the session.
+      this.ticket++
+      this.busy = false
+      this.redacting = true
+      this.displayed = this.confirmed = null
+      this.status = 'redacting'
+      this.pending = ++this.rev
+      this.host.send({ session: this.session, rev: this.rev, scene: null })
+      this.changed()
+    } else if (current && !this.frozen) this.refresh()
   }
   publish(draft, sound = false) {
     if (!this.session || this.status === 'hiding' || this.pending || this.busy) return false
@@ -87,7 +111,6 @@ export class Director {
     this.ticket++
     this.active = next
     this.frozen = this.paused = this.dirty = false
-    this.confirmed = null
     this.status = 'loading'
     try {
       this.sources.start(next.layers, sound)
@@ -108,14 +131,11 @@ export class Director {
     const job = ++this.ticket
     this.dirty = false
     this.busy = true
-    this.loadTimer = setTimeout(() => {
-      if (job === this.ticket) this.curtain('failed')
-    }, 8000)
     try {
       const scene = await compose(this.active, this.sources, this.size)
       if (job !== this.ticket) return
-      clearTimeout(this.loadTimer)
       this.busy = false
+      if (this.dirty) return this.refresh()
       if (!this.allowed()) return this.curtain('revoked')
       const packet = { session: this.session, rev: ++this.rev, scene }
       this.pending = this.rev
@@ -123,15 +143,17 @@ export class Director {
       this.changed()
       this.host.send(packet)
     } catch {
-      if (job === this.ticket) this.curtain('failed')
+      if (job !== this.ticket) return
+      this.busy = false
+      if (this.dirty) return this.refresh()
+      this.curtain('failed')
     }
   }
   toggleFreeze() {
-    if (!this.active || !this.confirmed) return
+    if (!this.active || (!this.confirmed && !this.frozen)) return
     if (!this.allowed()) return this.curtain('revoked')
     this.frozen = !this.frozen
     if (this.frozen && this.busy) {
-      clearTimeout(this.loadTimer)
       this.ticket++
       this.busy = false
     }

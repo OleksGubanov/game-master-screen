@@ -16,14 +16,15 @@ import {
 export { ensure, uid, nameOf, identity, isResource, byKey, validId }
 export const rootId = 'gms-map-project'
 export const state = (s) => s.get('nodes', rootId).workspace
-export const selectable = (n) => !!n && n.id !== rootId && !n.blocks.some(b=>b.defId==='gms-scenario-v1')
+export const selectable = (n) =>
+  !!n && n.id !== rootId && !n.blocks.some((b) => b.defId === 'gms-scenario-v1')
 export const nodes = (s) => s.values('nodes').filter(selectable)
 // New references use the block ID. Reject ambiguous definition aliases from older maps.
 export function fieldBlock(n, key) {
-  const exact = n.blocks.find(b=>b.id===key)
-  if(exact) return exact
-  const legacy = n.blocks.filter(b=>b.defId===key)
-  if(legacy.length === 1) return legacy[0]
+  const exact = n.blocks.find((b) => b.id === key)
+  if (exact) return exact
+  const legacy = n.blocks.filter((b) => b.defId === key)
+  if (legacy.length === 1) return legacy[0]
 }
 export const address = (n) => identity(n).location
 export function object(s, id) {
@@ -125,7 +126,15 @@ export function newNode(label = '', meter) {
   return n
 }
 export function token(id) {
-  return { id, style: 'basic', override: {}, public: false, fields: [], portrait: false, locked: false }
+  return {
+    id,
+    style: 'basic',
+    override: {},
+    public: false,
+    fields: [],
+    portrait: false,
+    locked: false,
+  }
 }
 export function placeNode(tx, m, n, p) {
   ensure(Number.isFinite(p.x) && Number.isFinite(p.y), 'Нужна точка зоны')
@@ -166,7 +175,7 @@ function attachResource(s, ids, r, mapId) {
   return r.defId
 }
 export function adjustResource(s, id, defId, delta) {
-  const b = fieldBlock(object(s,id), defId)
+  const b = fieldBlock(object(s, id), defId)
   ensure(isResource(b), 'У объекта нет такого ресурса')
   return s.dispatch(
     'resource',
@@ -176,7 +185,7 @@ export function adjustResource(s, id, defId, delta) {
 }
 export function fieldValue(n, ref, store) {
   const [def, key] = ref.split('/')
-  const block = fieldBlock(n,def)
+  const block = fieldBlock(n, def)
   const f = block && byKey(block, key)
   if (!f) return
   if (['number', 'integer', 'date', 'text', 'boolean'].includes(f.type)) return f.value
@@ -192,6 +201,14 @@ export function fieldValue(n, ref, store) {
 export function styleOf(w, t) {
   return { ...w.styles[t.style], ...t.override }
 }
+// A token grant can narrow the card permissions, never override them.
+export function publicField(n, t, ref) {
+  if (!t.fields.includes(ref)) return false
+  const [id, key] = ref.split('/')
+  const block = id === 'identification' ? identity(n) : fieldBlock(n, id)
+  const field = block && byKey(block, key)
+  return !!field && !block.secret && !field.secret && !field.unknown && !field.links?.length
+}
 export function tokens(s, m, viewer = false, visible = () => true, imageFor = () => undefined) {
   const w = state(s),
     out = []
@@ -201,7 +218,7 @@ export function tokens(s, m, viewer = false, visible = () => true, imageFor = ()
       p = address(n)
     if (p?.zone !== m.zone || (viewer && (n.secret || t.public !== true || !visible(p)))) continue
     const style = styleOf(w, t),
-      can = (ref) => !viewer || t.fields.includes(ref)
+      can = (ref) => !viewer || publicField(n, t, ref)
     const fields = []
     for (const ref of style.fields) {
       if (!can(ref)) continue
@@ -209,7 +226,12 @@ export function tokens(s, m, viewer = false, visible = () => true, imageFor = ()
       if (v === undefined || (style.nonzero && !v)) continue
       fields.push(typeof v === 'boolean' ? (v ? 'Да' : 'Нет') : String(v))
     }
-    const name = style.text && can('identification/name') ? nameOf(n) : ''
+    const name =
+      style.text && can('identification/name')
+        ? viewer
+          ? byKey(identity(n), 'name').value.trim()
+          : nameOf(n)
+        : ''
     // A viewer gets primitive render properties only. No ID, references or templates.
     out.push({
       x: p.x,

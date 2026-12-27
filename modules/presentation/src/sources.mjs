@@ -11,25 +11,9 @@ export function raster(input, limit = 1920, format = 'image/png') {
   g.drawImage(input, 0, 0, c.width, c.height)
   return c.toDataURL(format, 0.91)
 }
-// Map 26.2 uses a token allowlist. Cards 26.8 also has individual
-// secret/unknown flags. Reject the projection if those grants disagree.
+// Individual field permissions are enforced by the map renderer.
 export function permittedMap(store, m, media) {
-  if (m?.public !== true || [m.image, m.terrain.source].some((key) => key && !media.has(key)))
-    return false
-  for (const token of Object.values(m.tokens)) {
-    if (!token.public) continue
-    const node = store.get('nodes', token.id)
-    if (!node || node.secret) continue
-    for (const ref of token.fields) {
-      const [def, key] = ref.split('/')
-      const legacy=node.blocks.filter(b=>b.defId===def)
-      const block=node.blocks.find(b=>b.id===def) ?? (legacy.length===1?legacy[0]:null)
-      const field = block?.fields.find((f) => f.key === key)
-      if (!field || block.secret || field.secret || field.unknown || field.links?.length)
-        return false
-    }
-  }
-  return true
+  return m?.public === true && [m.image, m.terrain.source].every((key) => !key || media.has(key))
 }
 export function mapProjection({ MapSource, store, media, map, master, current }, layer, size) {
   if (!permittedMap(store, current(), media)) throw Error('Доступ к карте закрыт')
@@ -93,8 +77,8 @@ export class Sources {
     this.listeners.add(fn)
     return () => this.listeners.delete(fn)
   }
-  notify(id, revoke = false) {
-    for (const fn of this.listeners) fn({ id, revoke })
+  notify(id, revoke = false, redact = false) {
+    for (const fn of this.listeners) fn({ id, revoke, redact })
   }
   grant(id, granted) {
     const entry = this.items.get(id)

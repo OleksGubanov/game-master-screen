@@ -537,6 +537,7 @@ export const statuses = {
   frozen: 'Заморожено',
   paused: 'На паузе',
   live: 'В эфире',
+  redacting: 'Скрываем данные…',
   revoked: 'Доступ отозван',
   failed: 'Ошибка источника',
 }
@@ -648,7 +649,7 @@ export function controlView(node, api, areaId) {
       !api.draft().layers.some((l) => l.visible) ||
       api.draft().layers.some((l) => l.visible && !p.sources.allowed(l))
     hide.disabled = !active
-    freeze.disabled = !live
+    freeze.disabled = !live && !d.frozen
     freeze.replaceChildren(
       icon(d.frozen ? 'play' : 'freeze'),
       d.frozen ? 'Продолжить' : 'Заморозить',

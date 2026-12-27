@@ -1,36 +1,50 @@
-import { state, object, styleOf, ensure, address } from './world.mjs'
+import { state, object, styleOf, ensure, address, publicField } from './world.mjs'
 import { camera, transform } from './space.mjs'
-import { surface, draw, canvas } from './render.mjs'
+import { surface, draw, canvas, terrainGrid } from './render.mjs'
 
-// Private policy fingerprint. Freeze content, but invalidate on permission
-// changes, including domain undo. Never bind a snapshot to a debug channel.
-export function policy(s, m) {
-  const w = state(s)
-  return JSON.stringify([
-    m.public,
-    m.image,
-    m.grid.public,
-    m.fog,
-    m.fog.los ? m.terrain : null,
-    m.layers.map((l) => [l.id, l.public, l.show]),
-    m.marks.map((a) => [a.id, a.public, a.layer]),
-    m.gates.map((g) => [g.id, g.public, g.discovered]),
-    Object.values(m.tokens).map((t) => {
-      const n = object(s, t.id),
-        style = styleOf(w, t)
-      return [
-        t.id,
-        t.public,
-        n.secret,
-        t.portrait,
-        style.image,
-        t.fields,
-        style.fields,
-        style.text,
-        address(n)?.zone,
-      ]
-    }),
-  ])
+import { fogCells, index } from './terrain.mjs'
+
+// GM-only list of what the previous frame could reveal. Compare actual fog
+// cells, so revealing an area or moving a visible token needs no blackout.
+export function mapAccess(s, m, media, previous) {
+  const geometry = JSON.stringify([m.x, m.y, m.width, m.ratio])
+  const signature = JSON.stringify([geometry, m.fog, m.fog.los && m.terrain])
+  let mask = previous?.mask
+  if (mask?.signature !== signature) {
+    const r = terrainGrid(m.fog.los ? m : { ...m, terrain: { edits: [] } }, media)
+    mask = { signature, geometry, r, covered: fogCells(r, m.fog) }
+  }
+  const visible = (p) => mask.covered[index(mask.r, p)] === 0
+  const grants = new Set()
+  const grant = (...key) => grants.add(JSON.stringify(key))
+  if (m.public) grant('map', m.image)
+  if (m.grid.public) grant('grid')
+  for (const a of m.marks) {
+    const layer = m.layers.find((l) => l.id === a.layer)
+    if (a.public && layer?.public && layer.show) grant('mark', a.id)
+  }
+  for (const g of m.gates) if (g.public && g.discovered && visible(g.point)) grant('gate', g.id)
+  for (const t of Object.values(m.tokens)) {
+    const n = object(s, t.id),
+      p = address(n)
+    if (!t.public || n.secret || p?.zone !== m.zone || !visible(p)) continue
+    grant('token', t.id)
+    const style = styleOf(state(s), t)
+    if (t.portrait && style.image) grant('portrait', t.id, style.image)
+    if (style.text && publicField(n, t, 'identification/name')) grant('name', t.id)
+    for (const ref of style.fields) if (publicField(n, t, ref)) grant('field', t.id, ref)
+  }
+  return { mask, grants }
+}
+export function accessReduced(before, after) {
+  if (
+    before.mask !== after.mask &&
+    (before.mask.geometry !== after.mask.geometry ||
+      after.mask.covered.some((cell, i) => cell && !before.mask.covered[i]))
+  )
+    return true
+  for (const key of before.grants) if (!after.grants.has(key)) return true
+  return false
 }
 // Only opaque RGBA and monotonic ordering cross this boundary.
 export class MapSource {
@@ -60,7 +74,7 @@ export class MapSource {
       c: { ...readCamera() },
       width,
       height,
-      policy: policy(this.store, m),
+      access: mode === 'snapshot' ? mapAccess(this.store, m, this.media) : null,
     }
     this.update(true)
   }
@@ -78,7 +92,11 @@ export class MapSource {
     try {
       const w = state(this.store),
         m = w.maps[q.id]
-      if (!m?.public || (q.mode === 'snapshot' && q.policy !== policy(this.store, m)))
+      if (
+        !m?.public ||
+        (q.mode === 'snapshot' &&
+          accessReduced(q.access, mapAccess(this.store, m, this.media, q.access)))
+      )
         return this.clear()
       if (q.mode === 'snapshot' && q.ready) return
       if (changed || !q.layer) {

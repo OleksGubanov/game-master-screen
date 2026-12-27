@@ -42,8 +42,7 @@ function softenLight(field, r, src) {
     }
   }
 }
-export function surface(m, light, hour, media, overlay = false) {
-  const resolution = overlay ? 512 : 256
+export function terrainGrid(m, media, resolution = 256) {
   const { width, height } = raster({ ...m, terrain: { edits: [] } }, undefined, resolution)
   let source
   if (m.terrain.source) {
@@ -51,7 +50,11 @@ export function surface(m, light, hour, media, overlay = false) {
     g.drawImage(media.get(m.terrain.source), 0, 0, width, height)
     source = g.getImageData(0, 0, width, height).data.filter((_, i) => i % 4 === 0)
   }
-  const r = raster(m, source, resolution),
+  return raster(m, source, resolution)
+}
+export function surface(m, light, hour, media, overlay = false) {
+  const r = terrainGrid(m, media, overlay ? 512 : 256),
+    { width, height } = r,
     mask = canvas(width, height),
     shade = canvas(width, height)
   const fg = mask.getContext('2d'),

@@ -136,7 +136,7 @@ function boot() {
       const win = player
       const image = await win.webContents.capturePage()
       if (win !== player || image.isEmpty()) return null
-      if (a.rev === 0) {
+      if (a.state === 'black') {
         const data = image.toBitmap()
         for (let i = 0; i < data.length; i += 4)
           if (data[i] || data[i + 1] || data[i + 2]) return null
