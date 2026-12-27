@@ -4,6 +4,8 @@ on:
     branches: [experiment/unified-mvp]
     paths:
       - GMS-Portable.cmd
+      - scripts/portable.nsi
+      - tests/launcher.ps1
       - .github/workflows/get-portable.yml
 permissions:
   contents: read
@@ -37,6 +39,17 @@ jobs:
           $actual = Get-Content -Raw dist/portable/resources/app/build.json | ConvertFrom-Json
           if ($actual.sha -ne $expected.sha -or $actual.version -ne $version) { throw 'Stale application' }
           Write-Output "Verified $version from $($actual.sha)"
+      - name: Build the standalone portable launcher and check it after moving the folder
+        run: |
+          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
+          if (!(Test-Path -LiteralPath $nsis)) {
+            choco install nsis --yes --no-progress
+            if ($LASTEXITCODE) { throw 'NSIS unavailable' }
+          }
+          New-Item -ItemType Directory -Path artifacts -Force | Out-Null
+          & $nsis /INPUTCHARSET UTF8 /V3 scripts/portable.nsi
+          if ($LASTEXITCODE) { throw 'Cannot package the portable launcher' }
+          ./tests/launcher.ps1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22.22.0
