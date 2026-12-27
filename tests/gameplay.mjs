@@ -70,6 +70,17 @@ try {
   await click('Применить изменения карточки')
   await expect(page.locator('.material-list')).toContainText('Мираэль')
   await shot('library')
+  const lib = page.locator('.material-list')
+  await click('Копия · Мираэль', card)
+  await expect(lib).toContainText('Мираэль · копия')
+  await click('Просмотр карточки', card)
+  await expect(card).toHaveAttribute('data-mode', 'viewer')
+  await click('Изменить карточку', card)
+  await click('Удалить · Мираэль · копия', card)
+  await click('Удалить', page.locator('dialog'))
+  await expect(lib).not.toContainText('копия')
+  await click('Открыть · Мираэль', lib)
+  console.log('G01 Duplicate, select view, return to editor, delete, original still present')
   console.log('G01 Library creation, edited draft, close and reopen dock, apply')
   await click('Создать узел сценария')
   await page.getByLabel('Имя нового узла').fill('Маяк')
@@ -197,6 +208,47 @@ try {
   await settled()
   assert.notDeepEqual(await pixel(), background)
   await click('Закрыть панель', atlas)
+  const readImage = () => player.evaluate(() => document.querySelector('canvas').toDataURL())
+  const noName = await readImage()
+  await go(() => {
+    const d = gmsTest.maps.get('atlas')
+    d.edit('grant', (m) => {
+      m.tokens[d.v.selection[0]].fields = ['identification/name']
+    })
+  })
+  await settled()
+  const visibleName = await readImage()
+  assert.notEqual(noName, visibleName)
+  await go(() => {
+    const d = gmsTest.maps.get('atlas')
+    gmsTest.world.update(d.v.selection[0], { name: 'Хранитель' })
+  })
+  await settled()
+  const changedName = await readImage()
+  assert.notEqual(changedName, visibleName)
+  assert.notEqual(changedName, noName)
+  await click('Заморозить')
+  await status('Заморожено')
+  await go(() => {
+    const d = gmsTest.maps.get('atlas')
+    d.edit('hide', (m) => {
+      m.tokens[d.v.selection[0]].fields = []
+    })
+  })
+  await status('Заморожено')
+  assert.deepEqual(await pixel(), [0, 0, 0, 255])
+  await click('Продолжить')
+  await settled()
+  assert.ok(
+    (await readImage()) === noName,
+    'Resumed frame must match the original token without a name',
+  )
+  console.log('G05 Allowed name, live property edit, freeze + field removal, safe resume')
+  await go(() => {
+    const d = gmsTest.maps.get('atlas')
+    gmsTest.world.update(d.v.selection[0], { name: 'Мираэль' })
+  })
+  await settled()
   const at = await canvas.boundingBox()
   const x = at.x + at.width / 2,
     y = at.y + at.height / 2
