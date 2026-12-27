@@ -1,7 +1,7 @@
 import {
   block,
   field,
-  byKey,
+  byKey, isResource,
   identity,
   definition,
   node,
@@ -129,6 +129,7 @@ export function scenarioWorld(
       kind: content(n) ? 'scene' : 'node',
       name: nameOf(n),
       summary: summary(n).value,
+      resources:n.blocks.filter(isResource).map(b=>({block:b.id,label:b.label,value:byKey(b,'hp').value,max:byKey(b,'max').value})),
     }
   }
   function list() {

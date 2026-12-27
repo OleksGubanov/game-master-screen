@@ -2,7 +2,7 @@ import { openDB, wrap, unwrap } from 'idb'
 
 // Host integrations receive the same native database handle as in format 2.
 export async function database() {
-  const db = await openDB('gms-map-workspace', 1, {
+  const db = await openDB('gms-unified-v1', 1, {
     upgrade(db) {
       db.createObjectStore('projects')
     },

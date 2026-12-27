@@ -16,11 +16,19 @@ import {
 export { ensure, uid, nameOf, identity, isResource, byKey, validId }
 export const rootId = 'gms-map-project'
 export const state = (s) => s.get('nodes', rootId).workspace
-export const nodes = (s) => s.values('nodes').filter((n) => n.id !== rootId)
+export const selectable = (n) => !!n && n.id !== rootId && !n.blocks.some(b=>b.defId==='gms-scenario-v1')
+export const nodes = (s) => s.values('nodes').filter(selectable)
+// New references use the block ID. Reject ambiguous definition aliases from older maps.
+export function fieldBlock(n, key) {
+  const exact = n.blocks.find(b=>b.id===key)
+  if(exact) return exact
+  const legacy = n.blocks.filter(b=>b.defId===key)
+  if(legacy.length === 1) return legacy[0]
+}
 export const address = (n) => identity(n).location
 export function object(s, id) {
   const n = s.get('nodes', id)
-  ensure(n && id !== rootId, 'Объект недоступен')
+  ensure(selectable(n), 'Объект недоступен')
   return n
 }
 export function newMap(title, zone, image, ratio = 0.625) {
@@ -151,14 +159,14 @@ function attachResource(s, ids, r, mapId) {
         const m = w.maps[mapId],
           t = m.tokens[id]
         ensure(t && address(object(s, id))?.zone === m.zone, 'Токен недоступен')
-        t.override.fields = [...styleOf(w, t).fields, b.defId + '/hp']
+        t.override.fields = [...styleOf(w, t).fields, b.id + '/hp']
       }
     }
   })
   return r.defId
 }
 export function adjustResource(s, id, defId, delta) {
-  const b = object(s, id).blocks.find((b) => b.defId === defId)
+  const b = fieldBlock(object(s,id), defId)
   ensure(isResource(b), 'У объекта нет такого ресурса')
   return s.dispatch(
     'resource',
@@ -168,7 +176,7 @@ export function adjustResource(s, id, defId, delta) {
 }
 export function fieldValue(n, ref, store) {
   const [def, key] = ref.split('/')
-  const block = n.blocks.find((b) => b.defId === def)
+  const block = fieldBlock(n,def)
   const f = block && byKey(block, key)
   if (!f) return
   if (['number', 'integer', 'date', 'text', 'boolean'].includes(f.type)) return f.value

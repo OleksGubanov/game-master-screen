@@ -22,7 +22,8 @@ export function permittedMap(store, m, media) {
     if (!node || node.secret) continue
     for (const ref of token.fields) {
       const [def, key] = ref.split('/')
-      const block = node.blocks.find((b) => b.defId === def)
+      const legacy=node.blocks.filter(b=>b.defId===def)
+      const block=node.blocks.find(b=>b.id===def) ?? (legacy.length===1?legacy[0]:null)
       const field = block?.fields.find((f) => f.key === key)
       if (!field || block.secret || field.secret || field.unknown || field.links?.length)
         return false

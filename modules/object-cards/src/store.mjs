@@ -46,6 +46,7 @@ export function replay(current, from, to) {
   const result = { ...current }
   for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
     if (same(from[key], to[key])) continue
+    if (key === 'updatedAt' && current[key] !== from[key]) continue
     const v = replay(current[key], from[key], to[key])
     if (v === undefined) delete result[key]
     else
@@ -163,18 +164,18 @@ export class Store {
           : type
     return this.transact(type, (tx) => cmd(tx, args), { ...meta, intent })
   }
-  can(lane, redo = false) {
-    return !!(redo ? this.#future : this.#past)[lane].length
+  can(lane, redo = false, scope) {
+    return (redo ? this.#future : this.#past)[lane].some(f=>!scope || f.origin===scope)
   }
-  undo(lane = 'data') {
-    return this.#travel(lane, false)
+  undo(lane = 'data', scope) {
+    return this.#travel(lane, false, scope)
   }
-  redo(lane = 'data') {
-    return this.#travel(lane, true)
+  redo(lane = 'data', scope) {
+    return this.#travel(lane, true, scope)
   }
-  #travel(lane, redo) {
+  #travel(lane, redo, scope) {
     const source = (redo ? this.#future : this.#past)[lane],
-      frame = source.at(-1)
+      frame = source.findLast(f=>!scope || f.origin===scope)
     if (!frame) return
     return this.#commit(
       redo ? 'redo' : 'undo',
@@ -185,7 +186,7 @@ export class Store {
           else tx.remove(table, id)
         }
       },
-      { lane, [redo ? 'redoOf' : 'undoOf']: frame.transactionId },
+      { lane, origin:frame.origin, [redo ? 'redoOf' : 'undoOf']: frame.transactionId },
       { source, dest: (redo ? this.#past : this.#future)[lane], frame },
     )
   }
@@ -319,12 +320,12 @@ export class Store {
         if (table === 'nodes') this.#index(id, after)
       }
       if (travel) {
-        travel.source.pop()
+        travel.source.splice(travel.source.indexOf(travel.frame),1)
         travel.dest.push(travel.frame)
       } else {
-        this.#future[lane] = []
+        this.#future[lane] = this.#future[lane].filter(f=>f.origin!==origin)
         const stack = this.#past[lane]
-        stack.push({ transactionId: event.transactionId, changes: list })
+        stack.push({ transactionId: event.transactionId, changes: list, origin })
         if (stack.length > 100) stack.shift()
       }
       const { changes: _, ...summary } = event

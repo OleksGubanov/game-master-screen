@@ -28,7 +28,7 @@ const fields = (n) =>
   n.blocks.flatMap((b) =>
     b.fields
       .filter((f) => ['number', 'integer', 'date', 'text', 'boolean', 'term', 'multi'].includes(f.type))
-      .map((f) => [b.defId + '/' + f.key, b.label + ' · ' + f.label]),
+      .map((f) => [(b.defId === 'identification' ? b.defId : b.id) + '/' + f.key, b.label + ' · ' + f.label]),
   )
 const groupToggle = (list, item, on) =>
   on ? [...new Set([...list, item])] : list.filter((v) => v !== item)
@@ -190,7 +190,7 @@ function objects(d, p) {
         bar.value = hp
         bar.setAttribute('aria-label', b.label)
         const line = row(block)
-        const adjust = (k) => adjustResource(d.s, id, b.defId, k * amount.valueAsNumber)
+        const adjust = (k) => adjustResource(d.s, id, b.id, k * amount.valueAsNumber)
         button(line, 'Уменьшить · ' + b.label, 'Minus', () => adjust(-1))
         const amount = el(line, 'input')
         amount.type = 'number'

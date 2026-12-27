@@ -85,6 +85,7 @@ export function nodeViews(ui) {
           item = ui.world.resolve(a)
         const name = item ? a.label || item.name : 'Цель недоступна'
         open.replaceChildren(icon(item ? glyph(item) : 'TriangleAlert', 15), name)
+        for(const meter of item?.resources ?? []) open.append(el('span','sc-resource',' · '+meter.label+' '+meter.value+'/'+meter.max))
         open.title = item ? 'Открыть · ' + item.name : 'Выберите другую цель в параметрах ссылки'
         open.setAttribute('aria-label', open.title)
         open.disabled = !item

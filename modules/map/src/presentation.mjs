@@ -4,7 +4,7 @@ import { surface, draw, canvas } from './render.mjs'
 
 // Private policy fingerprint. Freeze content, but invalidate on permission
 // changes, including domain undo. Never bind a snapshot to a debug channel.
-function policy(s, m) {
+export function policy(s, m) {
   const w = state(s)
   return JSON.stringify([
     m.public,

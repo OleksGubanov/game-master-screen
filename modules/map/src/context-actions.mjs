@@ -69,7 +69,7 @@ export function openActions(d, client, p) {
           actions.push([
             block.label + ' ' + (delta > 0 ? '+1' : '−1'),
             delta > 0 ? 'Plus' : 'Minus',
-            () => adjustResource(s, id, block.defId, delta),
+            () => adjustResource(s, id, block.id, delta),
           ])
     actions.push([
       'Снять с карты',
