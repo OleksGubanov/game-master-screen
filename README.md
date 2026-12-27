@@ -13,4 +13,8 @@ GMS — локальная модульная студия для создани
 | Решения и источники | [Согласованные решения](Decisions/Accepted.md), [открытые вопросы](Decisions/Open_Questions.md), [источники и расхождения](Decisions/Sources.md) |
 | История дебатов | [Object Cards и философия GMS — сторона философии, 27.12.2026](Debates/2026-12-27_Object_Cards_GMS_Philosophy.md), [сторона Object Cards](Debates/2026-12-27_Object_Cards_Module.md), [независимое заключение](Debates/2026-12-27_Object_Cards_Independent_Review.md) |
 
+## Планы реализации
+
+- [GMS MVP Consolidation — задание Astra](Plans/GMS_MVP_Consolidation_Astra.md)
+
 Правила работы с веткой описаны в [AGENTS.md](AGENTS.md).
