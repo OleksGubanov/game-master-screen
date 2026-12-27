@@ -3,7 +3,14 @@ import { btn, div, el, attempt } from './ui.mjs'
 
 // Viewer interactions stage only values. They never take ownership of the Editor draft.
 export function policy(d, ...levels) {
-  if (d.store.readOnly || d.player || (d.preview && d.editing) || levels.includes('read'))
+  if (
+    d.store.readOnly ||
+    d.player ||
+    (d.content === 'viewer' && d.readOnlyCard) ||
+    (d.design && d.editing) ||
+    (d.preview && d.editing) ||
+    levels.includes('read')
+  )
     return 'read'
   return levels.findLast((x) => x && x !== 'inherit') ?? 'inherit'
 }

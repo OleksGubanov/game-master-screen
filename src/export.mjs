@@ -1,6 +1,7 @@
 import { ensure, nameOf } from '../core.mjs'
 import { renderTree } from './composer.mjs'
-import { popup, input, div, el, btn, select, theme, themes, close } from './ui.mjs'
+import { input, div, el, btn, select, theme, themes, notice, menu, ask } from './ui.mjs'
+import { initialOutput, geometry, rasterOptions } from './output.mjs'
 
 const presets = [
   ['Игровая · 2∶3', 800, 1200],
@@ -35,7 +36,7 @@ async function physical(blob, dpi) {
   }
   v.setUint32(17, ~crc)
   const out = [bytes.slice(0, 33), chunk]
-  for (let p = 33; p < bytes.length; ) {
+  for (let p = 33; p < bytes.length;) {
     const end = p + 12 + data.getUint32(p)
     if (data.getUint32(p + 4) !== 0x70485973) out.push(bytes.slice(p, end))
     p = end
@@ -64,8 +65,8 @@ export async function renderPng(
       height >= 0 &&
       width <= 8192 &&
       height <= 8192 &&
-      density >= 1 &&
-      density <= 4 &&
+      density >= (dpi ? 0.75 : 1) &&
+      density <= (dpi ? 12.5 : 4) &&
       padding >= 0 &&
       padding * 2 < width &&
       (!height || padding * 2 < height),
@@ -184,148 +185,293 @@ export async function renderPng(
     host.remove()
   }
 }
-export function exportDialog(d, a, n, v) {
-  const state = popup(a, 'catalogue'),
-    p = state.panel
-  const head = div(p, 'line')
-  el(head, 'h3', 'grow', 'Экспорт · ' + nameOf(n))
-  btn(head, '×', () => close(), 'square', 'Закрыть')
-  const row = div(p, 'split-catalog'),
-    opts = div(row, 'export-opts'),
-    preview = div(row, 'print-preview')
-  let url,
-    sequence = 0,
-    timer
-  const preset = select(
-    opts,
-    presets.map(([title], i) => [i, title]),
-    0,
+// Old callers still get an exporter, now mounted in the owning dock.
+export function exportDialog(d) {
+  d.setMode('exporter')
+}
+export const outputKey = (v) => 'view/' + (v.shared ?? v.id)
+async function copy(d, blob) {
+  if (d.app.pngClipboard?.writePng) await d.app.pngClipboard.writePng(await blob)
+  else {
+    if (!navigator.clipboard?.write || !globalThis.ClipboardItem)
+      throw Error('Буфер PNG недоступен. Скачайте PNG в экспортёре.')
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+  }
+  notice('PNG скопирован')
+}
+export function quickCopy(d, n, v) {
+  const options = d.output.read(outputKey(v))
+  if (!options) return notice('Для этого вида откройте «Экспортёр» и нажмите «Сохранить для вида».')
+  return copy(
+    d,
+    renderPng(d, n, v, rasterOptions(options)).then((data) => data.blob),
+  )
+}
+export function exporter(d, n, v) {
+  const key = outputKey(v),
+    work = 'work/' + encodeURIComponent(d.workspace) + '/' + d.id + '/' + key
+  const working = d.output.read(work)
+  let changed = !!working
+  const config = working ?? d.output.read(key) ?? { ...initialOutput }
+  const wrap = div(d.body, 'output'),
+    viewport = div(wrap, 'preview-space'),
+    stage = div(viewport, 'stage'),
+    preview = el(stage, 'img')
+  preview.alt = 'Результат PNG'
+  preview.hidden = true
+  const opts = el(wrap, 'aside', 'export-opts')
+  const result = div(opts, 'muted')
+  const row = div(opts, 'line wrap')
+  const format = select(
+    row,
+    [['', 'Свой формат'], ...presets.slice(0, -1).map(([label], i) => [i, label])],
+    '',
     (i) => {
-      const [, w, h] = presets[i]
-      width.value = w
-      height.value = h
-      automatic.checked = false
-      ratio = w / h
-      fixed.checked = true
-      density.value = i === '3' ? 1 : 2
+      if (i === '') return
+      const [, w, h, dpi] = presets[i]
+      const density = i === '3' ? 1 : 2
+      Object.assign(config, geometry(initialOutput), {
+        width: w / density,
+        height: h / density,
+        density,
+        round: i === '3',
+      })
+      if (dpi) Object.assign(config, { unit: 'mm', width: 63, height: 88, padding: 2, dpi })
+      else if (config.padding * 2 >= Math.min(config.width, config.height)) config.padding = 8
+      draw()
+      refresh()
     },
     'Формат',
   )
-  function number(label, value, type = 'number') {
-    const row = el(opts, 'label', 'line')
-    el(row, 'span', 'grow', label)
-    const x = input(row, value, label)
-    x.type = type
-    return x
+  let selected
+  function choose(a) {
+    const all = d.output.presets()
+    menu(a, [
+      ...['format', 'full'].flatMap((kind) => [
+        [kind === 'format' ? 'Форматы' : 'Все настройки'],
+        ...all
+          .filter((p) => p.kind === kind)
+          .map((p) => [
+            p.name,
+            () => {
+              selected = p
+              if (p.kind === 'format' && config.unit !== p.value.unit)
+                config.padding = +(
+                  config.padding * (config.unit === 'mm' ? 96 / 25.4 : 25.4 / 96)
+                ).toFixed(4)
+              format.value = ''
+              Object.assign(config, p.value)
+              draw()
+              refresh()
+            },
+          ]),
+        [
+          kind === 'format' ? 'Сохранить формат…' : 'Сохранить все настройки…',
+          () =>
+            ask(a, 'Название пресета', '', (name) => {
+              if (data) selected = d.output.savePreset(name, kind, config)
+              else throw Error('Дождитесь корректного предпросмотра')
+              notice('Пресет сохранён')
+            }),
+        ],
+      ]),
+      selected && [
+        'Обновить «' + selected.name + '»',
+        () => {
+          if (!data) throw Error('Проверьте параметры')
+          d.output.savePreset(selected.name, selected.kind, config, selected.id)
+          notice('Пресет обновлён')
+        },
+      ],
+    ])
   }
-  const width = number('Ширина, px', 800),
-    height = number('Высота, px', 1200),
-    fixed = number('Пропорции', 1, 'checkbox'),
-    automatic = number('По содержимому', 0, 'checkbox')
-  let ratio = 2 / 3
-  fixed.checked = true
-  width.oninput = () => {
-    if (fixed.checked) height.value = Math.round(width.value / ratio)
-  }
-  height.oninput = () => {
-    if (fixed.checked) width.value = Math.round(height.value * ratio)
-  }
-  fixed.onchange = () => {
-    ratio = width.value / height.value
-  }
-  const density = number('Плотность', 2),
-    padding = number('Поля, px', 16)
-  density.min = 1
-  density.max = 4
-  density.step = 0.25
-  const scheme = select(opts, themes, 'inherit', () => {}, 'Тема')
-  const fit = select(
-    opts,
-    [
+  btn(row, 'Пресеты', (_, a) => choose(a), 'small')
+  const fields = div(opts, 'export-fields')
+  let ratio
+  function draw() {
+    fields.replaceChildren()
+    const mm = config.unit === 'mm'
+    ratio = config.width / config.height
+    const controls = {}
+    function field(k, label, values) {
+      const r = el(fields, 'label', 'line')
+      el(r, 'span', 'grow', label)
+      const change = () => {
+        config[k] =
+          values instanceof Array
+            ? x.value
+            : x.type === 'checkbox'
+              ? x.checked
+              : x.type === 'color'
+                ? x.value
+                : +x.value
+        if (['width', 'height', 'density', 'unit', 'dpi'].includes(k)) {
+          format.value = ''
+          delete config.legacyDpi
+        }
+        if (k === 'fixed') ratio = config.width / config.height
+        if (config.fixed && !config.automatic && ['width', 'height'].includes(k) && ratio > 0) {
+          const other = k === 'width' ? 'height' : 'width'
+          controls[other].value = config[other] = +(
+            k === 'width' ? config.width / ratio : config.height * ratio
+          ).toFixed(3)
+        }
+        if (k === 'unit') {
+          const factor = mm ? 96 / 25.4 : 25.4 / 96
+          for (const name of ['width', 'height', 'padding'])
+            config[name] = +(config[name] * factor).toFixed(4)
+          draw()
+        }
+        if (['background', 'automatic'].includes(k)) draw()
+        refresh()
+      }
+      const x = (controls[k] = Array.isArray(values)
+        ? select(r, values, config[k], change, label)
+        : input(r, config[k], label))
+      if (!Array.isArray(values)) {
+        x.type = values || 'number'
+        if (x.type === 'checkbox') x.checked = config[k]
+        if (x.type === 'number') x.step = 'any'
+        x.oninput = change
+      }
+      return x
+    }
+    field('unit', 'Размер', [
+      ['px', 'Пиксели'],
+      ['mm', 'Миллиметры'],
+    ])
+    field('width', mm ? 'Ширина, мм' : 'Ширина, px')
+    field('height', mm ? 'Высота, мм' : 'Высота, px').disabled = config.automatic
+    field('fixed', 'Пропорции', 'checkbox').disabled = config.automatic
+    field('automatic', 'По содержимому', 'checkbox')
+    if (mm) field('dpi', 'DPI')
+    else field('density', 'Плотность ×')
+    field('padding', mm ? 'Поля, мм' : 'Поля, px')
+    field('fit', 'Кадрирование', [
       ['fit', 'Вместить целиком'],
       ['crop', 'Обрезать по центру'],
-    ],
-    'fit',
-    () => {},
-    'Кадрирование',
-  )
-  const bg = select(
-    opts,
-    [
+    ])
+    field('scheme', 'Тема', themes)
+    field('background', 'Фон', [
       ['theme', 'Фон темы'],
       ['transparent', 'Прозрачный фон'],
       ['custom', 'Свой цвет'],
-    ],
-    'theme',
-    () => {},
-    'Фон',
+    ])
+    if (config.background === 'custom') field('color', 'Цвет', 'color')
+    field('round', 'Круглая маска', 'checkbox')
+  }
+  const save = btn(
+    d.actions,
+    '',
+    () => {
+      d.output.put(key, config)
+      changed = false
+      d.output.clear?.(work)
+      notice('Настройки сохранены для вида «' + v.name + '»')
+      save.classList.remove('dirty')
+    },
+    'save-icon',
+    'Сохранить для вида',
   )
-  const color = number('Цвет', '#152030', 'color')
-  const result = div(opts, 'muted'),
-    save = btn(
-      opts,
-      'Скачать PNG',
-      () => {
-        const link = el(null, 'a')
-        link.href = url
-        link.download = nameOf(n) + ' — ' + v.name + '.png'
-        link.click()
-      },
-      'primary',
-    )
-  function refresh() {
-    clearTimeout(timer)
-    const ticket = ++sequence
-    save.disabled = true
-    result.textContent = 'Подготовка…'
-    height.disabled = automatic.checked
-    color.parentNode.hidden = bg.value !== 'custom'
-    timer = setTimeout(async () => {
+  btn(
+    d.footer,
+    '',
+    () => {
+      opts.hidden = d.hideOutput = !d.hideOutput
+      d.remember()
+    },
+    'settings-icon',
+    'Настройки вывода',
+  )
+  opts.hidden = !!d.hideOutput
+  let data,
+    url,
+    timer,
+    sequence = 0
+  const clipboard = btn(d.footer, '', () => copy(d, data.blob), 'copy-icon', 'Копировать PNG')
+  const download = btn(
+    d.footer,
+    '',
+    () => {
+      const link = el(null, 'a')
+      link.href = url
+      link.download = nameOf(n) + ' — ' + v.name + '.png'
+      link.click()
+    },
+    'download-icon primary',
+    'Скачать PNG',
+  )
+  function refresh(edit = true) {
+    if (edit) changed = true
+    if (changed) {
       try {
-        const data = await renderPng(d, n, v, {
-          width: +width.value,
-          height: automatic.checked ? 0 : +height.value,
-          density: +density.value,
-          padding: +padding.value,
-          scheme: scheme.value,
-          background: bg.value === 'custom' ? color.value : bg.value,
-          fit: fit.value,
-          dpi:
-            preset.value === '5' &&
-            +width.value === 744 &&
-            +height.value === 1039 &&
-            !automatic.checked
-              ? 300
-              : 0,
-          round: preset.value === '3',
-        })
-        if (ticket !== sequence) return
+        const candidate = rasterOptions(config)
+        if (
+          candidate.width >= 128 &&
+          candidate.width <= 8192 &&
+          candidate.height >= 0 &&
+          candidate.height <= 8192 &&
+          candidate.width * candidate.height <= 16000000 &&
+          candidate.padding * 2 < candidate.width &&
+          (!candidate.height || candidate.padding * 2 < candidate.height)
+        )
+          d.output.put(work, config)
+      } catch (error) {
+        if (error.name === 'QuotaExceededError') notice('Недостаточно места для настроек PNG')
+      }
+    }
+    clearTimeout(timer)
+    const token = ++sequence
+    data = null
+    save.disabled = download.disabled = clipboard.disabled = true
+    result.textContent = 'Подготовка…'
+    timer = setTimeout(async () => {
+      let next
+      try {
+        const value = await renderPng(d, n, v, rasterOptions(config))
+        if (token !== sequence) return
+        next = URL.createObjectURL(value.blob)
+        const img = new Image()
+        img.src = next
+        await img.decode()
+        if (token !== sequence) return
         if (url) URL.revokeObjectURL(url)
-        url = URL.createObjectURL(data.blob)
-        preview.replaceChildren()
-        el(preview, 'img').src = url
+        preview.src = url = next
+        next = null
+        preview.hidden = false
+        data = value
         result.textContent =
-          data.width +
+          value.width +
           ' × ' +
-          data.height +
+          value.height +
           ' px' +
-          (data.overflow
-            ? fit.value === 'fit'
-              ? ' · Содержимое уменьшено'
-              : ' · Края будут обрезаны'
-            : '')
-        save.disabled = false
-        state.place()
+          (value.overflow ? (config.fit === 'fit' ? ' · Уменьшено' : ' · Обрезано') : '')
+        save.disabled = download.disabled = clipboard.disabled = false
+        save.classList.toggle(
+          'dirty',
+          JSON.stringify(config) !== JSON.stringify(d.output.read(key)),
+        )
       } catch (e) {
-        if (ticket === sequence) result.textContent = 'Ошибка экспорта. ' + e.message
+        if (token === sequence) result.textContent = e.message
+      } finally {
+        if (next) URL.revokeObjectURL(next)
       }
     }, 130)
   }
-  opts.oninput = opts.onchange = refresh
-  state.cleanup = () => {
-    sequence++
-    clearTimeout(timer)
-    if (url) URL.revokeObjectURL(url)
+  draw()
+  if (!working && !d.output.read(key)) format.value = '0'
+  refresh(false)
+  const size = () => {
+    stage.style.width = viewport.clientWidth + 'px'
+    stage.style.height = viewport.clientHeight + 'px'
   }
-  refresh()
+  const observer = new ResizeObserver(size)
+  observer.observe(viewport)
+  size()
+  d.unsub.push(() => {
+    observer.disconnect()
+    clearTimeout(timer)
+    sequence++
+    if (url) URL.revokeObjectURL(url)
+  })
 }

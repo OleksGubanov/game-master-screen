@@ -70,7 +70,15 @@ export function editDefinition(d, a, id) {
       div(p, 'muted', 'Изменятся все потребители · ' + users.length)
       div(p, 'tag-list', users.join(' · '))
       const label = input(p, def.name, 'Название блока')
-      const fields = def.schema.fields.map((f) => input(p, f.label, 'Поле · ' + f.label))
+      div(p, 'eyebrow', 'Поля · ревизия ' + def.version)
+      const fields = def.schema.fields.map((f) => {
+        const row = div(p, 'schema-field')
+        const label = input(row, f.label, 'Поле · ' + f.label)
+        const info = el(row, 'details', 'options')
+        el(info, 'summary', '', s.registry.types.get(f.type)?.label ?? f.type)
+        div(info, 'muted', 'Ключ · ' + f.key + ' · Для смены типа нужна миграция')
+        return label
+      })
       const rows = div(p),
         lines = []
       function append() {
@@ -87,7 +95,7 @@ export function editDefinition(d, a, id) {
         )
         lines.push([name, type])
       }
-      btn(p, '＋ Поле', append, 'small')
+      btn(p, '＋ Поле', append, 'small schema-add')
       return () => {
         const b = structuredClone(def.schema)
         b.label = label.value.trim()
@@ -168,9 +176,18 @@ export function viewLibrary(d, a, owner, assign, all = false) {
 }
 export function assignView(d, owner, t) {
   if (!guardInline(d)) return
-  if (!d.editing) {
+  if (!d.design) {
+    d.viewOrigin = undefined
     d.shared = t.id
     d.view = owner.views.find((v) => v.shared === t.id)?.id
+    d.render()
+    return
+  }
+  if (owner.blocks && !d.draft.dirty) {
+    d.shared = t.id
+    d.view = owner.views.find((v) => v.shared === t.id)?.id
+    d.viewOrigin = undefined
+    d.preview = false
     d.render()
     return
   }
@@ -197,54 +214,5 @@ export function viewTags(d, a, t) {
         { lane: 'layout' },
       )
     },
-  )
-}
-export function dockControls(d, p, n, v) {
-  btn(
-    p,
-    'Виды',
-    (_, a) => viewLibrary(d, a, n, (t) => assignView(d, n, t)),
-    'small',
-    'Библиотека видов',
-  )
-  if (v.shared) userButton(d, p, v.shared)
-  const rerender = () => d.render()
-  btn(
-    p,
-    Math.round((d.scale ?? 1) * 100) + '%',
-    (_, a) =>
-      menu(a, [
-        ...[0.65, 0.8, 1, 1.25, 1.5, 2].map((scale) => [
-          scale * 100 + '%',
-          () => {
-            d.scale = scale
-            rerender()
-          },
-        ]),
-        [
-          d.pinned ? 'Открепить объект' : 'Закрепить объект',
-          () => {
-            d.pinned = !d.pinned
-            d.follow = false
-            rerender()
-          },
-        ],
-        [
-          d.follow ? 'Не следовать за выбором' : 'Следовать за другой панелью',
-          () => {
-            d.follow = !d.follow
-            d.pinned = false
-            if (d.follow && d.other?.target) d.open(d.other.target)
-            else rerender()
-          },
-        ],
-        [
-          'Во весь экран',
-          () =>
-            document.fullscreenElement ? document.exitFullscreen() : d.root.requestFullscreen(),
-        ],
-      ]),
-    'small',
-    'Масштаб и источник',
   )
 }

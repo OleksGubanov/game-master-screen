@@ -22,6 +22,10 @@ const id = entries
 let previous = !live
 const server = createServer((req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname
+  if (path === '/activation-probe')
+    return res
+      .writeHead(200, { 'Content-Type': 'text/html' })
+      .end('<title>Service worker activation</title>')
   const file = path.slice(base.length) || 'index.html'
   if (!path.startsWith(base) || !entries.has(file)) return res.writeHead(404).end()
   const mime = {
@@ -77,7 +81,7 @@ try {
   assert.equal(await build(), previous ? 'previous0000' : id)
   assert.equal(await name().inputValue(), 'Мирон')
   assert.equal(await right().locator('h2').innerText(), 'Отец-пикт')
-  assert.equal(await page.locator('.version').innerText(), '26.4.0')
+  assert.equal(await page.locator('.version').innerText(), '26.5.0')
   await right().locator('.amount').last().fill('2')
   await button(right(), '− Стресс').click()
   assert.equal(await right().locator('.health strong').last().textContent(), '5 / 10')
@@ -103,8 +107,9 @@ try {
   await page.reload()
   assert.equal(await name().inputValue(), 'Мирон · проверка')
   assert.equal(await right().locator('h2').innerText(), 'Мирон · проверка')
-  await button(left(), 'Вид').click()
+  await left().locator('.mode').selectOption('design')
   assert((await left().locator('.handle').count()) > 2)
+  await left().locator('.mode').selectOption('editor')
   await exportCheck(page, right())
   console.log('OK PNG, alpha, nonempty pixels, download')
   console.log('OK', url, 'editor, viewer, health, composition, persistence')
@@ -116,7 +121,14 @@ try {
     await page.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting)
     assert.equal(await build(), 'previous0000')
     await page.close()
-    await new Promise((r) => setTimeout(r, 500))
+    // Wait outside the scope. A fixed delay can reload the old shell under CPU pressure.
+    const probe = await context.newPage()
+    await probe.goto(new URL('/activation-probe', url).href)
+    await probe.waitForFunction(async (scope) => {
+      const reg = await navigator.serviceWorker.getRegistration(scope)
+      return reg?.active?.state === 'activated' && !reg.waiting && !reg.installing
+    }, url)
+    await probe.close()
     page = await newPage()
     assert.equal(await build(), id)
     assert.equal(await name().inputValue(), 'Мирон · проверка')

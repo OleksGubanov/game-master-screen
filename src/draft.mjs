@@ -6,6 +6,7 @@ export class Draft {
   past = []
   future = []
   constructor(node, recovered) {
+    this.committed = recovered?.committed
     this.base = recovered?.base ?? node
     this.state = recovered?.state ?? { node: structuredClone(node), extra: [] }
     this.lane = recovered?.lane ?? 'layout'
@@ -14,7 +15,13 @@ export class Draft {
     return this.state.extra.length > 0 || !same(this.base, this.state.node)
   }
   serialize() {
-    return { foundation: 26, base: this.base, state: this.state, lane: this.lane }
+    return {
+      foundation: 26,
+      committed: this.committed,
+      base: this.base,
+      state: this.state,
+      lane: this.lane,
+    }
   }
   change(lane, work, key) {
     const before = structuredClone(this.state)
@@ -43,7 +50,7 @@ export class Draft {
   save(store) {
     const current = store.get('nodes', this.base.id)
     ensure(current, 'Узел удалён. Сохраните копию')
-    const merged = replay(current, this.base, this.state.node)
+    const merged = replay(current, this.committed ?? this.base, this.state.node)
     return store.transact(
       this.lane === 'layout' ? 'view.save' : 'node.save',
       (tx) => {

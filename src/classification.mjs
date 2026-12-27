@@ -174,7 +174,7 @@ export function importCartridge(store, file, policy = 'review') {
       plan.push([table, x])
     }
   }
-  if (conflicts.length && policy === 'review') return { conflicts }
+  if (policy === 'preview' || (conflicts.length && policy === 'review')) return { conflicts }
   const event = store.transact('tags.import', (tx) => {
     for (const [table, x] of plan) tx.put(table, x)
   })

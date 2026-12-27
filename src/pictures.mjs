@@ -1,5 +1,5 @@
 import { block, ensure, uid } from '../core.mjs'
-import { btn, input, div, el, form, menu, attempt } from './ui.mjs'
+import { btn, input, div, el, form, menu, attempt, context } from './ui.mjs'
 import { choices, tagItems, pickTag } from './tag-editor.mjs'
 import { imageControl } from './identity.mjs'
 export function images(label = 'Изображения', singleImage = false) {
@@ -120,7 +120,18 @@ export function pictures(d, p, b, item, editable, mode) {
     if (item.fit === 'crop') img.style.transform = 'scale(' + (i.zoom ?? 100) / 100 + ')'
     if (!d.static) {
       img.tabIndex = 0
-      img.onclick = () => attempt(() => frame.requestFullscreen())
+      img.onclick = () =>
+        attempt(() => (d.app.showImage ? d.app.showImage(i, frame) : frame.requestFullscreen()))
+      context(img, (point) =>
+        menu(
+          img,
+          [
+            ['Во весь экран', () => img.click()],
+            editable && ['Изменить изображение', () => editPicture(d, img, b, i)],
+          ],
+          point,
+        ),
+      )
       img.onkeydown = (e) => {
         if (e.key === 'Enter') img.click()
       }

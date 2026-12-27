@@ -1,11 +1,11 @@
 {
   "name": "gms-object-cards",
-  "version": "26.4.0",
+  "version": "26.5.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "browser": "node tests/browser.mjs && node tests/flows.mjs && node tests/interaction.mjs && node tests/cards-browser.mjs",
+    "browser": "node tests/browser.mjs && node tests/flows.mjs && node tests/interaction.mjs && node tests/cards-browser.mjs && node tests/workspace.mjs",
     "bench": "node tests/bench.mjs",
     "start": "node serve.mjs",
     "build": "node scripts/build.mjs",

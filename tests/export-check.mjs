@@ -2,11 +2,14 @@ import assert from 'node:assert/strict'
 import { readFile, mkdir } from 'node:fs/promises'
 
 export async function exportCheck(page, scope, format = '0', save) {
-  await scope.getByLabel('Экспорт PNG').click()
-  const panel = page.locator('.catalogue')
+  const mode = scope.locator('.mode')
+  const previous = await mode.inputValue()
+  await mode.selectOption('exporter')
+  const panel = scope
   await panel.getByLabel('Формат').selectOption(format)
   await panel.getByLabel('Фон', { exact: true }).selectOption('transparent')
-  const preview = panel.locator('img')
+  await panel.locator('.download-icon:enabled').waitFor()
+  const preview = panel.locator('.stage img')
   await preview.waitFor()
   const info = await preview.evaluate(async (img) => {
     await img.decode()
@@ -29,7 +32,7 @@ export async function exportCheck(page, scope, format = '0', save) {
   assert.equal(info.corner, 0)
   assert(info.bright > 100 && info.opaque > 1000 && info.colors > 100, JSON.stringify(info))
   const pending = page.waitForEvent('download')
-  await panel.getByText('Скачать PNG').click()
+  await panel.getByLabel('Скачать PNG').click()
   const download = await pending
   const bytes = await readFile(await download.path())
   assert.equal(bytes.toString('ascii', 1, 4), 'PNG')
@@ -52,6 +55,6 @@ export async function exportCheck(page, scope, format = '0', save) {
     await mkdir('docs/examples', { recursive: true })
     await download.saveAs('docs/examples/' + save + '.png')
   }
-  await page.keyboard.press('Escape')
+  await mode.selectOption(previous)
   return bytes
 }

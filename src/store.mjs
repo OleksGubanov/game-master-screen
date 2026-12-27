@@ -1,3 +1,4 @@
+import { informationChanges } from './history.mjs'
 import { prepareDefinitions, upgradeCards } from './definitions.mjs'
 import { publishChanges } from './sheets.mjs'
 import { installCommands } from './functions.mjs'
@@ -308,7 +309,10 @@ export class Store {
         if (stack.length > 100) stack.shift()
       }
       const { changes: _, ...summary } = event
-      this.journal.push(summary)
+      this.journal.push({
+        ...summary,
+        information: lane === 'data' ? informationChanges(list) : [],
+      })
       if (this.journal.length > 200) this.journal.shift()
       const notify = new Set(this.#all)
       for (const id of event.targetIds) for (const f of this.#listeners.get(id) ?? []) notify.add(f)

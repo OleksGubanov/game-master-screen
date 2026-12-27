@@ -1,6 +1,6 @@
 /**
  * @typedef {{projectId:string,workspace:string,dock:string,kind:'node',
- * target:string,content:'editor'|'viewer'|'journal',view?:string}} DockContext
+ * target:string,content:'editor'|'viewer'|'journal'|'exporter',view?:string}} DockContext
  * @typedef {{store:import('./store.mjs').Store,id:string,target:string,
  * content:string,view?:string,allowed:(node:object)=>boolean,
  * open:(id:string,view:string|undefined,content:string)=>void,
@@ -17,19 +17,36 @@ export function contextAdapter(dock) {
     capture: () => capture(dock.store, dock),
     deactivate: () => ({
       policy: 'preserve',
-      dirty: !!(dock.draft?.dirty || dock.inline?.draft.dirty),
+      dirty: !!(dock.hasDraft || dock.draft?.dirty || dock.inline?.draft.dirty),
     }),
     /** @param {DockContext} ctx */
     activate(ctx) {
-      const restored = restore(dock.store, dock.id, ctx, dock.allowed)
-      if (!restored) return false
+      const restored = restore(dock.store, dock.id, ctx, dock.allowed, dock.workspace)
+      if (
+        !restored ||
+        dock.player ||
+        (dock.store.readOnly && restored.content !== 'viewer') ||
+        dock.root?.querySelector('[data-unsaved=true]')
+      )
+        return false
       if (dock.pinned && dock.target !== restored.target) return false
-      dock.open(restored.target, restored.view, restored.content)
+      dock.open(
+        restored.target,
+        'view' in ctx ? restored.view : undefined,
+        'content' in ctx ? restored.content : dock.content,
+      )
       if (dock.target === restored.target) {
-        for (const k of ['shared', 'scale', 'follow', 'pinned']) if (k in ctx) dock[k] = restored[k]
+        for (const [k, v] of Object.entries(restored))
+          if (k in ctx && !['content', 'id', 'target'].includes(k)) dock[k] = v
+        if (ctx.frameState) dock.frames = new Map(restored.frameState)
+        if (ctx.tabState) dock.tabs = new Map(restored.tabState)
+        if (ctx.positions) dock.scroll = new Map(restored.positions)
         dock.render?.()
       }
-      return dock.target === restored.target && dock.content === restored.content
+      return (
+        dock.target === restored.target &&
+        (!('content' in ctx) || dock.content === restored.content)
+      )
     },
   }
 }
@@ -79,8 +96,14 @@ export function referenceHost({
 
 // Adapter for the proposed Workspace API. The actual host supplies a scoped
 // factory, access-controlled store and lifetime; this module owns no geometry.
-export function registerCards(workspace, factory) {
-  const registrations = [Viewer, Editor].map((tool) =>
+export function registerObjectCards(workspace, factory) {
+  return registerCards(workspace, factory, [
+    { ...Viewer, id: 'workspace', label: 'Карточки объектов', initialMode: 'viewer' },
+  ])
+}
+// Compatibility for hosts with persisted 26.4 registrations.
+export function registerCards(workspace, factory, tools = [Viewer, Editor]) {
+  const registrations = tools.map((tool) =>
     workspace.registerDockType({
       typeId: 'gms.cards.' + tool.id,
       moduleId: 'gms.object-cards',
@@ -98,9 +121,11 @@ export function registerCards(workspace, factory) {
         const dispose = () => {
           if (disposed) return
           disposed = true
-          for (const off of dock.unsub ?? []) off()
-          dock.root?.remove()
-          dock.dispose?.()
+          if (dock.dispose) dock.dispose()
+          else {
+            for (const off of dock.unsub ?? []) off()
+            dock.root?.remove()
+          }
         }
         scope.signal?.addEventListener('abort', dispose, { once: true })
         return {

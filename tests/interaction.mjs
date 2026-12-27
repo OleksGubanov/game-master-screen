@@ -5,7 +5,7 @@ const A = p.locator('#left'),
   B = p.locator('#right')
 const text = (scope, name) => scope.getByText(name, { exact: true }).first()
 const btn = (scope, name) => scope.getByRole('button', { name, exact: true }).first()
-const menu = (name) => text(p.locator('.popup'), name).click()
+const menu = (name) => text(p.locator('.popup:visible,.embedded.form:visible'), name).click()
 const wait = () =>
   p.waitForFunction(() => document.querySelector('.storage').textContent === 'Локальный проект')
 const save = async () => {
@@ -18,7 +18,7 @@ const view = (scope, label) =>
   scope.getByLabel('Представление', { exact: true }).selectOption({ label })
 const openMenu = () => btn(A, 'Меню конструктора').click()
 const field = (s, label) => s.getByLabel(label, { exact: true })
-const form = p.locator('.popup.form')
+const form = p.locator('.form:visible')
 const inline = B.locator('.inline-form')
 const confirm = () => btn(inline, 'Применить').click()
 const undo = () => btn(p, 'Отменить команду').click()
@@ -94,6 +94,7 @@ try {
   console.log(
     '✓ Viewer confirms, Escape cancels, references update, three free timestamps and reorder',
   )
+  await tool(A, 'design')
   await view(A, 'Общий лист отряда')
   await view(B, 'Общий лист отряда')
   await openMenu()
@@ -114,9 +115,9 @@ try {
   await tool(A, 'viewer')
   assert.equal(await A.locator('.pencil,.amount,.handle,.tray').count(), 0)
   assert((await B.locator('.amount').count()) > 0)
-  await tool(A, 'editor')
+  await tool(A, 'design')
   await view(A, 'Карточка')
-  await btn(A, 'Данные').click()
+  await A.locator('.mode').selectOption('editor')
   const derive = async () => {
     await btn(A, 'Действия блока').click()
     await menu('Создать другой ресурс…')
@@ -132,7 +133,7 @@ try {
   await field(form, 'Уменьшение · подпись').fill('Испуг')
   await menu('Добавить')
   await save()
-  await btn(A, 'Данные').click()
+  await A.locator('.mode').selectOption('editor')
   assert(await A.locator('.icons .filled').count())
   await tool(A, 'viewer')
   await btn(A, '− Испуг').click()
@@ -217,7 +218,8 @@ try {
   assert.equal(await field(A, 'Имя').inputValue(), 'Несохранённое')
   assert.equal(await B.locator('h2').innerText(), 'Соседний док')
   assert(!(await btn(A, 'Сохранить').isDisabled()))
-  await btn(A, 'Отменить').click()
+  await btn(A, 'Команды черновика').click()
+  await menu('Отменить изменения черновика')
   assert.equal(await field(A, 'Имя').inputValue(), 'Соседний док')
   assert.deepEqual(errors, [])
   console.log(

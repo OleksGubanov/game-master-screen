@@ -37,7 +37,9 @@ export function select(p, entries, value, fn, label = 'Выбор') {
 }
 let timer
 export function notice(msg) {
-  const t = $('#toast')
+  const t = $('#toast') ?? el(document.body, 'div')
+  t.id = 'toast'
+  t.role = 'status'
   clearTimeout(timer)
   t.textContent = msg
   t.hidden = false
@@ -53,6 +55,54 @@ export function attempt(fn) {
   }
 }
 let active
+const surfaces = new WeakMap()
+export function embedded(anchor, cls) {
+  close(false)
+  const root =
+    anchor?.closest('.dock') ??
+    document.querySelector('.dock:focus-within') ??
+    document.querySelector('.dock')
+  const previous = surfaces.get(root)
+  const panel = div(root, 'embedded ' + cls)
+  panel.role = 'region'
+  const state = {
+    panel,
+    anchor,
+    root,
+    previous,
+    place() {},
+    close() {
+      if (surfaces.get(root) !== state) return
+      state.cleanup?.()
+      panel.remove()
+      surfaces.set(root, previous)
+      if (previous) previous.panel.hidden = false
+      anchor?.focus({ preventScroll: true })
+    },
+  }
+  if (previous) previous.panel.hidden = true
+  surfaces.set(root, state)
+  panel.onkeydown = (e) => {
+    if (active) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      if (!panel.dataset.unsaved || confirm('Отменить несохранённые изменения формы?'))
+        state.close()
+    }
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+      e.preventDefault()
+      e.stopPropagation()
+      panel.querySelector('form')?.requestSubmit()
+    }
+  }
+  queueMicrotask(() => panel.querySelector('input,button,select')?.focus({ preventScroll: true }))
+  return state
+}
+export function dismiss(anchor) {
+  const root = anchor.closest('.dock')
+  surfaces.get(root)?.close()
+}
 export function close(restore = true) {
   if (!active) return
   const { panel, anchor, cleanup } = active
@@ -87,9 +137,9 @@ export function popup(anchor, cls = '', point) {
       close()
     }
     if (e.key === 'Tab') {
-      const items = [...panel.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter(
-        (i) => i.offsetWidth && !i.disabled,
-      )
+      const items = [
+        ...panel.querySelectorAll('button,input,select,textarea,[tabindex="0"]'),
+      ].filter((i) => i.offsetWidth && !i.disabled)
       if ((e.shiftKey && items[0] === e.target) || (!e.shiftKey && items.at(-1) === e.target)) {
         e.preventDefault()
         items[e.shiftKey ? items.length - 1 : 0]?.focus()
@@ -112,6 +162,18 @@ document.addEventListener('keydown', (e) => {
 export function menu(anchor, items, point) {
   const { panel } = popup(anchor, 'menu', point)
   panel.role = 'menu'
+  if (items.length > 6) {
+    const filter = input(panel, '', 'Найти команду')
+    filter.type = 'search'
+    filter.oninput = () => {
+      for (const row of panel.querySelectorAll('button,.eyebrow'))
+        row.hidden =
+          !!filter.value && !row.textContent.toLowerCase().includes(filter.value.toLowerCase())
+    }
+    filter.onkeydown = (e) => {
+      if (e.key === 'Enter') panel.querySelector('button:not([hidden])')?.click()
+    }
+  }
   for (const item of items.filter(Boolean)) {
     const [label, fn, cls] = item
     if (!fn) {
@@ -130,25 +192,35 @@ export function menu(anchor, items, point) {
     b.role = 'menuitem'
   }
   panel.addEventListener('keydown', (e) => {
-    const all = [...panel.querySelectorAll('button')]
+    const all = [...panel.querySelectorAll('button:not([hidden])')]
     if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
       e.preventDefault()
-      all[(all.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus()
+      all[
+        (all.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length
+      ]?.focus()
     }
   })
 }
-export function form(anchor, title, build, submit, action = 'Применить') {
-  const state = popup(anchor, 'form')
+export function form(anchor, title, build, submit, action = 'Применить', brief = false) {
+  const state = brief ? popup(anchor, 'form') : embedded(anchor, 'form')
+  const finish = () => (brief ? close() : state.close())
+  state.panel.setAttribute('aria-label', title)
   const f = el(state.panel, 'form')
   el(f, 'h3', '', title)
   const values = build(f)
   const bar = div(f, 'line')
-  btn(bar, 'Закрыть', () => close())
+  f.oninput = () => (state.panel.dataset.unsaved = 'true')
+  btn(bar, 'Закрыть', () => {
+    if (!state.panel.dataset.unsaved || confirm('Отменить изменения формы?')) finish()
+  })
   el(bar, 'button', 'primary', action).type = 'submit'
   f.onsubmit = (e) => {
     e.preventDefault()
     attempt(() => {
-      if (submit(values) !== false && state === active) close()
+      if (submit(values) !== false && (!brief || state === active)) {
+        delete state.panel.dataset.unsaved
+        finish()
+      }
     })
   }
   return state
@@ -162,10 +234,23 @@ export function ask(anchor, title, value, fn) {
       if (!x.value.trim()) throw Error('Заполните поле')
       return fn(x.value.trim())
     },
+    'Применить',
+    true,
   )
 }
 export function context(item, fn) {
+  // A long press also exposes secondary commands on touch-only hosts.
+  let hold
+  const cancel = () => clearTimeout(hold)
+  item.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || e.target.closest('input,textarea,select')) return
+    e.stopPropagation()
+    hold = setTimeout(() => fn(e), 550)
+  })
+  for (const type of ['pointerup', 'pointercancel', 'pointermove', 'pointerleave'])
+    item.addEventListener(type, cancel)
   item.oncontextmenu = (e) => {
+    cancel()
     if (e.target.closest('input,textarea,select')) return
     e.preventDefault()
     e.stopPropagation()

@@ -5,7 +5,12 @@ const { page: p, errors, close } = await launch()
 const A = p.locator('#left'),
   B = p.locator('#right')
 const click = (host, name) => host.getByRole('button', { name, exact: true }).first().click()
-const menu = (name) => p.locator('.popup').getByText(name, { exact: true }).first().click()
+const menu = (name) =>
+  p
+    .locator('.popup:visible,.embedded.form:visible')
+    .getByText(name, { exact: true })
+    .first()
+    .click()
 const workspace = async (name) => {
   await click(p, 'Среда')
   await menu(name)
@@ -35,8 +40,8 @@ try {
     if (width === 180 || width === 1200)
       assert(saved.equals(await exportCheck(p, A)), 'PNG mismatch')
   }
-  await click(A, 'Масштаб и источник')
-  await menu('125%')
+  await click(A, 'Масштаб')
+  await A.locator('.zoom input').fill('125')
   assert(saved.equals(await exportCheck(p, A)))
   await exportCheck(p, A, '5')
   console.log('✓ 6 container widths, export invariant at 180/1200 and 125%, print size and pHYs')
@@ -109,7 +114,7 @@ try {
   await A.locator('.pictures img').first().waitFor()
   assert.equal(await A.locator('.pictures img').count(), 5)
   await A.locator('.tag').filter({ hasText: 'Проверка' }).waitFor()
-  await click(A, 'Вид')
+  await A.locator('.mode').selectOption('design')
   await click(A, 'Меню конструктора')
   await menu('Новый пустой вид…')
   await p.locator('.form input').fill('Общий портрет')

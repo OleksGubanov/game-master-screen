@@ -2,13 +2,18 @@ import { labSeed } from './demo-data.mjs'
 import { version, about, installEntry, enableOffline } from './src/deployment.mjs'
 import { Store, contentRegistry, check, migrate } from './core.mjs'
 import { database } from './src/storage.mjs'
-import { tagEditor } from './src/tag-editor.mjs'
-import { blockLibrary, viewLibrary, assignView } from './src/catalog.mjs'
-import { chooseTemplate } from './src/composer.mjs'
-import { Dock } from './src/dock.mjs'
+import { tagEditor, libraryMenu, Dock } from './src/workspace.mjs'
 import { guardInline } from './src/interaction.mjs'
 import { $, el, div, btn, select, menu, notice, theme, themes, attempt } from './src/ui.mjs'
-const app = { historyButtons, tools: contentRegistry(), docks: [], lane: 'data', pending: 0 }
+const app = {
+  fullscreen: (d) =>
+    document.fullscreenElement ? document.exitFullscreen() : d.root.requestFullscreen(),
+  historyButtons,
+  tools: contentRegistry(),
+  docks: [],
+  lane: 'data',
+  pending: 0,
+}
 function historyButtons() {
   const store = app.store
   app.undo.disabled = !store.can(app.lane)
@@ -29,7 +34,10 @@ async function replaceProject(data) {
   try {
     await app.db.backup(app.store.snapshot(), app.store.journal)
     await app.db.write(new Store(data).snapshot(), [])
-    for (const d of app.docks) sessionStorage.removeItem(d.key)
+    for (const d of app.docks) {
+      sessionStorage.removeItem(d.key)
+      sessionStorage.removeItem(d.key + '-pending')
+    }
     app.importing = true
     location.reload()
   } catch (error) {
@@ -70,8 +78,7 @@ function workspace(first, second, separate = false) {
     return notice(
       'Демопримеры доступны в новом проекте. Выберите «Среда» → «Демо в отдельном проекте».',
     )
-  if (app.docks.some((d) => d.draft?.dirty || d.inline?.draft.dirty))
-    return notice('Сначала сохраните черновики')
+  if (app.docks.some((d) => d.hasDraft)) return notice('Сначала сохраните черновики')
   for (const [i, d] of app.docks.entries()) {
     d.follow = false
     d.pinned = false
@@ -109,29 +116,11 @@ function topBar() {
         location.search.includes('lab') ? 'К моему проекту' : 'Демо в отдельном проекте',
         () => (location.search = location.search.includes('lab') ? '' : '?lab'),
       ],
-      ['Классификация', () => tagEditor(app.store, a, 'Дерево')],
+      ['Классификация', () => tagEditor(app.store, app.active.header, 'Дерево')],
       ['Экспорт карточек', () => workspace('file', 'goods', true)],
     ]),
   )
-  btn(top, 'Библиотеки', (_, a) =>
-    menu(a, [
-      ['Объекты', () => app.active.pick(a)],
-      ['Блоки', () => blockLibrary(app.active, a)],
-      [
-        'Виды карточек',
-        () => {
-          const d = app.active
-          if (d.model) viewLibrary(d, a, d.model, (t) => assignView(d, d.model, t), true)
-        },
-      ],
-      [
-        'Шаблоны объектов',
-        () => chooseTemplate(app.active, a, 'node', (t) => app.active.create(a, '', '', t)),
-      ],
-      ['Теги', () => tagEditor(app.store, a)],
-      ['Наборы тегов', () => tagEditor(app.store, a, 'Наборы')],
-    ]),
-  )
+  btn(top, 'Библиотеки', (_, a) => libraryMenu(app.active, a))
   const history = div(top, 'line history')
   app.history = select(
     history,
@@ -204,8 +193,7 @@ function topBar() {
           () => {
             const dock = app.docks[1]
             if (!guardInline(dock)) return
-            dock.content = 'journal'
-            dock.render()
+            dock.setMode('journal')
             $('main').dataset.show = 'right'
           },
         ],
@@ -238,10 +226,10 @@ async function start() {
     historyButtons()
     for (const d of app.docks)
       if (
-        d.content === 'journal' ||
-        (e.changes.some((x) => ['templates', 'tags', 'packs'].includes(x.table)) &&
-          !d.draft?.dirty &&
-          !d.inline)
+        e.changes.some((x) => ['templates', 'tags', 'packs'].includes(x.table)) &&
+        !d.draft?.dirty &&
+        !d.inline &&
+        !d.root.contains(document.activeElement)
       )
         d.render()
     app.pending++
@@ -263,7 +251,12 @@ async function start() {
   app.docks.forEach((d) => d.render())
   document.addEventListener('keydown', (e) => {
     const d = app.active
-    if ((e.ctrlKey || e.metaKey) && !$('.popup')) {
+    if (
+      !e.defaultPrevented &&
+      !e.target.closest('.embedded') &&
+      (e.ctrlKey || e.metaKey) &&
+      !$('.popup')
+    ) {
       if (e.code === 'KeyS' && d.editing) {
         e.preventDefault()
         attempt(() => d.save())
@@ -279,10 +272,7 @@ async function start() {
     }
   })
   window.onbeforeunload = (e) => {
-    if (
-      !app.importing &&
-      (app.pending || app.failed || app.docks.some((d) => d.draft?.dirty || d.inline?.draft.dirty))
-    ) {
+    if (!app.importing && (app.pending || app.failed || app.docks.some((d) => d.hasDraft))) {
       e.preventDefault()
       e.returnValue = true
     }
