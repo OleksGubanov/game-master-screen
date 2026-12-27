@@ -62,7 +62,9 @@ jobs:
           test ! -L nexus
           test -s "$RUNNER_TEMP/nexus/index.html"
           mkdir -p nexus
-          rsync -a --delete "$RUNNER_TEMP/nexus/" nexus/
+          # The checkout and download can share a timestamp even when a build ID changes.
+          rsync -a --checksum --delete "$RUNNER_TEMP/nexus/" nexus/
+          diff -qr --no-dereference "$RUNNER_TEMP/nexus/" nexus/
           git add -A -- nexus/
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
