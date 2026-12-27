@@ -1,0 +1,24 @@
+{
+  "chromium": "156.0.8078.79",
+  "checks": [
+    "Isolated second Chromium page • only RGBA + seq, fixed and follow, revoke and late packet",
+    "Object Cards ↔ Map • реальные кнопки, одно значение",
+    "SpatialDock • split, resize, close, restore, reload, independent cameras",
+    "Pointer drag • formation offsets and single group undo",
+    "Draft relief and lighting • no event or viewer changes, reload, apply and undo",
+    "Public image • private fields, snapshot revocation, free camera, opaque mask, LOS, blackout",
+    "Five annotation tools, one step per gesture, conversion, undo",
+    "Confirmed party travel and return retain edits",
+    "User resource and reusable style via UI • creation, overrides and reset",
+    "Import map and gray heights, both hexes, distance, calibration, anonymous node, restart",
+    "JSON with media and workspace, actual IndexedDB compare-and-swap rollback",
+    "Project replacement • clean project, backup, full JSON restore and restart",
+    "Standalone release entry • no test API, 390 / 1024 / 1366 px"
+  ],
+  "benchmark": {
+    "width": 1031,
+    "height": 584,
+    "frames": 12,
+    "drawAndFinalReadMs": 76
+  }
+}
