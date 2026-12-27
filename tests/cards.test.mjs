@@ -87,7 +87,7 @@ test('8–12 · diamond graph, dangling references, cycles, groups, recommendati
   })
   const read = () => s.get('nodes', n.id),
     current = read()
-  assert.deepEqual(C.directTags(read()), ['sword'])
+  assert.deepEqual(C.directTags(read()), [...C.directTags(n), 'sword'])
   assert.equal(C.query(C.nodes(s), '', '@item').length, 1)
   assert(C.recommended({ tags: ['weapon'] }, read(), s))
   assert.throws(

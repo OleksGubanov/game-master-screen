@@ -13,6 +13,7 @@ test('26.4 geometry, logical size, physical density and project presets', () => 
   const print = rasterOptions({
     ...initialOutput,
     unit: 'mm',
+    automatic: false,
     width: 63,
     height: 88,
     dpi: 300,

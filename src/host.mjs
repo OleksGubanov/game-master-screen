@@ -101,6 +101,16 @@ export function referenceHost({
 
 // Adapter for the proposed Workspace API. The actual host supplies a scoped
 // factory, access-controlled store and lifetime; this module owns no geometry.
+// CSS px in the host area. The historical 180×200 remains a stress case.
+export const dockSizes = Object.freeze({
+  viewer: [260, 280],
+  editor: [340, 360],
+  design: [400, 400],
+  journal: [300, 280],
+  exporter: [360, 400],
+  library: [300, 320],
+  classification: [360, 360],
+})
 export function registerObjectCards(workspace, factory) {
   return registerCards(workspace, factory, [
     { ...Viewer, id: 'workspace', label: 'Карточки', initialMode: 'viewer' },
@@ -110,8 +120,9 @@ export function registerObjectCards(workspace, factory) {
 }
 // Compatibility for hosts with persisted 26.4 registrations.
 export function registerCards(workspace, factory, tools = [Viewer, Editor]) {
-  const registrations = tools.map((tool) =>
-    workspace.registerDockType({
+  const registrations = tools.map((tool) => {
+    const [width, height] = dockSizes[tool.initialMode ?? tool.id] ?? dockSizes.library
+    return workspace.registerDockType({
       typeId: 'gms.cards.' + tool.id,
       moduleId: 'gms.object-cards',
       title: tool.label,
@@ -123,7 +134,7 @@ export function registerCards(workspace, factory, tools = [Viewer, Editor]) {
       multiplicity: 'multiple',
       supportedSurfaces: ['gm'],
       stateVersion: 1,
-      minimum: { width: 180, height: 200 },
+      minimum: { width, height },
       factory(scope) {
         ensure(scope.surface === 'gm' && !scope.signal?.aborted, 'Недоступно на этом экране')
         const dock = factory(tool, scope)
@@ -147,7 +158,7 @@ export function registerCards(workspace, factory, tools = [Viewer, Editor]) {
           dispose,
         }
       },
-    }),
-  )
+    })
+  })
   return { dispose: () => registrations.forEach((r) => r.dispose()) }
 }

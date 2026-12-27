@@ -37,7 +37,7 @@ async function physical(blob, dpi) {
   }
   v.setUint32(17, ~crc)
   const out = [bytes.slice(0, 33), chunk]
-  for (let p = 33; p < bytes.length;) {
+  for (let p = 33; p < bytes.length; ) {
     const end = p + 12 + data.getUint32(p)
     if (data.getUint32(p + 4) !== 0x70485973) out.push(bytes.slice(p, end))
     p = end
@@ -208,8 +208,7 @@ async function copy(d, blob) {
   notice('PNG скопирован')
 }
 export function quickCopy(d, n, v) {
-  const options = d.output.read(outputKey(v))
-  if (!options) return notice('Для этого вида откройте «Экспортёр» и нажмите «Сохранить для вида».')
+  const options = d.output.read(outputKey(v)) ?? initialOutput
   return copy(
     d,
     renderPng(d, n, v, rasterOptions(options)).then((data) => data.blob),
@@ -244,6 +243,7 @@ export function exporter(d, n, v) {
       delete config.legacyDpi
       delete config.mask
       Object.assign(config, geometry(initialOutput), {
+        automatic: false,
         width: w / density,
         height: h / density,
         density,
@@ -314,7 +314,7 @@ export function exporter(d, n, v) {
             d.render()
           },
         ],
-        [
+        !config.automatic && [
           'Стандартный формат',
           () => {
             format.value = '0'
@@ -401,6 +401,7 @@ export function exporter(d, n, v) {
       }
     }
     const title = (text) => div(fields, 'eyebrow', text)
+    format.hidden = config.automatic
     title('Полотно')
     field('automatic', 'Размер полотна', [
       ['manual', 'Ручной размер'],
@@ -449,7 +450,7 @@ export function exporter(d, n, v) {
       'hint',
       mm ? 'Пиксели рассчитываются по DPI.' : 'Итоговые пиксели равны размеру полотна × плотность.',
     )
-    div(fields, 'hint', 'Дискета сохраняет быстрый PNG для всех объектов с видом «' + v.name + '».')
+    row.title = 'Дискета сохраняет параметры PNG для всех объектов с видом «' + v.name + '»'
   }
   const save = btn(
     d.actions,
@@ -562,7 +563,6 @@ export function exporter(d, n, v) {
     delete d.nextPreset
   } else {
     draw()
-    if (!working && !d.output.read(key)) format.value = '0'
     refresh(false)
   }
   d.unsub.push(() => {

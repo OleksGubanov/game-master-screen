@@ -104,7 +104,7 @@ try {
     await snap('definitions', 'Потребители и независимая копия')
     await command('Потребители')
     await snap('definitions', 'До сохранения объекта')
-    await press('Назад')
+    await p.keyboard.press('Escape')
     await press('Закрыть каталог')
     assert.equal(await label('Запас сил').inputValue(), '8')
     await press('Сохранить')
@@ -170,7 +170,7 @@ try {
     await d.locator('.resource-row').click()
     await command('Потребители')
     await snap('views', 'Проверка зависимостей')
-    await press('Назад')
+    await p.keyboard.press('Escape')
     await press('Закрыть каталог')
     await tool('editor')
     await press('Действия блока')
@@ -200,10 +200,12 @@ try {
     const readyPNG = () => d.locator('.download-icon:enabled').waitFor()
     await readyPNG()
     await snap('export', 'Исходное полотно')
-    await label('Размер полотна').selectOption('auto')
+    assert.equal(await label('Размер полотна').inputValue(), 'auto')
+    assert(await label('Формат').isHidden())
     await readyPNG()
     assert.equal(await label('Высота, px').count(), 0)
     await snap('export', 'Автоматическая высота')
+    await label('Размер полотна').selectOption('manual')
     await label('Формат').selectOption('5')
     await readyPNG()
     for (let i = 0; i < 5; i++) {
@@ -232,14 +234,12 @@ try {
     await readyPNG()
     await snap('mask', 'Маска смещена и уменьшена')
     const origin = await d.locator('.paper').boundingBox()
-    await d
-      .locator('.stage')
-      .dispatchEvent('wheel', {
-        ctrlKey: true,
-        clientX: origin.x + 40,
-        clientY: origin.y + 40,
-        deltaY: -1,
-      })
+    await d.locator('.stage').dispatchEvent('wheel', {
+      ctrlKey: true,
+      clientX: origin.x + 40,
+      clientY: origin.y + 40,
+      deltaY: -1,
+    })
     assert.equal(await d.locator('.percent').innerText(), '110%')
     await drag(d.locator('.stage'), 12, -14)
     assert.notEqual((await d.locator('.paper').boundingBox()).x, origin.x)

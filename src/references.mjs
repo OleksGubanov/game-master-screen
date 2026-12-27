@@ -1,5 +1,14 @@
 import { appearance, avatar } from './identity.mjs'
-import { referenceHost, nameOf, byKey, identity, reference, uid, node } from '../core.mjs'
+import {
+  referenceHost,
+  directTags,
+  nameOf,
+  byKey,
+  identity,
+  reference,
+  uid,
+  node,
+} from '../core.mjs'
 import { el, div, btn, menu, context, notice, ask, close } from './ui.mjs'
 import { pickNode } from './picker.mjs'
 export const payload = 'application/x-nexus-node'
@@ -40,9 +49,10 @@ export function linkAt(d, anchor, replace, name = '', selected) {
     selected,
     allowed: d.allowed,
     pick: (id) => d.edit(() => replace(reference(d.store.resolve(id, d.allowed)))),
-    create: (query, category) =>
+    create: (query, tagId) =>
       ask(anchor, 'Создать связанный узел', name || query, (title) => {
-        const n = node(title, category || d.model.category)
+        const n = node(title)
+        if (tagId) directTags(n).push(tagId)
         d.edit(() => {
           d.draft.state.extra.push(['nodes', n])
           replace(reference(n))
@@ -324,7 +334,7 @@ export function richText(d, p, f, editable) {
         'Создать узел из выделения',
         () =>
           host.link(() => {
-            const n = node(name.trim(), d.model.category)
+            const n = node(name.trim())
             d.draft.state.extra.push(['nodes', n])
             return reference(n)
           }),

@@ -16,7 +16,7 @@ export function library({ kind, projectId, items, allowed = () => true, describe
   }
 }
 export function nodes(store, allowed) {
-  return library({
+  const source = library({
     kind: 'node',
     projectId: store.projectId,
     items: store.values('nodes'),
@@ -25,14 +25,23 @@ export function nodes(store, allowed) {
       id: n.id,
       ...tagIndex(n, store),
       name: nameOf(n),
-      category: n.category,
       aliases: byKey(identity(n), 'aliases').value,
       appearance: appearance(n),
-      detail: [store.get('categories', n.category).name, byKey(identity(n), 'aliases').value]
+      detail: [
+        ...directTags(n).map((id) => nameOf(store.get('tags', id))),
+        byKey(identity(n), 'aliases').value,
+      ]
         .filter(Boolean)
         .join(' · '),
     }),
   })
+  source.legacyFilters = new Map(
+    store
+      .values('categories')
+      .filter((c) => c.tagId)
+      .map((c) => [c.id, '@' + c.tagId]),
+  )
+  return source
 }
 function tagIndex(n, store) {
   const ids = [...inherited(directTags(n), (id) => store.get('tags', id))]
@@ -47,6 +56,7 @@ function tagIndex(n, store) {
   }
 }
 export function query(source, text = '', category = '') {
+  category = source.legacyFilters?.get(category) ?? category
   const q = normalize(text)
   return source.rows.filter(
     (x) =>
@@ -74,6 +84,13 @@ export function capture(store, dock) {
     design: !!dock.design,
     preview: !!dock.preview,
     sample: dock.sample,
+    schemaSample: !!dock.schemaSample,
+    previewWidth: dock.previewWidth,
+    journalQuery: dock.journalQuery,
+    blockId: dock.blockId,
+    blockView: dock.blockView,
+    catalogs: dock.catalogs,
+    folded: [...(dock.folded ?? [])],
     positions: [...(dock.scroll ?? [])].slice(-60),
     frameState: [...(dock.frames ?? [])],
     tabState: [...(dock.tabs ?? [])],
@@ -109,7 +126,14 @@ export function restore(store, id, ctx, allowed = () => true, workspace = 'demo'
     followId: typeof ctx.followId === 'string' && ctx.followId !== id ? ctx.followId : undefined,
     design: ctx.content === 'editor' && !!ctx.design,
     preview: ctx.content === 'editor' && !!ctx.design && !!ctx.preview,
+    previewWidth: [180, 240, 320, 480, 768, 1200].includes(ctx.previewWidth) ? ctx.previewWidth : 0,
+    journalQuery: typeof ctx.journalQuery === 'string' ? ctx.journalQuery : '',
+    blockId: n.blocks.find((b) => b.id === ctx.blockId)?.id,
+    blockView: ctx.blockView,
+    catalogs: ctx.catalogs,
+    folded: new Set(Array.isArray(ctx.folded) ? ctx.folded : []),
     sample: store.resolve(ctx.sample, allowed)?.id,
+    schemaSample: !!ctx.schemaSample,
     viewOrigin: store.resolve(ctx.viewOrigin, allowed)?.id,
     ...Object.fromEntries(
       ['positions', 'frameState', 'tabState'].map((k) => [

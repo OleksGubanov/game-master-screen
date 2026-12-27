@@ -1,0 +1,591 @@
+{
+  "core": [
+    "core.mjs",
+    "src/appearance.mjs",
+    "src/classification.mjs",
+    "src/definitions.mjs",
+    "src/draft.mjs",
+    "src/functions.mjs",
+    "src/history.mjs",
+    "src/host.mjs",
+    "src/library.mjs",
+    "src/migration.mjs",
+    "src/model.mjs",
+    "src/output.mjs",
+    "src/project.mjs",
+    "src/projection.mjs",
+    "src/seed.mjs",
+    "src/sheets.mjs",
+    "src/spatial.mjs",
+    "src/store.mjs",
+    "src/world.mjs"
+  ],
+  "cycles": [
+    [
+      "src/catalog.mjs",
+      "src/chrome.mjs",
+      "src/tag-editor.mjs"
+    ],
+    [
+      "src/classification.mjs",
+      "src/definitions.mjs",
+      "src/functions.mjs",
+      "src/model.mjs",
+      "src/sheets.mjs",
+      "src/world.mjs"
+    ]
+  ],
+  "imports": {
+    "core.mjs": [
+      "src/classification.mjs",
+      "src/definitions.mjs",
+      "src/draft.mjs",
+      "src/functions.mjs",
+      "src/history.mjs",
+      "src/host.mjs",
+      "src/library.mjs",
+      "src/migration.mjs",
+      "src/model.mjs",
+      "src/output.mjs",
+      "src/project.mjs",
+      "src/projection.mjs",
+      "src/seed.mjs",
+      "src/sheets.mjs",
+      "src/spatial.mjs",
+      "src/store.mjs",
+      "src/world.mjs"
+    ],
+    "demo-data.mjs": [
+      "core.mjs",
+      "src/pictures.mjs"
+    ],
+    "demo-host.mjs": [
+      "core.mjs",
+      "src/ui.mjs",
+      "src/workspace.mjs"
+    ],
+    "demo.mjs": [
+      "core.mjs",
+      "demo-data.mjs",
+      "demo-host.mjs",
+      "spatial-host.mjs",
+      "src/deployment.mjs",
+      "src/storage.mjs",
+      "src/ui.mjs"
+    ],
+    "spatial-host.mjs": [
+      "demo-host.mjs",
+      "spatial-sdk.mjs",
+      "src/ui.mjs",
+      "src/workspace.mjs"
+    ],
+    "src/appearance.mjs": [
+      "src/model.mjs"
+    ],
+    "src/catalog.mjs": [
+      "core.mjs",
+      "src/interaction.mjs",
+      "src/picker.mjs",
+      "src/tag-editor.mjs",
+      "src/ui.mjs"
+    ],
+    "src/chrome.mjs": [
+      "core.mjs",
+      "src/catalog.mjs",
+      "src/identity.mjs",
+      "src/interaction.mjs",
+      "src/ui.mjs"
+    ],
+    "src/classification.mjs": [
+      "src/functions.mjs",
+      "src/model.mjs",
+      "src/spatial.mjs"
+    ],
+    "src/composer.mjs": [
+      "core.mjs",
+      "src/catalog.mjs",
+      "src/gesture.mjs",
+      "src/identity.mjs",
+      "src/interaction.mjs",
+      "src/picker.mjs",
+      "src/pictures.mjs",
+      "src/references.mjs",
+      "src/resource-ui.mjs",
+      "src/tag-editor.mjs",
+      "src/ui.mjs"
+    ],
+    "src/definitions.mjs": [
+      "src/classification.mjs",
+      "src/functions.mjs",
+      "src/model.mjs",
+      "src/spatial.mjs"
+    ],
+    "src/deployment.mjs": [
+      "src/ui.mjs"
+    ],
+    "src/dock.mjs": [
+      "core.mjs",
+      "src/chrome.mjs",
+      "src/composer.mjs",
+      "src/draft.mjs",
+      "src/export.mjs",
+      "src/history.mjs",
+      "src/identity.mjs",
+      "src/interaction.mjs",
+      "src/output.mjs",
+      "src/picker.mjs",
+      "src/resources.mjs",
+      "src/tag-editor.mjs",
+      "src/ui.mjs"
+    ],
+    "src/draft.mjs": [
+      "src/model.mjs",
+      "src/sheets.mjs",
+      "src/store.mjs"
+    ],
+    "src/export.mjs": [
+      "core.mjs",
+      "src/composer.mjs",
+      "src/output-canvas.mjs",
+      "src/output.mjs",
+      "src/ui.mjs"
+    ],
+    "src/functions.mjs": [
+      "src/model.mjs",
+      "src/spatial.mjs"
+    ],
+    "src/gesture.mjs": [
+      "src/spatial.mjs",
+      "src/ui.mjs"
+    ],
+    "src/history.mjs": [],
+    "src/host.mjs": [
+      "src/library.mjs",
+      "src/model.mjs"
+    ],
+    "src/identity.mjs": [
+      "core.mjs",
+      "src/appearance.mjs",
+      "src/ui.mjs"
+    ],
+    "src/interaction.mjs": [
+      "core.mjs",
+      "src/ui.mjs"
+    ],
+    "src/library.mjs": [
+      "src/appearance.mjs",
+      "src/classification.mjs",
+      "src/model.mjs"
+    ],
+    "src/migration.mjs": [
+      "src/functions.mjs",
+      "src/model.mjs",
+      "src/spatial.mjs"
+    ],
+    "src/model.mjs": [
+      "src/classification.mjs",
+      "src/definitions.mjs",
+      "src/functions.mjs",
+      "src/sheets.mjs",
+      "src/spatial.mjs",
+      "src/world.mjs"
+    ],
+    "src/output-canvas.mjs": [
+      "src/chrome.mjs",
+      "src/output.mjs",
+      "src/ui.mjs"
+    ],
+    "src/output.mjs": [],
+    "src/picker.mjs": [
+      "core.mjs",
+      "src/identity.mjs",
+      "src/ui.mjs"
+    ],
+    "src/pictures.mjs": [
+      "core.mjs",
+      "src/identity.mjs",
+      "src/tag-editor.mjs",
+      "src/ui.mjs"
+    ],
+    "src/project.mjs": [
+      "src/model.mjs"
+    ],
+    "src/projection.mjs": [
+      "src/functions.mjs",
+      "src/model.mjs"
+    ],
+    "src/references.mjs": [
+      "core.mjs",
+      "src/identity.mjs",
+      "src/picker.mjs",
+      "src/ui.mjs"
+    ],
+    "src/resource-ui.mjs": [
+      "core.mjs",
+      "src/identity.mjs",
+      "src/ui.mjs"
+    ],
+    "src/resources.mjs": [
+      "core.mjs",
+      "src/catalog.mjs",
+      "src/chrome.mjs",
+      "src/composer.mjs",
+      "src/identity.mjs",
+      "src/tag-editor.mjs",
+      "src/template-editor.mjs",
+      "src/ui.mjs"
+    ],
+    "src/seed.mjs": [
+      "src/functions.mjs",
+      "src/migration.mjs",
+      "src/model.mjs",
+      "src/sheets.mjs",
+      "src/spatial.mjs"
+    ],
+    "src/sheets.mjs": [
+      "src/functions.mjs",
+      "src/model.mjs",
+      "src/spatial.mjs"
+    ],
+    "src/spatial.mjs": [],
+    "src/storage.mjs": [
+      "src/model.mjs",
+      "src/seed.mjs"
+    ],
+    "src/store.mjs": [
+      "src/definitions.mjs",
+      "src/functions.mjs",
+      "src/history.mjs",
+      "src/migration.mjs",
+      "src/model.mjs",
+      "src/project.mjs",
+      "src/sheets.mjs",
+      "src/spatial.mjs",
+      "src/world.mjs"
+    ],
+    "src/tag-editor.mjs": [
+      "core.mjs",
+      "src/chrome.mjs",
+      "src/identity.mjs",
+      "src/picker.mjs",
+      "src/ui.mjs"
+    ],
+    "src/template-editor.mjs": [
+      "core.mjs",
+      "src/catalog.mjs",
+      "src/ui.mjs"
+    ],
+    "src/ui.mjs": [],
+    "src/workspace.mjs": [
+      "core.mjs",
+      "src/chrome.mjs",
+      "src/dock.mjs",
+      "src/export.mjs",
+      "src/host.mjs",
+      "src/identity.mjs",
+      "src/output.mjs",
+      "src/picker.mjs",
+      "src/resources.mjs",
+      "src/tag-editor.mjs",
+      "src/ui.mjs"
+    ],
+    "src/world.mjs": [
+      "src/classification.mjs",
+      "src/functions.mjs",
+      "src/model.mjs"
+    ]
+  },
+  "consumers": {
+    "src/classification.mjs": [
+      "core.mjs",
+      "src/definitions.mjs",
+      "src/library.mjs",
+      "src/model.mjs",
+      "src/world.mjs"
+    ],
+    "src/definitions.mjs": [
+      "core.mjs",
+      "src/model.mjs",
+      "src/store.mjs"
+    ],
+    "src/draft.mjs": [
+      "core.mjs",
+      "src/dock.mjs"
+    ],
+    "src/functions.mjs": [
+      "core.mjs",
+      "src/classification.mjs",
+      "src/definitions.mjs",
+      "src/migration.mjs",
+      "src/model.mjs",
+      "src/projection.mjs",
+      "src/seed.mjs",
+      "src/sheets.mjs",
+      "src/store.mjs",
+      "src/world.mjs"
+    ],
+    "src/history.mjs": [
+      "core.mjs",
+      "src/dock.mjs",
+      "src/store.mjs"
+    ],
+    "src/host.mjs": [
+      "core.mjs",
+      "src/workspace.mjs"
+    ],
+    "src/library.mjs": [
+      "core.mjs",
+      "src/host.mjs"
+    ],
+    "src/migration.mjs": [
+      "core.mjs",
+      "src/seed.mjs",
+      "src/store.mjs"
+    ],
+    "src/model.mjs": [
+      "core.mjs",
+      "src/appearance.mjs",
+      "src/classification.mjs",
+      "src/definitions.mjs",
+      "src/draft.mjs",
+      "src/functions.mjs",
+      "src/host.mjs",
+      "src/library.mjs",
+      "src/migration.mjs",
+      "src/project.mjs",
+      "src/projection.mjs",
+      "src/seed.mjs",
+      "src/sheets.mjs",
+      "src/storage.mjs",
+      "src/store.mjs",
+      "src/world.mjs"
+    ],
+    "src/output.mjs": [
+      "core.mjs",
+      "src/dock.mjs",
+      "src/export.mjs",
+      "src/output-canvas.mjs",
+      "src/workspace.mjs"
+    ],
+    "src/project.mjs": [
+      "core.mjs",
+      "src/store.mjs"
+    ],
+    "src/projection.mjs": [
+      "core.mjs"
+    ],
+    "src/seed.mjs": [
+      "core.mjs",
+      "src/storage.mjs"
+    ],
+    "src/sheets.mjs": [
+      "core.mjs",
+      "src/draft.mjs",
+      "src/model.mjs",
+      "src/seed.mjs",
+      "src/store.mjs"
+    ],
+    "src/spatial.mjs": [
+      "core.mjs",
+      "src/classification.mjs",
+      "src/definitions.mjs",
+      "src/functions.mjs",
+      "src/gesture.mjs",
+      "src/migration.mjs",
+      "src/model.mjs",
+      "src/seed.mjs",
+      "src/sheets.mjs",
+      "src/store.mjs"
+    ],
+    "src/store.mjs": [
+      "core.mjs",
+      "src/draft.mjs"
+    ],
+    "src/world.mjs": [
+      "core.mjs",
+      "src/model.mjs",
+      "src/store.mjs"
+    ],
+    "core.mjs": [
+      "demo-data.mjs",
+      "demo-host.mjs",
+      "demo.mjs",
+      "src/catalog.mjs",
+      "src/chrome.mjs",
+      "src/composer.mjs",
+      "src/dock.mjs",
+      "src/export.mjs",
+      "src/identity.mjs",
+      "src/interaction.mjs",
+      "src/picker.mjs",
+      "src/pictures.mjs",
+      "src/references.mjs",
+      "src/resource-ui.mjs",
+      "src/resources.mjs",
+      "src/tag-editor.mjs",
+      "src/template-editor.mjs",
+      "src/workspace.mjs"
+    ],
+    "src/pictures.mjs": [
+      "demo-data.mjs",
+      "src/composer.mjs"
+    ],
+    "src/ui.mjs": [
+      "demo-host.mjs",
+      "demo.mjs",
+      "spatial-host.mjs",
+      "src/catalog.mjs",
+      "src/chrome.mjs",
+      "src/composer.mjs",
+      "src/deployment.mjs",
+      "src/dock.mjs",
+      "src/export.mjs",
+      "src/gesture.mjs",
+      "src/identity.mjs",
+      "src/interaction.mjs",
+      "src/output-canvas.mjs",
+      "src/picker.mjs",
+      "src/pictures.mjs",
+      "src/references.mjs",
+      "src/resource-ui.mjs",
+      "src/resources.mjs",
+      "src/tag-editor.mjs",
+      "src/template-editor.mjs",
+      "src/workspace.mjs"
+    ],
+    "src/workspace.mjs": [
+      "demo-host.mjs",
+      "spatial-host.mjs"
+    ],
+    "demo-data.mjs": [
+      "demo.mjs"
+    ],
+    "demo-host.mjs": [
+      "demo.mjs",
+      "spatial-host.mjs"
+    ],
+    "spatial-host.mjs": [
+      "demo.mjs"
+    ],
+    "src/deployment.mjs": [
+      "demo.mjs"
+    ],
+    "src/storage.mjs": [
+      "demo.mjs"
+    ],
+    "spatial-sdk.mjs": [
+      "spatial-host.mjs"
+    ],
+    "src/interaction.mjs": [
+      "src/catalog.mjs",
+      "src/chrome.mjs",
+      "src/composer.mjs",
+      "src/dock.mjs"
+    ],
+    "src/picker.mjs": [
+      "src/catalog.mjs",
+      "src/composer.mjs",
+      "src/dock.mjs",
+      "src/references.mjs",
+      "src/tag-editor.mjs",
+      "src/workspace.mjs"
+    ],
+    "src/tag-editor.mjs": [
+      "src/catalog.mjs",
+      "src/composer.mjs",
+      "src/dock.mjs",
+      "src/pictures.mjs",
+      "src/resources.mjs",
+      "src/workspace.mjs"
+    ],
+    "src/catalog.mjs": [
+      "src/chrome.mjs",
+      "src/composer.mjs",
+      "src/resources.mjs",
+      "src/template-editor.mjs"
+    ],
+    "src/identity.mjs": [
+      "src/chrome.mjs",
+      "src/composer.mjs",
+      "src/dock.mjs",
+      "src/picker.mjs",
+      "src/pictures.mjs",
+      "src/references.mjs",
+      "src/resource-ui.mjs",
+      "src/resources.mjs",
+      "src/tag-editor.mjs",
+      "src/workspace.mjs"
+    ],
+    "src/gesture.mjs": [
+      "src/composer.mjs"
+    ],
+    "src/references.mjs": [
+      "src/composer.mjs"
+    ],
+    "src/resource-ui.mjs": [
+      "src/composer.mjs"
+    ],
+    "src/chrome.mjs": [
+      "src/dock.mjs",
+      "src/output-canvas.mjs",
+      "src/resources.mjs",
+      "src/tag-editor.mjs",
+      "src/workspace.mjs"
+    ],
+    "src/composer.mjs": [
+      "src/dock.mjs",
+      "src/export.mjs",
+      "src/resources.mjs"
+    ],
+    "src/export.mjs": [
+      "src/dock.mjs",
+      "src/workspace.mjs"
+    ],
+    "src/resources.mjs": [
+      "src/dock.mjs",
+      "src/workspace.mjs"
+    ],
+    "src/output-canvas.mjs": [
+      "src/export.mjs"
+    ],
+    "src/appearance.mjs": [
+      "src/identity.mjs",
+      "src/library.mjs"
+    ],
+    "src/template-editor.mjs": [
+      "src/resources.mjs"
+    ],
+    "src/dock.mjs": [
+      "src/workspace.mjs"
+    ]
+  },
+  "contracts": {
+    "Map": [
+      "information.node.read",
+      "information.world.change"
+    ],
+    "Scenario": [
+      "information.node.read"
+    ],
+    "Relations": [
+      "information.node.read"
+    ],
+    "Object Cards": [
+      "information.node.read",
+      "information.world.change",
+      "information.world.committed"
+    ],
+    "GM": [
+      "information.world.committed",
+      "information.project.save",
+      "presentation.frame.publish",
+      "workspace.cards.register"
+    ],
+    "Presentation": [
+      "presentation.frame.publish"
+    ],
+    "SpatialDock": [
+      "workspace.cards.register"
+    ]
+  }
+}

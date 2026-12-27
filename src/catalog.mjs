@@ -4,6 +4,7 @@ import {
   fork,
   add,
   nameOf,
+  isResource,
   definition,
   definitionUsers,
   reviseDefinition,
@@ -12,7 +13,7 @@ import {
   applySheet,
   recommended,
 } from '../core.mjs'
-import { div, btn, input, el, form, ask, menu, embedded, select } from './ui.mjs'
+import { div, btn, input, el, form, ask, menu, popup, select } from './ui.mjs'
 import { pickItem } from './picker.mjs'
 import { choices, tagItems } from './tag-editor.mjs'
 import { guardInline } from './interaction.mjs'
@@ -78,6 +79,13 @@ export function editDefinition(d, a, id, initial = '', insert) {
         )
       div(p, 'tag-list', users.join(' · '))
       const label = input(p, def.name, 'Название блока')
+      let health
+      if (isResource(def.schema)) {
+        const row = el(p, 'label', 'line', 'Назначить механику урона и лечения')
+        health = el(row, 'input')
+        health.type = 'checkbox'
+        health.checked = !!def.health
+      }
       div(p, 'eyebrow', 'Поля · ревизия ' + def.version)
       const fields = def.schema.fields.map((f) => {
         const row = div(p, 'schema-field')
@@ -128,7 +136,7 @@ export function editDefinition(d, a, id, initial = '', insert) {
           )
         )
           return false
-        if (id) reviseDefinition(s, def, b)
+        if (id) reviseDefinition(s, def, b, health?.checked)
         else {
           if (!b.fields.length) throw Error('Назовите хотя бы одно поле')
           const created = definition(b, s.registry)
@@ -148,11 +156,21 @@ export function editDefinition(d, a, id, initial = '', insert) {
     id ? 'Обновить у всех' : 'Сохранить определение',
   )
 }
-function showUsers(a, users) {
-  const { panel: p, close } = embedded(a, 'usage')
-  el(p, 'h3', '', 'Потребители · ' + users.length)
-  for (const name of users) div(p, 'prose', name)
-  btn(p, 'Назад', close)
+export function showUsers(a, users) {
+  const { panel } = popup(a, 'usage')
+  el(panel, 'h3', '', 'Потребители · ' + users.length)
+  const search = input(panel, '', 'Поиск потребителей')
+  const results = div(panel, 'usage-list')
+  function draw() {
+    results.replaceChildren()
+    for (const name of users)
+      if (name.toLocaleLowerCase().includes(search.value.toLocaleLowerCase()))
+        div(results, 'prose', name)
+    if (!results.childElementCount)
+      div(results, 'muted', users.length ? 'Нет совпадений' : 'Пока нет подключений')
+  }
+  search.oninput = draw
+  draw()
 }
 export function consumers(d, id) {
   const s = d.store,
@@ -167,7 +185,7 @@ export function consumers(d, id) {
     )
       out.push('Шаблон · ' + t.name)
   }
-  for (const dock of d.app.docks) if (dock.shared === id) out.push(dock.caption ?? 'Карточки')
+  for (const dock of d.app.docks ?? []) if (dock.shared === id) out.push(dock.caption ?? 'Карточки')
   return out
 }
 export function userButton(d, p, id) {

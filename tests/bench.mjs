@@ -18,12 +18,10 @@ import { fileURLToPath } from 'node:url'
 function measure(count) {
   const data = upgradeCards(seed()),
     hero = data.nodes[data.start[0]]
-  for (let i = 0; i < 500; i++)
-    data.categories['c' + i] = {
-      id: 'c' + i,
-      name: 'Категория ' + i,
-      group: 'Раздел ' + Math.floor(i / 20),
-    }
+  for (let i = 0; i < 500; i++) {
+    const id = 'c' + i
+    data.tags[id] = tagNode('Раздел ' + i, [], id)
+  }
   for (let i = 0; i < 1000; i++) {
     const id = 'tag' + i
     data.tags[id] = tagNode('Метка ' + i, i ? ['tag' + Math.floor((i - 1) / 10)] : [], id)
@@ -32,7 +30,7 @@ function measure(count) {
     const n = fork(hero)
     byKey(identity(n), 'name').value = 'Следопыт ' + i
     directTags(n).push('tag' + (i % 1000))
-    n.category = 'c' + (i % 500)
+    directTags(n).push('c' + (i % 500))
     data.nodes[n.id] = n
   }
   const t = performance.now()
@@ -126,8 +124,8 @@ else {
     console.log('scroll', timings)
     assert(timings.max > 0 && timings.max < 60)
     await page.getByText('Мирон 9999', { exact: true }).waitFor()
-    await page.getByLabel('Все категории').click()
-    await page.getByPlaceholder('Поиск категорий').fill('Категория 499')
+    await page.getByLabel('Все теги').click()
+    await page.getByPlaceholder('Поиск тегов').fill('Категория 499')
     await page.getByLabel('Закрепить', { exact: true }).click()
     await page.locator('.category-list').getByText('Категория 499', { exact: true }).click()
     await page.locator('.library input[type=search]').fill('Мирон 9999')

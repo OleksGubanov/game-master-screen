@@ -7,7 +7,6 @@ export function informationChanges(changes) {
     const labels = []
     if (!before || !after) labels.push(before ? 'Удаление объекта' : 'Создание объекта')
     else {
-      if (before.category !== after.category) labels.push('Категория')
       if (before.secret !== after.secret) labels.push('Доступ')
       const old = new Map(before.blocks.map((b) => [b.id, b]))
       for (const b of after.blocks) {

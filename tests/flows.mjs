@@ -100,7 +100,7 @@ try {
   await menu('Создать')
   await left.getByLabel('Сила', { exact: true }).fill('17')
   await left.getByLabel('Имя', { exact: true }).fill('')
-  assert(await btn(left, 'Сохранить').isDisabled())
+  assert(await btn(left, 'Сохранить').isEnabled())
   await left.getByLabel('Имя', { exact: true }).fill('Лея')
   await save()
   await btn(left, '＋ Добавить блок').click()
@@ -132,7 +132,7 @@ try {
     ['Перед рассветом', 'Через час'],
   )
   console.log(
-    '✓ D&D template, invalid save keeps draft, event chronology preserves canonical order',
+    '✓ D&D template, optional name keeps draft, event chronology preserves canonical order',
   )
   await upload({ version: 1 })
   await p
@@ -150,7 +150,9 @@ try {
   await p.locator('.library input').fill('Ингвар')
   await p.keyboard.press('Enter')
   assert.equal(await right.locator('h2').innerText(), 'Ингвар')
-  console.log('✓ validated JSON import and recovery')
+  assert.equal(await left.locator('.mode').inputValue(), 'design')
+  await left.locator('.mode').selectOption('editor')
+  console.log('✓ validated JSON import and recovery, design context restored')
   await btn(left, 'Выбрать узел').click()
   await p.locator('.library input').fill('Новый NPC')
   await menu('＋ Создать')

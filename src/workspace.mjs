@@ -12,7 +12,7 @@ import { resourceLibrary, catalogs } from './resources.mjs'
 import { tagEditor } from './tag-editor.mjs'
 import { el, dismiss } from './ui.mjs'
 import { ensure } from '../core.mjs'
-export { localImages } from './identity.mjs'
+export { localImages, publicPicture } from './identity.mjs'
 export { preferences } from './output.mjs'
 import { preferences } from './output.mjs'
 
@@ -23,6 +23,8 @@ class CollectionDock {
     ensure(!store.readOnly && !host.player, 'Требуется доступ мастера')
     this.app = host
     this.id = id
+    this.key =
+      'nexus-' + store.projectId + '-' + encodeURIComponent(host.workspace ?? 'demo') + '/' + id
     this.type = tool.id
     this.store = store
     this.workspace = host.workspace ?? 'demo'
@@ -46,6 +48,11 @@ class CollectionDock {
         mode: this.mode,
         selected: this.selected,
         recipient: this.recipient,
+        catalogs: this.catalogs,
+        graphScale: this.header.graphScale,
+        tagCache: this.header.tagCache,
+        lastTag: this.header.lastTag,
+        lastPack: this.header.lastPack,
       }),
       deactivate: () => ({ dirty: this.hasDraft }),
       activate: (c) => {
@@ -68,6 +75,9 @@ class CollectionDock {
         this.mode = mode
         this.selected = c.selected
         this.recipient = c.recipient
+        this.catalogs = c.catalogs
+        for (const key of ['graphScale', 'tagCache', 'lastTag', 'lastPack'])
+          this.header[key] = c[key]
         if (this.mounted) this.render()
         return true
       },
@@ -77,9 +87,12 @@ class CollectionDock {
     return !!this.root.querySelector('[data-unsaved=true]')
   }
   get peers() {
-    return this.app.docks.filter((x) => x.store === this.store && x.type === 'workspace')
+    return (this.app.docks ?? []).filter(
+      (x) => x.store === this.store && x.type === 'workspace' && x.root.isConnected,
+    )
   }
   remember() {
+    this.app.preferences?.setItem(this.key, JSON.stringify(this.adapter.capture()))
     this.app.persist?.()
   }
   reset() {
@@ -100,7 +113,12 @@ class CollectionDock {
 
 export function createWorkspaceDock(tool, scope) {
   const { id, store, host, container, target, mode = tool.initialMode, view, shared } = scope
-  if (tool.id !== 'workspace') return new CollectionDock(tool, scope)
+  if (tool.id !== 'workspace') {
+    const dock = new CollectionDock(tool, scope)
+    const saved = host.preferences?.getItem(dock.key)
+    if (saved) dock.adapter.activate(JSON.parse(saved))
+    return dock
+  }
   const services = Object.create(host)
   services.container = container
   const dock = new Dock(id, store, target, mode === 'design' ? 'editor' : mode, services)
@@ -138,15 +156,19 @@ export function spatialContents({ store, host, initial = () => ({}), surface = '
               gridTemplateColumns: 'minmax(0,1fr)',
               gridTemplateRows: 'minmax(0,1fr)',
             })
+            const options = initial({ areaId, instanceId, typeId: meta.typeId })
             const scope = {
-              ...initial({ areaId, instanceId, typeId: meta.typeId }),
-              id: instanceId,
+              ...options,
+              id: options.dockId ?? instanceId,
               container,
               store,
               host,
               surface,
             }
             const api = meta.factory(scope)
+            scope.dock.areaId = areaId
+            scope.dock.caption = meta.title + ' · ' + areaId.slice(0, 8)
+            scope.dock.root.dataset.type = scope.dock.type
             live.set(container, { api, dock: scope.dock })
             host.docks.push(scope.dock)
             api.mount()

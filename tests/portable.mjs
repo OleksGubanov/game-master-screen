@@ -21,6 +21,9 @@ try {
   const file = process.argv[2] || 'dist/GMS-Object-Cards-' + version + '.html'
   await page.context().setOffline(true)
   await page.goto(pathToFileURL(resolve(file)).href)
+  await page.locator('.spatial-host .dock').first().waitFor()
+  assert.equal(await page.locator('.spatial-host .dock').count(), 2)
+  await button(page, 'Сценарии').click()
   for (const name of scenes) {
     await scenario(page, name)
     assert.equal((await page.locator('.scenario').innerText()).replace(' ▾', ''), name)

@@ -16,7 +16,20 @@ self.addEventListener('install', (e) =>
     })(),
   ),
 )
-// No skipWaiting: don't replace the runtime underneath an active editor.
+// Only the last window can explicitly consent to replacing its runtime.
+self.addEventListener('message', (e) => {
+  if (e.data !== 'apply-update' || !e.source?.url.startsWith(scope)) return
+  e.waitUntil(
+    (async () => {
+      const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      if (tabs.some((tab) => tab.url.startsWith(scope) && tab.id !== e.source.id)) {
+        e.ports[0]?.postMessage('busy')
+        return
+      }
+      await self.skipWaiting()
+    })(),
+  )
+})
 self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {

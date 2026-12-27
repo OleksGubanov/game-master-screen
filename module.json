@@ -1,0 +1,152 @@
+{
+  "id": "gms.object-cards",
+  "version": "26.7.0",
+  "status": "development",
+  "branch": "feature/object-cards",
+  "entry": { "core": "core.mjs", "workspace": "src/workspace.mjs", "demo": "demo.mjs" },
+  "schema": {
+    "version": 2,
+    "foundation": 26,
+    "cards": 2,
+    "cardsContext": 1,
+    "event": 2,
+    "indexedDB": 3
+  },
+  "ownership": {
+    "world": ["nodes", "definitions", "relations", "domains", "tags", "packs"],
+    "composition": ["templates", "nodes[].views", "nodes[].blocks[].views"],
+    "host": ["cardsContext", "journal", "persistence", "permissions"],
+    "legacy": ["categories"]
+  },
+  "dispatch": {
+    "node.create": ["node"],
+    "world.place": ["id", "address", "expected?"],
+    "mechanic.bind": ["defId", "enabled"],
+    "health": ["id", "block", "delta"],
+    "resource": ["id", "block", "action", "amount?"],
+    "field": ["id", "block", "record?", "field", "before?", "value?", "unknown?"],
+    "record": ["id", "block", "action", "record?", "index?"],
+    "relation.create": ["id", "from", "to", "directed", "meaning"],
+    "relation.remove": ["id"]
+  },
+  "transactions": [
+    "definition.copy",
+    "definition.create",
+    "definition.revise",
+    "node.create",
+    "node.save",
+    "node.delete",
+    "pack.edit",
+    "pack.save",
+    "picture.select",
+    "resource.remove",
+    "tag.remove",
+    "tag.save",
+    "tags.import",
+    "template.create",
+    "template.save",
+    "term.create",
+    "view.save",
+    "view.tags",
+    "undo",
+    "redo"
+  ],
+  "docks": ["gms.cards.workspace", "gms.cards.library", "gms.cards.classification"],
+  "requires": {
+    "SpatialDock": {
+      "version": "26.8.4",
+      "revision": "baa50b24d81683b4b13ec3b5059d466947878d99",
+      "layout": 2,
+      "consumer": "spatial-host.mjs"
+    },
+    "GM": {
+      "version": 1,
+      "consumer": "src/workspace.mjs",
+      "contract": "docs/WORKSPACE_CONTRACTS.md"
+    }
+  },
+  "provides": {
+    "information.node.read": {
+      "version": 2,
+      "entry": "core",
+      "symbols": [
+        "Store",
+        "designation",
+        "nameOf",
+        "readValue",
+        "valueAddress",
+        "addressOf",
+        "relationsOf",
+        "directTags",
+        "inherited",
+        "objectHistory"
+      ],
+      "consumers": ["Map", "Scenario", "Relations", "Object Cards"],
+      "test": "tests/world.test.mjs"
+    },
+    "information.world.change": {
+      "version": 2,
+      "entry": "core",
+      "symbols": [
+        "Store",
+        "node",
+        "resource",
+        "resourceInstance",
+        "revisionImpact",
+        "reviseDefinition",
+        "applySheet",
+        "detachSheet",
+        "instantiate",
+        "fork",
+        "copyDefinition"
+      ],
+      "consumers": ["Map", "Object Cards"],
+      "test": "tests/world.test.mjs"
+    },
+    "information.world.committed": {
+      "version": 2,
+      "entry": "core",
+      "symbols": ["Store", "historyAdapter"],
+      "consumers": ["GM", "Object Cards"],
+      "test": "core.test.mjs"
+    },
+    "information.project.save": {
+      "version": 2,
+      "entry": "core",
+      "symbols": ["projectFile", "workbench", "upgradeCards"],
+      "consumers": ["GM"],
+      "test": "tests/persistence.mjs"
+    },
+    "presentation.frame.publish": {
+      "version": 1,
+      "entry": "core",
+      "symbols": ["publicFrame", "publicSource", "publicReceiver"],
+      "consumers": ["GM", "Presentation"],
+      "test": "tests/public-window.mjs"
+    },
+    "workspace.cards.register": {
+      "version": 1,
+      "entry": "workspace",
+      "symbols": [
+        "registerObjectCards",
+        "createWorkspaceDock",
+        "spatialContents",
+        "publicPicture",
+        "renderPng",
+        "quickCopy"
+      ],
+      "consumers": ["GM", "SpatialDock"],
+      "test": "tests/spatial-browser.mjs"
+    }
+  },
+  "reference": "docs/OBJECT_CARDS_ARCHITECTURE.md",
+  "tests": [
+    "npm test",
+    "npm run browser",
+    "npm run bench",
+    "npm run build",
+    "npm run test:pages",
+    "npm run portable",
+    "npm run test:portable"
+  ]
+}

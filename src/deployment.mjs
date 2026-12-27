@@ -1,5 +1,5 @@
 import { popup, el, div, btn, notice, close } from './ui.mjs'
-export const version = '26.6.0'
+export const version = '26.7.0'
 const build = document.querySelector('meta[name=nexus-build]').content
 let installer
 window.addEventListener('beforeinstallprompt', (event) => {
@@ -37,7 +37,7 @@ export function about(anchor) {
     ],
     [
       'Карточки и изображения',
-      'Нажмите название сценария в верхней полосе. Выберите «Один встроенный док». В меню режима есть библиотека карточек и классификация. Изображения добавляются в режиме «Данные». В экспортёре сохраните настройки для вида. В карточке кнопка копирования сразу отправит PNG в буфер.',
+      'Нажмите название сценария в верхней полосе. Выберите «Один встроенный док». В меню режима есть библиотека карточек и классификация. Изображения добавляются в режиме «Данные». Кнопка копирования сразу отправляет PNG в буфер. Особый размер для вида можно сохранить в экспортёре.',
     ],
     [
       'Общий лист',
@@ -69,7 +69,7 @@ export function about(anchor) {
     ],
     [
       'Установка',
-      'Для отдельного окна выберите «Установить GMS Object Cards» в меню проекта, если браузер предлагает установку. Обновления применяются после закрытия всех окон демо.',
+      'Для отдельного окна выберите «Установить GMS Object Cards» в меню проекта, если браузер предлагает установку. Сохраните работу и нажмите «Обновить» в последнем открытом окне. Также можно закрыть все окна и открыть приложение снова.',
     ],
   ]) {
     el(panel, 'strong', '', title)
@@ -86,17 +86,50 @@ export function about(anchor) {
   )
   btn(panel, 'Закрыть', () => close(), 'primary')
 }
-export async function enableOffline() {
+export async function enableOffline(canReload) {
   if (build === 'local' || !('serviceWorker' in navigator)) return
   try {
     const reg = await navigator.serviceWorker.register('./sw.js', {
       scope: './',
       updateViaCache: 'none',
     })
-    const hint = () =>
-      notice(
-        'Есть обновление. Сохраните изменения и закройте все окна GMS Object Cards, затем откройте снова.',
+    const hint = () => {
+      if (document.querySelector('.apply-update')) return
+      const update = btn(
+        document.querySelector('#top'),
+        'Обновить',
+        () => {
+          if (!canReload()) return notice('Завершите ввод и сохраните изменения')
+          if (!reg.waiting) return location.reload()
+          document.body.inert = true
+          const channel = new MessageChannel()
+          const release = () => {
+            document.body.inert = false
+            navigator.serviceWorker.removeEventListener('controllerchange', refresh)
+            channel.port1.close()
+            clearTimeout(timeout)
+          }
+          const refresh = () => {
+            release()
+            if (canReload()) location.reload()
+            else notice('Завершите ввод перед перезагрузкой')
+          }
+          const timeout = setTimeout(() => {
+            release()
+            notice('Обновление отложено. Повторите позже.')
+          }, 8000)
+          channel.port1.onmessage = () => {
+            release()
+            notice('Закройте другие окна карточек и повторите')
+          }
+          navigator.serviceWorker.addEventListener('controllerchange', refresh)
+          reg.waiting.postMessage('apply-update', [channel.port2])
+        },
+        'primary apply-update',
       )
+      document.querySelector('.storage').after(update)
+      notice('Доступна новая версия карточек')
+    }
     if (reg.waiting) hint()
     reg.addEventListener('updatefound', () => {
       const worker = reg.installing

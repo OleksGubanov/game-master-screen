@@ -136,3 +136,19 @@ export function identityForm(d, anchor) {
     },
   )
 }
+
+// Re-encode pixels on the GM side. Only an explicit grant can send this PNG.
+export async function publicPicture(item, renditions) {
+  ensure(!item.secret && validImage(item.image), 'Изображение недоступно')
+  const image = new Image()
+  image.src = item.image
+  await image.decode()
+  const scale = Math.min(1, 360 / Math.max(image.width, image.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(scale * image.width))
+  canvas.height = Math.max(1, Math.round(scale * image.height))
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+  const png = canvas.toDataURL('image/png')
+  ensure(validImage(png), 'Не удалось подготовить изображение')
+  renditions.set(item, png)
+}

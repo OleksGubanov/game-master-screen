@@ -1,7 +1,7 @@
 import { avatar, appearance } from './identity.mjs'
 import { btn, div, el, menu, select, context, input, notice } from './ui.mjs'
 import { nameOf } from '../core.mjs'
-import { viewLibrary, assignView, consumers } from './catalog.mjs'
+import { viewLibrary, assignView, consumers, showUsers } from './catalog.mjs'
 import { guardInline } from './interaction.mjs'
 
 export const modes = [
@@ -238,9 +238,6 @@ export function header(d, n, owner, v) {
       'library-icon',
       'Библиотека видов',
     )
-    if (v?.shared)
-      context(library, () =>
-        menu(library, [[v.name], ...consumers(d, v.shared).map((user) => [user])]),
-      )
+    if (v?.shared) context(library, () => showUsers(library, consumers(d, v.shared)))
   }
 }

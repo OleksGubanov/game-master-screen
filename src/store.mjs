@@ -1,20 +1,12 @@
+import { checkJournal } from './project.mjs'
 import { informationChanges } from './history.mjs'
 import { prepareDefinitions, upgradeCards } from './definitions.mjs'
 import { publishChanges } from './sheets.mjs'
+import { installWorld, addressOf } from './world.mjs'
 import { installCommands } from './functions.mjs'
 import { upgrade } from './migration.mjs'
 import { uid } from './spatial.mjs'
-import {
-  ensure,
-  validate,
-  check,
-  defaults,
-  tables,
-  now,
-  references,
-  changeHP,
-  validId,
-} from './model.mjs'
+import { ensure, validate, check, defaults, tables, now, references, validId } from './model.mjs'
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 function freeze(x) {
   if (x && typeof x === 'object' && !Object.isFrozen(x)) {
@@ -57,6 +49,7 @@ export function replay(current, from, to) {
   }
   return result
 }
+// Trusted GM history only. The player channel uses publicSource, never events.
 export function historyAdapter(send, allowed = (e) => e.visibility === 'public') {
   const sent = new Set()
   return (e) => {
@@ -85,19 +78,14 @@ export class Store {
     data,
     { registry = defaults(), permit = () => true, readOnly = false, journal = [] } = {},
   ) {
+    const { cardsContext: _context, journal: embeddedJournal, ...world } = data
     this.registry = registry
     this.permit = permit
     this.readOnly = readOnly
     installCommands(registry)
-    this.#data = check(upgradeCards(upgrade(structuredClone(data)), registry), registry)
-    this.journal = journal.slice(-200)
-    if (!registry.commands.has('health'))
-      registry.register('commands', 'health', (tx, { id, block, delta }) =>
-        changeHP(
-          tx.edit('nodes', id).blocks.find((b) => b.id === block),
-          delta,
-        ),
-      )
+    installWorld(registry)
+    this.#data = check(upgradeCards(upgrade(structuredClone(world)), registry), registry)
+    this.journal = structuredClone(checkJournal(embeddedJournal ?? journal))
     for (const t of tables)
       for (const x of Object.values(this.#data[t])) {
         freeze(x)
@@ -152,7 +140,19 @@ export class Store {
   dispatch(type, args, meta) {
     const cmd = this.registry.commands.get(type)
     ensure(cmd, 'Команда не зарегистрирована')
-    return this.transact(type, (tx) => cmd(tx, args), meta)
+    const intent =
+      type === 'health'
+        ? args.delta === 'reset'
+          ? 'reset'
+          : args.delta < 0
+            ? 'damage'
+            : 'heal'
+        : type === 'resource'
+          ? args.action === 'set'
+            ? 'correction'
+            : args.action
+          : type
+    return this.transact(type, (tx) => cmd(tx, args), { ...meta, intent })
   }
   can(lane, redo = false) {
     return !!(redo ? this.#future : this.#past)[lane].length
@@ -197,6 +197,10 @@ export class Store {
         return after
       }
       const tx = {
+        get: (t, id) => {
+          const pending = changes.get(t + '/' + id)
+          return pending ? pending.after : this.get(t, id)
+        },
         put: (t, x) => write(t, x.id, structuredClone(x)),
         remove: (t, id) => write(t, id, undefined),
         edit: (t, id) => {
@@ -230,7 +234,7 @@ export class Store {
       let deep = false
       for (const c of list) {
         const { table, id, before, after } = c
-        ensure(this.permit(commandType, c, meta), 'Нет доступа')
+        ensure(this.permit(commandType, c, meta) === true, 'Нет доступа')
         if (after) {
           ensure(after.id === id, 'ID неизменяем')
           if (table === 'nodes' && before && !travel && lane === 'data') {
@@ -258,6 +262,10 @@ export class Store {
         }
         if (
           ['tags', 'packs'].includes(table) ||
+          (table === 'nodes' &&
+            (!after ||
+              (addressOf(after)?.owner &&
+                addressOf(after).owner !== (before && addressOf(before)?.owner)))) ||
           (table === 'definitions' && before) ||
           (table === 'templates' &&
             (before?.kind === 'visualization' || after?.kind === 'visualization')) ||
@@ -283,6 +291,7 @@ export class Store {
         gameTime,
         timestamp,
         commandType,
+        intent: meta.intent ?? commandType,
         lane,
         origin,
         schemaVersion: 2,
@@ -294,6 +303,7 @@ export class Store {
         undoOf: meta.undoOf,
         redoOf: meta.redoOf,
       })
+      const information = lane === 'data' ? informationChanges(list) : []
       for (const { table, id, after } of list) {
         if (after) this.#data[table][id] = after
         else delete this.#data[table][id]
@@ -311,7 +321,7 @@ export class Store {
       const { changes: _, ...summary } = event
       this.journal.push({
         ...summary,
-        information: lane === 'data' ? informationChanges(list) : [],
+        information,
       })
       if (this.journal.length > 200) this.journal.shift()
       const notify = new Set(this.#all)

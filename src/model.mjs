@@ -5,8 +5,9 @@ import {
   variants,
   validImage,
   adjust,
-  roleOf,
+  slotIndex,
 } from './functions.mjs'
+import { checkAddress, checkLocations, checkRelation } from './world.mjs'
 import { checkComponent } from './definitions.mjs'
 import { checkTag, checkPack, checkGraph, refs, tagsBlock } from './classification.mjs'
 import { validateSheet } from './sheets.mjs'
@@ -20,6 +21,7 @@ export const tables = [
   'definitions',
   'tags',
   'packs',
+  'relations',
 ]
 export const empty = () => ({
   version: 2,
@@ -55,7 +57,7 @@ export function reference(n, settings = {}) {
     icon: true,
     ...settings,
     target: n.id,
-    fallback: nameOf(n),
+    fallback: byKey(identity(n), 'name').value,
   }
 }
 function validRef(r) {
@@ -77,7 +79,11 @@ export class Registry {
   commands = new Map()
   register(kind, key, definition) {
     ensure(
-      validId(key) && this[kind] instanceof Map && !this[kind].has(key),
+      (kind === 'commands'
+        ? typeof key === 'string' && key.split('.').every(validId)
+        : validId(key)) &&
+        this[kind] instanceof Map &&
+        !this[kind].has(key),
       'Повторная регистрация',
     )
     this[kind].set(key, definition)
@@ -207,7 +213,7 @@ export function block(label, fields = [], kind = 'custom', axis = 'column') {
     views: [view(label, fields, axis)],
   }
 }
-export function node(name, category, more = []) {
+export function node(name = '', category, more = []) {
   const identification = block(
     'Идентификация',
     [
@@ -221,7 +227,7 @@ export function node(name, category, more = []) {
     time = now()
   return {
     id: uid(),
-    category,
+    ...(category && { category }),
     blocks,
     createdAt: time,
     updatedAt: time,
@@ -231,7 +237,12 @@ export function node(name, category, more = []) {
 }
 export const byKey = (b, key) => b.fields.find((f) => f.key === key)
 export const identity = (n) => n.blocks.find((b) => b.kind === 'identification')
-export const nameOf = (n) => byKey(identity(n), 'name').value
+export function designation(n, { audience = 'gm', label = '' } = {}) {
+  if (audience === 'public') return label.trim() || 'Неизвестный объект'
+  if (audience === 'local' && label.trim()) return label
+  return byKey(identity(n), 'name').value.trim() || 'Объект · ' + n.id.slice(0, 8)
+}
+export const nameOf = (n) => designation(n)
 export const health = () =>
   block(
     'Здоровье',
@@ -269,6 +280,7 @@ function validateField(f, s, r) {
     validId(f.key) && named(f.label) && r.types.get(f.type)?.validate(f.value, f, s),
     'Проверьте поле «' + f.label + '»',
   )
+  if (f.unknown !== undefined) ensure(typeof f.unknown === 'boolean')
   if (['term', 'multi'].includes(f.type)) ensure(validId(f.domain))
 }
 function checkPolicy(x) {
@@ -325,8 +337,9 @@ export function validate(table, x, s, r, sample = false) {
   ensure(validId(x.id))
   if (table === 'tags') {
     checkTag(x, s)
-    return validate('nodes', { ...x, category: Object.keys(s.categories)[0] }, s, r, true)
+    return validate('nodes', x, s, r, true)
   }
+  if (table === 'relations') return checkRelation(x, s)
   if (table !== 'nodes') ensure(named(x.name), 'Укажите название')
   if (table === 'categories') {
     ensure(str(x.group))
@@ -339,8 +352,9 @@ export function validate(table, x, s, r, sample = false) {
   }
   if (table === 'packs') return checkPack(x, s)
   if (table === 'definitions') {
+    ensure(x.health === undefined || (isResource(x.schema) && typeof x.health === 'boolean'))
     ensure(x.schema.defId === x.id && Number.isSafeInteger(x.version) && x.version > 0)
-    const fake = node('Пример', Object.keys(s.categories)[0])
+    const fake = node('Пример')
     fake.blocks = fake.blocks.filter(
       (b) =>
         !['tags'].includes(b.kind) &&
@@ -363,7 +377,7 @@ export function validate(table, x, s, r, sample = false) {
       for (const d of x.schema) {
         if (x.level === 'block') validateField(d.definition, s, r)
         else {
-          const fake = node('Пример', Object.keys(s.categories)[0])
+          const fake = node('Пример')
           if (d.definition.kind === 'identification') {
             fake.blocks = [d.definition]
             fake.views = [view('Пример', fake.blocks)]
@@ -379,21 +393,18 @@ export function validate(table, x, s, r, sample = false) {
     ensure(x.kind === 'node' || x.schema.kind !== 'identification')
     return validate(
       'nodes',
-      x.kind === 'node' ? x.schema : node('Пример', Object.keys(s.categories)[0], [x.schema]),
+      x.kind === 'node' ? x.schema : node('Пример', undefined, [x.schema]),
       s,
       r,
       x.kind === 'block',
     )
   }
   ensure(
-    s.categories[x.category] &&
-      validId(x.category) &&
-      typeof x.secret === 'boolean' &&
-      time(x.createdAt) &&
-      time(x.updatedAt),
-    'Нет категории или служебных данных',
+    typeof x.secret === 'boolean' && time(x.createdAt) && time(x.updatedAt),
+    'Нет служебных данных',
   )
   unique(x.blocks)
+  if (s.cards === 2) ensure(!Object.hasOwn(x, 'category'), 'Используйте теги проекта')
   ensure(
     x.blocks.filter((b) => b.kind === 'identification').length === 1,
     'Нужен ровно один блок идентификации',
@@ -402,7 +413,6 @@ export function validate(table, x, s, r, sample = false) {
   if (s.cards) {
     if (!sample)
       ensure(x.blocks.filter((b) => b.kind === 'tags').length === 1, 'Нужен один блок тегов')
-    ensure(new Set(x.blocks.map((b) => b.defId)).size === x.blocks.length, 'Этот блок уже добавлен')
     for (const b of x.blocks) if (!sample || b.defId !== 'identification') checkComponent(b, s)
     for (const owner of [x, ...x.blocks]) for (const v of owner.views) checkInputs(v, s)
   }
@@ -442,10 +452,11 @@ export function validate(table, x, s, r, sample = false) {
     if (b.kind === 'identification') {
       ensure(
         ['name', 'summary', 'aliases'].every((k) => byKey(b, k)?.type === 'text') &&
-          named(nameOf(x)),
-        'Укажите имя узла',
+          (byKey(b, 'name').value === '' || named(byKey(b, 'name').value)),
+        'Проверьте блок идентификации',
       )
     }
+    if (b.kind === 'identification' && b.location !== undefined) checkAddress(b.location, s)
     if (isResource(b)) validateResource(b)
     for (const owner of [b, x])
       for (const v of owner.views)
@@ -491,8 +502,10 @@ export function check(s, r = defaults()) {
       validate(t, x, s, r)
     }
   }
-  ensure(Object.keys(s.categories).length > 0)
-  if (s.cards) checkGraph(s)
+  if (s.cards) {
+    checkGraph(s)
+    checkLocations(s)
+  }
   return s
 }
 // Clone ownership and presentation IDs. External node, asset and dictionary targets stay linked.
@@ -506,6 +519,7 @@ export function fork(source) {
   }
   function visit(obj) {
     fresh(obj)
+    if (obj.kind === 'identification') delete obj.location
     if (obj.createdAt) obj.createdAt = obj.updatedAt = now()
     for (const child of obj.blocks ?? obj.fields ?? []) visit(child)
     if (obj.records) for (const row of obj.records) visit(row)
@@ -527,6 +541,7 @@ export function template(name, obj, r = defaults(), native = false) {
   const schema = fork(obj)
   if (!native) {
     for (const o of [schema, ...(schema.blocks ?? [])]) {
+      if (o.kind === 'identification') delete o.location
       if (o.records) o.records = []
       if (o.images) {
         o.images = []
@@ -537,6 +552,7 @@ export function template(name, obj, r = defaults(), native = false) {
     }
     for (const b of schema.blocks ?? [schema])
       for (const f of b.fields) {
+        delete f.unknown
         if (isResource(b) && ['hp', 'max', 'temp'].includes(f.key)) {
           f.value =
             f.key === 'temp'
@@ -548,18 +564,18 @@ export function template(name, obj, r = defaults(), native = false) {
         }
         f.value =
           b.kind === 'identification' && f.key === 'name'
-            ? 'Без имени'
+            ? ''
             : structuredClone(r.types.get(f.type).initial)
       }
     if (schema.blocks) schema.secret = false
   }
   return { id: uid(), name, kind: obj.blocks ? 'node' : 'block', version: 1, schema, native }
 }
-export function instantiate(t, name, category) {
+export function instantiate(t, name = '', category) {
   const x = fork(t.schema)
   if (t.kind === 'node') {
     byKey(identity(x), 'name').value = name
-    x.category = category ?? x.category
+    if (category) x.category = category
   }
   x.templateId = t.id
   x.templateVersion = t.version
@@ -568,18 +584,16 @@ export function instantiate(t, name, category) {
 export function add(owner, obj, visual = owner.views[0]) {
   if (owner.blocks) {
     checkRoles({ blocks: [...owner.blocks, obj] })
-    ensure(!owner.blocks.some((b) => b.defId === obj.defId), 'Этот блок уже добавлен')
   }
+  const matches = (i) =>
+    i.missing?.key === (obj.defId ?? obj.key) && i.missing.index === slotIndex(obj)
   if (owner.records) for (const row of owner.records) row.fields.push(fork(obj))
   ;(owner.blocks ?? owner.fields).push(obj)
-  if (
-    !visual.shared &&
-    !Array.from(walk(visual.root)).some((i) => i.missing?.key === (obj.defId ?? obj.key))
-  )
+  if (!visual.shared && !Array.from(walk(visual.root)).some(matches))
     visual.root.children.push(slot(obj.id))
   for (const v of owner.views)
     for (const i of walk(v.root))
-      if (i.missing?.key === (obj.defId ?? obj.key)) {
+      if (matches(i)) {
         i.target = obj.id
         delete i.missing
         delete i.input
@@ -598,7 +612,7 @@ export function remove(owner, obj) {
         c.children = c.children.filter((i) => {
           if (i.target !== obj.id) return true
           if (!v.shared) return false
-          i.missing = { key: obj.defId ?? obj.key, index: 0 }
+          i.missing = { key: obj.defId ?? obj.key, index: slotIndex(obj) }
           delete i.target
           delete i.view
           return true

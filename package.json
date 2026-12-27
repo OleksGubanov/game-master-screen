@@ -1,22 +1,24 @@
 {
   "name": "gms-object-cards",
-  "version": "26.6.0",
+  "version": "26.7.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "browser": "node tests/browser.mjs && node tests/flows.mjs && node tests/interaction.mjs && node tests/cards-browser.mjs && node tests/workspace.mjs && node tests/operations.mjs && node tests/embedded.mjs && node tests/matrix.mjs",
+    "browser": "node tests/browser.mjs && node tests/flows.mjs && node tests/interaction.mjs && node tests/cards-browser.mjs && node tests/workspace.mjs && node tests/operations.mjs && node tests/embedded.mjs && node tests/matrix.mjs && node tests/spatial-browser.mjs && node tests/persistence.mjs && node tests/public-window.mjs",
     "bench": "node tests/bench.mjs",
     "start": "node serve.mjs",
     "build": "node scripts/build.mjs",
     "test:pages": "node tests/pages.mjs",
     "portable": "node scripts/portable.mjs",
     "test:portable": "node tests/portable.mjs",
-    "atlas": "node scripts/atlas.mjs"
+    "atlas": "node scripts/atlas.mjs",
+    "postinstall": "node scripts/sdk.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "playwright": "1.58.2"
+    "playwright": "1.58.2",
+    "spatialdock": "https://codeload.github.com/OleksGubanov/SpatialDock/tar.gz/baa50b24d81683b4b13ec3b5059d466947878d99"
   },
   "engines": {
     "node": ">=20"

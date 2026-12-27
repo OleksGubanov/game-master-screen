@@ -1,3 +1,4 @@
+import { slotIndex, isResource } from './functions.mjs'
 import { walk, uid } from './spatial.mjs'
 import { ensure, fork, template, compatible, validId, defaults } from './model.mjs'
 
@@ -9,10 +10,11 @@ function binding(o, target) {
   ensure(x, 'Нет объекта для привязки')
   return {
     key: key(x),
-    index: 0,
+    index: slotIndex(x),
   }
 }
-const resolve = (o, ref) => items(o).find((x) => key(x) === ref.key)
+const matches = (a, b) => a.key === b.key && a.index === b.index
+const resolve = (o, ref) => items(o).find((x) => key(x) === ref.key && slotIndex(x) === ref.index)
 const localFields = (owner) => owner.views.forEach((v) => delete v.shared)
 export function sheet(name, owner, visual, registry = defaults()) {
   const layout = structuredClone(visual)
@@ -22,8 +24,8 @@ export function sheet(name, owner, visual, registry = defaults()) {
     if (i.missing) {
       i.bind = i.missing
       delete i.missing
-      const previous = visual.inputs?.find((d) => d.key === i.bind.key)
-      if (!schema.some((d) => d.key === i.bind.key)) {
+      const previous = visual.inputs?.find((d) => matches(d, i.bind))
+      if (!schema.some((d) => matches(d, i.bind))) {
         if (previous) schema.push(structuredClone(previous))
         else if (i.input) schema.push({ ...i.bind, optional: true, definition: i.input })
         else ensure(false, 'Укажите источник отсутствующего поля')
@@ -42,6 +44,7 @@ export function sheet(name, owner, visual, registry = defaults()) {
           localFields(definition)
         } else {
           definition = fork(obj)
+          delete definition.unknown
           definition.value = structuredClone(registry.types.get(obj.type).initial)
         }
         schema.push({ ...ref, optional: s.optional ?? !!obj.optional, definition })
@@ -81,7 +84,7 @@ export function project(t, owner, { id = uid() } = {}) {
   for (const i of walk(v.root)) {
     if (!i.bind) continue
     const obj = resolve(owner, i.bind)
-    const input = t.schema.find((d) => d.key === i.bind.key)
+    const input = t.schema.find((d) => matches(d, i.bind))
     if (
       !obj ||
       (!owner.blocks &&
@@ -248,7 +251,8 @@ export function validateSheet(t, r) {
     ensure(
       validId(d.key) &&
         Number.isSafeInteger(d.index) &&
-        d.index === 0 &&
+        d.index === slotIndex(d.definition) &&
+        (d.index === 0 || (d.index > 0 && isResource(d.definition))) &&
         key(d.definition) === d.key &&
         !!d.definition.fields === (t.level === 'node'),
       'Неверный ключ',

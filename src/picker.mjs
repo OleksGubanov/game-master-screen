@@ -1,5 +1,5 @@
 import { avatar } from './identity.mjs'
-import { query, windowRange, normalize, nodes, library, uid, nameOf } from '../core.mjs'
+import { query, windowRange, normalize, nodes, library, tagNode, nameOf } from '../core.mjs'
 import { div, el, input, btn, popup, close, context, notice, attempt } from './ui.mjs'
 export function picker(
   anchor,
@@ -20,14 +20,18 @@ export function picker(
     p = state.panel
   p.setAttribute('aria-label', title)
   const key = 'nx-picker-' + source.projectId + '-' + source.kind
-  const prefs = JSON.parse(localStorage.getItem(key) ?? 'null') ?? {
+  const storage = source.preferences ?? localStorage
+  const prefs = JSON.parse(storage.getItem(key) ?? 'null') ?? {
     grid: true,
     pins: [],
     filters: [],
   }
   prefs.stars ??= []
+  const asTag = (id) => source.legacyFilters?.get(id) ?? id
+  prefs.pins = prefs.pins.map(asTag)
+  for (const f of prefs.filters) f.category = asTag(f.category)
   let starred = false
-  const save = () => localStorage.setItem(key, JSON.stringify(prefs))
+  const save = () => storage.setItem(key, JSON.stringify(prefs))
   let category = filter,
     results = [],
     index = 0,
@@ -80,7 +84,7 @@ export function picker(
       '＋ Создать',
       () => {
         close()
-        create(search.value, category.startsWith('@') ? '' : category)
+        create(search.value, category.startsWith('@') ? category.slice(1) : '')
       },
       'primary',
     )
@@ -125,7 +129,7 @@ export function picker(
       nav,
       '☆',
       () => {
-        if (!search.value && !category) return notice('Введите запрос или выберите категорию')
+        if (!search.value && !category) return notice('Введите запрос или выберите тег')
         const name = prompt(
           'Название фильтра',
           search.value || categories.find((c) => c.id === category)?.name,
@@ -151,25 +155,23 @@ export function picker(
         }
         catalog.replaceChildren()
         const bar = div(catalog, 'line'),
-          q = input(bar, '', 'Поиск категорий')
+          q = input(bar, '', 'Поиск тегов')
         q.className = 'grow'
         if (addCategory)
           btn(
             bar,
             '＋',
             () => {
-              const name = prompt('Новая категория')?.trim()
+              const name = prompt('Новый тег')?.trim()
               if (!name) return
-              const group = prompt('Раздел каталога', 'Мои категории')
-              if (group === null) return
-              const cat = addCategory(name, group.trim() || 'Мои категории')
+              const cat = addCategory(name)
               categories.push(cat)
               prefs.pins.push(cat.id)
               save()
               choose(cat.id)
             },
             'square',
-            'Создать категорию',
+            'Создать тег',
           )
         const items = div(catalog, 'category-list')
         function render() {
@@ -198,7 +200,7 @@ export function picker(
               pinned ? 'Открепить' : 'Закрепить',
             )
           }
-          if (!items.children.length) div(items, 'muted', 'Категории не найдены')
+          if (!items.children.length) div(items, 'muted', 'Теги не найдены')
         }
         q.oninput = render
         q.onkeydown = (e) => {
@@ -213,7 +215,7 @@ export function picker(
         q.focus()
       },
       'square',
-      'Все категории',
+      'Все теги',
     )
   }
   function accept(i) {
@@ -353,20 +355,27 @@ export function picker(
 }
 export function pickNode(store, anchor, options) {
   const { allowed = () => true } = options
-  picker(anchor, nodes(store, allowed), {
-    title: 'Библиотека узлов',
-    categories: [
-      ...store.values('categories'),
-      ...store.values('tags').map((t) => ({ id: '@' + t.id, name: nameOf(t), group: 'Теги' })),
-    ],
-    addCategory: (name, group) => {
-      const c = { name, group, id: uid() }
-      store.transact('category.create', (tx) => tx.put('categories', c))
-      return c
+  picker(
+    anchor,
+    { ...nodes(store, allowed), preferences: store.preferences },
+    {
+      title: 'Библиотека узлов',
+      categories: store
+        .values('tags')
+        .map((t) => ({ id: '@' + t.id, name: nameOf(t), group: 'Теги' })),
+      addCategory: (name) => {
+        const t = tagNode(name)
+        store.transact('tag.save', (tx) => tx.put('tags', t))
+        return { id: '@' + t.id, name, group: 'Теги' }
+      },
+      ...options,
     },
-    ...options,
-  })
+  )
 }
 export function pickItem(store, anchor, kind, items, options) {
-  picker(anchor, library({ kind, projectId: store.projectId, items }), options)
+  picker(
+    anchor,
+    { ...library({ kind, projectId: store.projectId, items }), preferences: store.preferences },
+    options,
+  )
 }

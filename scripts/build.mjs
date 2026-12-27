@@ -8,6 +8,8 @@ export async function build(output = 'dist/nexus') {
   const source = [
     'demo.mjs',
     'demo-host.mjs',
+    'spatial-host.mjs',
+    'spatial-sdk.mjs',
     'demo-data.mjs',
     'core.mjs',
     'style.css',

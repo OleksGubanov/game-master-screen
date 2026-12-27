@@ -11,6 +11,7 @@ import {
   ensure,
   restore,
   node,
+  directTags,
   nameOf,
   instantiate,
   byKey,
@@ -38,7 +39,7 @@ const labels = {
   redo: 'Повтор',
   'node.save': 'Изменение узла',
   'view.save': 'Композиция',
-  'category.create': 'Новая категория',
+  'world.place': 'Перемещение',
   'node.create': 'Новый узел',
   'template.create': 'Шаблон',
   'term.create': 'Словарь',
@@ -70,6 +71,9 @@ export class Dock {
       '-' +
       (this.workspace === 'demo' ? '' : encodeURIComponent(this.workspace) + '/') +
       id
+    this.cache = host.preferences ?? localStorage
+    this.drafts = host.preferences ?? sessionStorage
+    this.draftStorageKey = this.key + (host.preferences ? '-draft' : '')
     this.app = host
     this.type = 'workspace'
     this.assets = host.assets
@@ -83,7 +87,7 @@ export class Dock {
       const saved = restore(
         store,
         id,
-        JSON.parse(localStorage.getItem(this.key)),
+        JSON.parse(this.cache.getItem(this.key)),
         this.allowed,
         this.workspace,
       )
@@ -91,7 +95,7 @@ export class Dock {
         Object.assign(this, saved)
         this.restored = true
       }
-      const recovered = JSON.parse(sessionStorage.getItem(this.key))
+      const recovered = JSON.parse(this.drafts.getItem(this.draftStorageKey))
       if (
         !this.player &&
         !store.readOnly &&
@@ -145,7 +149,7 @@ export class Dock {
     this.scales ??= {}
     this.scroll = new Map(this.positions)
     try {
-      for (const [key, record] of JSON.parse(sessionStorage.getItem(this.key + '-pending') ?? '[]'))
+      for (const [key, record] of JSON.parse(this.drafts.getItem(this.key + '-pending') ?? '[]'))
         if (!this.player && !store.readOnly && store.resolve(record.base.id, this.allowed))
           this.pendingDrafts.set(key, new Draft(null, record))
     } catch {}
@@ -194,7 +198,7 @@ export class Dock {
   remember() {
     if (this.player || this.store.readOnly) return
     try {
-      localStorage.setItem(this.key, JSON.stringify(this.adapter.capture()))
+      this.cache.setItem(this.key, JSON.stringify(this.adapter.capture()))
     } catch {
       notice('Не удалось запомнить состояние дока')
     }
@@ -211,7 +215,7 @@ export class Dock {
   }
   get peers() {
     return (this.app.docks ?? []).filter(
-      (x) => x !== this && x.type === 'workspace' && x.store === this.store,
+      (x) => x !== this && x.type === 'workspace' && x.store === this.store && x.root.isConnected,
     )
   }
   followFrom(source) {
@@ -363,25 +367,25 @@ export class Dock {
     try {
       this.storageError = false
       if (this.pendingDrafts.size)
-        sessionStorage.setItem(
+        this.drafts.setItem(
           this.key + '-pending',
           JSON.stringify([...this.pendingDrafts].map(([k, v]) => [k, v.serialize()])),
         )
-      else sessionStorage.removeItem(this.key + '-pending')
+      else this.drafts.removeItem(this.key + '-pending')
     } catch {
       this.storageError = true
       notice('Черновики сохраняются только в памяти')
     }
     if (dirty) {
       try {
-        sessionStorage.setItem(this.key, JSON.stringify(draft.serialize()))
+        this.drafts.setItem(this.draftStorageKey, JSON.stringify(draft.serialize()))
       } catch {
         this.storageError = true
         notice('Черновик сохраняется только в памяти')
       }
-    } else sessionStorage.removeItem(this.key)
+    } else this.drafts.removeItem(this.draftStorageKey)
     if (!this.editing || !this.saveButton) return
-    this.saveButton.disabled = !dirty || !nameOf(this.draft.state.node).trim()
+    this.saveButton.disabled = !dirty
     this.saveButton.classList.toggle('dirty', dirty)
     this.saveButton.title = dirty
       ? this.design && this.shared
@@ -413,7 +417,7 @@ export class Dock {
     this.selection.clear()
     this.render()
   }
-  create(a, name = '', category = '', preset) {
+  create(a, name = '', tagId = '', preset) {
     if (this.player || this.store.readOnly || !guardInline(this)) return
     const start = (template) =>
       form(
@@ -421,29 +425,13 @@ export class Dock {
         template?.name ?? 'Новый узел',
         (p) => {
           const title = input(p, name, 'Имя или название')
-          const cat = btn(p, '', () => {
-            const all = this.store.values('categories')
-            pickItem(this.store, a, 'category', all, {
-              title: 'Категория',
-              pick: (id) => {
-                category = id
-                name = title.value
-                start(template)
-              },
-            })
-          })
-          const chosen =
-            category || template?.schema.category || this.store.values('categories')[0].id
-          cat.textContent = 'Категория · ' + this.store.get('categories', chosen).name
-          return { title, chosen }
+          div(p, 'muted', 'Имя можно указать позже')
+          return title
         },
-        ({ title, chosen }) => {
-          ensure(title.value.trim(), 'Укажите имя')
-
-          const n = template
-            ? instantiate(template, title.value.trim(), chosen)
-            : node(title.value.trim(), chosen)
-          this.store.transact('node.create', (tx) => tx.put('nodes', n))
+        (title) => {
+          const n = template ? instantiate(template, title.value.trim()) : node(title.value.trim())
+          if (tagId && !directTags(n).includes(tagId)) directTags(n).push(tagId)
+          this.store.dispatch('node.create', { node: n })
           this.design = false
           this.open(n.id, null, 'editor')
         },
@@ -545,15 +533,6 @@ export class Dock {
                   }),
               ],
               [
-                'Сменить категорию',
-                () =>
-                  pickItem(this.store, a, 'category', this.store.values('categories'), {
-                    title: 'Категория',
-                    selected: n.category,
-                    pick: (id) => this.edit(() => (n.category = id)),
-                  }),
-              ],
-              [
                 n.secret ? 'Снять пометку мастера' : 'Только для мастера',
                 () => this.edit(() => (n.secret = !n.secret)),
               ],
@@ -601,7 +580,19 @@ export class Dock {
           const detail = e.labels?.join(' · ') ?? labels[e.commandType] ?? e.commandType
           if (!detail.toLowerCase().includes(search.value.toLowerCase())) continue
           const row = div(results, 'card')
-          div(row, 'muted', new Date(e.timestamp).toLocaleString('ru'))
+          const action = {
+            damage: 'Урон',
+            heal: 'Лечение',
+            correction: 'Исправление',
+            reset: 'Сброс',
+            decrease: 'Расход',
+            increase: 'Пополнение',
+          }[e.intent]
+          div(
+            row,
+            'muted',
+            [new Date(e.timestamp).toLocaleString('ru'), action].filter(Boolean).join(' · '),
+          )
           el(row, 'strong', '', detail)
         }
         if (!results.childElementCount)
@@ -615,6 +606,7 @@ export class Dock {
       }
       search.oninput = () => {
         this.journalQuery = search.value
+        this.remember()
         show()
       }
       show()

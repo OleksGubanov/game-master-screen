@@ -411,8 +411,10 @@ export function tagEditor(s, a, mode = 'Граф', id) {
     clearGraph?.()
   }
   if (mode === 'Наборы') return packs(s, a, p, id)
+  a.tagCache ??= {}
+  const cache = (a.tagCache[mode] ??= {})
   const row = div(p, 'line'),
-    q = input(row, '', 'Поиск тегов')
+    q = input(row, cache.query, 'Поиск тегов')
   q.className = 'grow'
   btn(row, 'Создать тег', () => editTag(s, a), 'primary')
   const panel = div(p, 'split-catalog'),
@@ -425,7 +427,30 @@ export function tagEditor(s, a, mode = 'Граф', id) {
       if (!children.has(key)) children.set(key, [])
       children.get(key).push(t)
     }
-  if (mode === 'Граф') panel.classList.add('graph-mode')
+  const associated = new Set(all.flatMap((t) => t.related))
+  const isolated = all.filter(
+    (t) => !t.parents.length && !t.related.length && !children.has(t.id) && !associated.has(t.id),
+  )
+  if (mode === 'Граф') {
+    panel.classList.add('graph-mode')
+    if (isolated.length)
+      btn(
+        row,
+        'Без связей · ' + isolated.length,
+        (_, anchor) =>
+          pickItem(
+            s,
+            anchor,
+            'tag',
+            isolated.map((t) => ({ id: t.id, name: nameOf(t) })),
+            {
+              title: 'Теги без связей',
+              pick: (key) => show(s.get('tags', key)),
+            },
+          ),
+        'small',
+      )
+  }
   function show(t) {
     clearGraph?.()
     for (const link of list.children) link.classList.toggle('active', link.dataset.id === t.id)
@@ -496,6 +521,15 @@ export function tagEditor(s, a, mode = 'Граф', id) {
         t.related.map((k) => s.get('tags', k)),
         'related',
       )
+      if (!lines.length) {
+        const group = div(graph, 'neighbors')
+        if (isolated.includes(t)) div(group, 'muted', 'У тега пока нет связей')
+        for (const incoming of all.filter((x) => x.related.includes(t.id))) {
+          const link = btn(group, nameOf(incoming), () => show(incoming), 'small')
+          link.title = 'Ассоциация с этим тегом'
+        }
+        btn(group, 'Связать с тегом', (_, anchor) => relation(anchor), 'small')
+      }
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
       graph.prepend(svg)
       const main = graph.querySelector('.selected-tag button')
@@ -594,22 +628,35 @@ export function tagEditor(s, a, mode = 'Граф', id) {
       observer.observe(graph)
       clearGraph = () => observer.disconnect()
       panViewport(viewport, (x, y) => viewport.scrollBy(-x, -y))
-      zoom(box, graph, a.graphScale ?? 1, (x) => (a.graphScale = x), {
-        viewport,
-        fit: () =>
-          Math.min(
-            1,
-            viewport.clientWidth / graph.offsetWidth,
-            viewport.clientHeight / graph.offsetHeight,
-          ),
-      })
+      zoom(
+        box,
+        graph,
+        a.graphScale ?? 1,
+        (x) => {
+          a.graphScale = x
+          dock?.remember()
+        },
+        {
+          viewport,
+          fit: () =>
+            Math.min(
+              1,
+              viewport.clientWidth / graph.offsetWidth,
+              viewport.clientHeight / graph.offsetHeight,
+            ),
+        },
+      )
       requestAnimationFrame(() => {
         if (!p.hidden && viewport.isConnected) {
-          viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2
-          viewport.scrollTop = Math.max(
-            0,
-            main.offsetTop * (a.graphScale ?? 1) - viewport.clientHeight / 2,
-          )
+          const previous = cache.camera?.id === t.id ? cache.camera : null
+          viewport.onscroll = () => {
+            cache.camera = { id: t.id, x: viewport.scrollLeft, y: viewport.scrollTop }
+            dock?.remember()
+          }
+          viewport.scrollLeft = previous?.x ?? (viewport.scrollWidth - viewport.clientWidth) / 2
+          viewport.scrollTop =
+            previous?.y ??
+            Math.max(0, main.offsetTop * (a.graphScale ?? 1) - viewport.clientHeight / 2)
         }
       })
       div(
@@ -655,7 +702,7 @@ export function tagEditor(s, a, mode = 'Граф', id) {
         (b.appearance?.icon ?? '') + ' ' + nameOf(t) + (seen.has(t.id) ? ' ↗' : ''),
         () => {
           if (mode === 'Граф') {
-            q.value = ''
+            q.value = cache.query = ''
             draw()
           }
           show(t)
@@ -676,6 +723,8 @@ export function tagEditor(s, a, mode = 'Граф', id) {
   draw()
   if (!all.length) div(detail, 'empty', 'Пока нет тегов. Создайте первый тег.')
   q.oninput = () => {
+    cache.query = q.value
+    dock?.remember()
     draw()
     const found = s.get(
       'tags',

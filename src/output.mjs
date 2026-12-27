@@ -7,7 +7,7 @@ export const initialOutput = {
   density: 2,
   dpi: 300,
   padding: 8,
-  automatic: false,
+  automatic: true,
   fixed: true,
   round: false,
   background: 'theme',

@@ -3,8 +3,9 @@ const isLab = () =>
   (location.protocol === 'file:' && !location.search)
 import { labSeed } from './demo-data.mjs'
 import { version, about, installEntry, enableOffline } from './src/deployment.mjs'
-import { Store, contentRegistry, check, migrate } from './core.mjs'
+import { Store, contentRegistry, check, migrate, projectFile, workbench } from './core.mjs'
 import { database } from './src/storage.mjs'
+import { spatialHost } from './spatial-host.mjs'
 import { demoHost } from './demo-host.mjs'
 import { $, el, div, btn, select, menu, notice, theme, themes, attempt } from './src/ui.mjs'
 const app = {
@@ -22,7 +23,7 @@ function historyButtons() {
   app.redo.disabled = !store.can(app.lane, true)
   app.history.value = app.lane
 }
-function saveFile(data = app.store.snapshot()) {
+function saveFile(data = projectFile(app.store, app.preferences)) {
   const a = el(null, 'a')
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
@@ -34,16 +35,14 @@ function saveFile(data = app.store.snapshot()) {
 async function replaceProject(data) {
   document.body.inert = true
   try {
-    await app.db.backup(app.store.snapshot(), app.store.journal)
-    await app.db.write(new Store(data).snapshot(), [])
-    for (const d of app.docks) {
-      sessionStorage.removeItem(d.key)
-      sessionStorage.removeItem(d.key + '-pending')
-    }
-    app.resetLayouts()
+    const next = new Store(data)
+    const cache = workbench(next.projectId, data.cardsContext)
+    await app.db.backup(projectFile(app.store, app.preferences), app.store.journal)
     app.importing = true
+    await app.db.write(projectFile(next, cache), next.journal)
     location.reload()
   } catch (error) {
+    app.importing = false
     document.body.inert = false
     throw error
   }
@@ -67,7 +66,7 @@ function importFile() {
       const data = Array.isArray(parsed?.nodes) ? migrate(parsed) : parsed
       const store = new Store(data)
       if (confirm('Заменить проект и черновики? Узлов в файле — ' + store.values('nodes').length)) {
-        await replaceProject(store.snapshot())
+        await replaceProject(data)
       }
     })
   input.click()
@@ -78,7 +77,20 @@ function topBar() {
   el(top, 'strong', 'brand', 'Карточки объектов')
   div(top, 'muted version', version)
   app.status = div(top, 'muted grow storage', 'Локальный проект')
-  demoHost(app, top, $('main'), app.start)
+  const params = new URLSearchParams(location.search)
+  const spatial = params.has('dock') || (location.protocol === 'file:' && !location.search)
+  if (spatial) spatialHost(app, top, $('main'))
+  else demoHost(app, top, $('main'), app.start)
+  btn(
+    top,
+    spatial ? 'Сценарии' : 'SpatialDock',
+    () => {
+      const next = new URLSearchParams(isLab() ? 'lab' : 'project')
+      if (!spatial) next.set('dock', '1')
+      location.search = next
+    },
+    'small',
+  )
   const history = div(top, 'line history')
   el(history, 'small', '', 'Отмена')
   app.history = select(
@@ -144,7 +156,7 @@ function topBar() {
             attempt(async () => {
               const backup = await app.db.previous()
               if (!backup) return notice('Нет предыдущей версии')
-              saveFile(backup.data)
+              saveFile({ ...backup.data, journal: backup.journal })
             }),
         ],
         [
@@ -162,13 +174,57 @@ async function start() {
   const lab = isLab()
   const db = (app.db = await database(lab))
   const { data, journal, fresh } = await db.load(labSeed)
-  if (!fresh && !data.cards) await db.backup(data, journal)
+  if (!fresh && data.cards !== 2) await db.backup(data, journal)
   const store = (app.store = new Store(data, { journal }))
-  if (fresh || !data.cards) await db.write(store.snapshot(), store.journal)
+  const cache = (app.preferences = workbench(store.projectId, data.cardsContext, (context) => {
+    if (!app.importing) track('context', () => db.writeContext(context))
+  }))
+  if (!data.cardsContext && !fresh) cache.migrate(localStorage, sessionStorage)
+  if (fresh || data.cards !== 2 || !data.cardsContext)
+    await db.write(projectFile(store, cache), store.journal)
+  store.preferences = cache
+  const failures = new Set()
+  let writing = 0
+  function track(kind, write) {
+    if (kind === 'world') writing++
+    app.pending++
+    app.status.textContent = 'Запись…'
+    let promise
+    try {
+      promise = write()
+    } catch (error) {
+      promise = Promise.reject(error)
+    }
+    promise
+      .then(
+        () => failures.delete(kind),
+        () => {
+          failures.add(kind)
+          notice('Ошибка записи. Экспортируйте JSON')
+        },
+      )
+      .finally(() => {
+        if (kind === 'world') writing--
+        app.failed = !!failures.size
+        app.pending--
+        app.status.textContent = app.failed
+          ? 'Ошибка записи'
+          : app.pending
+            ? 'Запись…'
+            : 'Локальный проект'
+      })
+  }
   app.start = data.start
   topBar()
   if (lab) document.querySelector('.brand').textContent = 'Карточки · Демо'
-  enableOffline()
+  enableOffline(
+    () =>
+      !app.pending &&
+      !app.failed &&
+      !app.importing &&
+      !app.docks.some((d) => d.hasDraft || d.inline) &&
+      !document.querySelector('.popup'),
+  )
   store.subscribe(null, (e) => {
     historyButtons()
     for (const d of app.docks)
@@ -180,21 +236,13 @@ async function start() {
         !d.root.contains(document.activeElement)
       )
         d.render()
-    app.pending++
-    app.status.textContent = 'Запись…'
-    db.write({ projectId: store.projectId, start: data.start }, store.journal, e.changes)
-      .catch(() => {
-        app.failed = true
-        notice('Ошибка записи. Экспортируйте JSON')
-      })
-      .finally(() => {
-        app.pending--
-        app.status.textContent = app.failed
-          ? 'Ошибка записи'
-          : app.pending
-            ? 'Запись…'
-            : 'Локальный проект'
-      })
+    // A failed delta must be repaired by a complete confirmed snapshot.
+    const retry = writing > 0 || failures.has('world')
+    track('world', () =>
+      retry
+        ? db.write(projectFile(store, cache), store.journal)
+        : db.write({ projectId: store.projectId, start: data.start }, store.journal, e.changes),
+    )
   })
 
   document.addEventListener('keydown', (e) => {
@@ -205,14 +253,14 @@ async function start() {
       (e.ctrlKey || e.metaKey) &&
       !$('.popup')
     ) {
-      if (e.code === 'KeyS' && d.editing) {
+      if (e.code === 'KeyS' && d?.editing) {
         e.preventDefault()
         attempt(() => d.save())
       }
       if (e.code === 'KeyZ' && !e.target.closest('input,textarea,[contenteditable],.inline-form')) {
         e.preventDefault()
         attempt(() => {
-          if (d.editing && (d.draft?.dirty || d.draft?.future.length)) d.travel(e.shiftKey)
+          if (d?.editing && (d.draft?.dirty || d.draft?.future.length)) d.travel(e.shiftKey)
           else if (e.shiftKey) store.redo(app.lane)
           else store.undo(app.lane)
         })

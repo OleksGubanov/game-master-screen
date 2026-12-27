@@ -71,6 +71,7 @@ function controls(d, p) {
   }
 }
 export function valueInteraction(d, p, f, item, mode, render) {
+  if (f.unknown) return render(d, p, f, item, false)
   const key = 'field-' + (p.closest('.card')?.dataset.occurrence ?? '') + '-' + item.id + '-' + f.id
   if (d.inline?.key === key && mode !== 'read') {
     const proxy = editProxy(d),

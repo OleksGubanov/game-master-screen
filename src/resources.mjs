@@ -1,7 +1,9 @@
 import { editTemplate, newView, copyResource, templateUsers } from './template-editor.mjs'
-import { nodes, ensure, normalize, definitionUsers, copyDefinition } from '../core.mjs'
+import { nodes, nameOf, ensure, normalize, definitionUsers, copyDefinition } from '../core.mjs'
 import { el, div, btn, input, select, embedded, context, menu, ask, notice } from './ui.mjs'
-import { editDefinition, consumers, assignView } from './catalog.mjs'
+import { editDefinition, consumers, assignView, showUsers } from './catalog.mjs'
+import { renderSample, designSheet } from './composer.mjs'
+import { popup, close as dismissPreview } from './ui.mjs'
 import { avatar } from './identity.mjs'
 import { zoom } from './chrome.mjs'
 import { tagEditor } from './tag-editor.mjs'
@@ -107,7 +109,7 @@ export function resourceLibrary(d, kind = 'views') {
     [
       ['', 'Все'],
       ...({
-        nodes: store.values('categories').map((x) => [x.id, x.name]),
+        nodes: store.values('tags').map((x) => ['@' + x.id, nameOf(x)]),
         views: [
           ['node', 'Для объектов'],
           ['block', 'Для блоков'],
@@ -145,6 +147,10 @@ export function resourceLibrary(d, kind = 'views') {
   if (kind === 'presets')
     div(panel, 'muted', 'Сохраняйте форматы и полные настройки в экспортёре через «Пресеты».')
   const viewport = div(panel, 'resource-scroll')
+  viewport.onscroll = () => {
+    local.top = viewport.scrollTop
+    d.remember?.()
+  }
   const list = div(viewport, 'resource-list')
   const get = () =>
     ({
@@ -182,19 +188,17 @@ export function resourceLibrary(d, kind = 'views') {
           .map((t) => ({ ...t, detail: t.schema.blocks.map((b) => b.label).join(' · ') })),
       images: () => d.assets?.list?.() ?? [],
       presets: () =>
-        d.output
-          .presets()
-          .map((t) => ({
-            ...t,
-            detail:
-              (t.kind === 'format' ? 'Формат' : 'Все настройки') +
-              ' · ' +
-              Number(t.value.width.toFixed(2)) +
-              ' × ' +
-              (t.value.automatic ? 'авто' : Number(t.value.height.toFixed(2))) +
-              ' ' +
-              t.value.unit,
-          })),
+        d.output.presets().map((t) => ({
+          ...t,
+          detail:
+            (t.kind === 'format' ? 'Формат' : 'Все настройки') +
+            ' · ' +
+            Number(t.value.width.toFixed(2)) +
+            ' × ' +
+            (t.value.automatic ? 'авто' : Number(t.value.height.toFixed(2))) +
+            ' ' +
+            t.value.unit,
+        })),
     })[kind]()
   function options(x, a) {
     const open = (fn) => () => {
@@ -212,7 +216,7 @@ export function resourceLibrary(d, kind = 'views') {
         'Удалить…',
         () => {
           const names = users()
-          if (names.length) return showUsers(names)
+          if (names.length) return showUsers(a, names)
           const table = kind === 'definitions' ? kind : 'templates'
           if (confirm('Удалить «' + x.name + '»?'))
             store.transact('resource.remove', (tx) => tx.remove(table, x.id), {
@@ -242,8 +246,19 @@ export function resourceLibrary(d, kind = 'views') {
       const users = () => consumers(d, x.id)
       return [
         dock && !block && ['Выбрать вид', () => apply(false)],
-        dock && ['Открыть в конструкторе', () => apply(true)],
-        ['Потребители', () => showUsers(users())],
+        dock?.model && ['Открыть в конструкторе', () => apply(true)],
+        ['Конструктор по схеме', () => designSheet(d, a, x.id, users)],
+        [
+          'Образец по схеме',
+          () => {
+            const { panel } = popup(a, 'view-preview')
+            const bar = div(panel, 'line')
+            el(bar, 'strong', 'grow', x.name)
+            btn(bar, 'Закрыть', () => dismissPreview())
+            renderSample(store, div(panel, 'content'), x)
+          },
+        ],
+        ['Потребители', () => showUsers(a, users())],
         ['Создать независимую копию…', () => copyResource(d, a, x)],
         !x.native && remove(users),
       ]
@@ -260,14 +275,14 @@ export function resourceLibrary(d, kind = 'views') {
         ],
         !x.native && ['Изменить структуру', () => editTemplate(d, a, store.get('templates', x.id))],
         ['Создать независимую копию…', () => copyResource(d, a, x)],
-        ['Созданные объекты', () => showUsers(users())],
+        ['Созданные объекты', () => showUsers(a, users())],
         !x.native && remove(users),
       ]
     }
     if (kind === 'definitions')
       return [
         ['Изменить общее определение…', () => editDefinition(d, a, x.id)],
-        ['Потребители', () => showUsers(definitionUsers(store, x.id))],
+        ['Потребители', () => showUsers(a, definitionUsers(store, x.id))],
         !['identification', 'tags'].includes(x.schema.kind) && [
           'Создать независимую копию…',
           () =>
@@ -323,14 +338,9 @@ export function resourceLibrary(d, kind = 'views') {
       ? [['Выбрать изображение', () => d.assets.select(x.id)]]
       : [['Копировать ID', () => navigator.clipboard.writeText(x.id)]]
   }
-  function showUsers(users) {
-    const info = embedded(head, 'usage')
-    el(info.panel, 'h3', '', 'Потребители · ' + users.length)
-    btn(info.panel, 'Назад', info.close)
-    for (const name of users) div(info.panel, 'prose', name)
-  }
   let revision = 0
   async function draw() {
+    d.remember?.()
     const ticket = ++revision
     const rows = await get()
     if (ticket !== revision || !list.isConnected) return
@@ -340,7 +350,7 @@ export function resourceLibrary(d, kind = 'views') {
           !local.filter ||
           local.filter ===
             {
-              nodes: x.category,
+              nodes: x.tagIds?.includes(local.filter) ? local.filter : undefined,
               views: x.level,
               definitions: x.schema?.kind,
               presets: x.kind,
@@ -375,6 +385,12 @@ export function resourceLibrary(d, kind = 'views') {
       const show = (point) => menu(a, options(x, a), point)
       context(a, show)
       a.title = x.name + ' · ' + (x.detail ?? '')
+      if (kind === 'views' && local.grid) {
+        const sample = div(a, 'view-sample')
+        sample.inert = true
+        sample.setAttribute('aria-hidden', 'true')
+        renderSample(store, div(sample, 'content'), x)
+      }
       if (kind === 'nodes') avatar(a, x.appearance, true)
       if (kind === 'images' && x.thumbnail) el(a, 'img').src = x.thumbnail
       el(a, 'strong', '', x.name)
@@ -390,12 +406,23 @@ export function resourceLibrary(d, kind = 'views') {
         }
       }
     }
+    viewport.scrollTop = local.top ?? 0
+    d.remember?.()
   }
   search.oninput = () => {
     local.query = search.value
     draw()
   }
-  zoom(panel, list, local.scale, (x) => (local.scale = x), { fit: () => 1 })
+  zoom(
+    panel,
+    list,
+    local.scale,
+    (x) => {
+      local.scale = x
+      d.remember?.()
+    },
+    { fit: () => 1 },
+  )
   panel.addEventListener('focusin', () => {
     if (panel.dataset.refresh) {
       delete panel.dataset.refresh

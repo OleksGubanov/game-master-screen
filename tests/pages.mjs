@@ -5,6 +5,15 @@ import { once } from 'node:events'
 import { readFile, readdir } from 'node:fs/promises'
 import { extname, relative } from 'node:path'
 import assert from 'node:assert/strict'
+// Playwright 1.58 treats a Promise from waitForFunction as truthy.
+// Poll the actual result of each worker/CacheStorage query.
+async function waitForWorker(page, predicate, arg) {
+  const deadline = Date.now() + 18000
+  while (!(await page.evaluate(predicate, arg))) {
+    assert(Date.now() < deadline, 'Service worker transition timed out')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+}
 const root = 'dist/nexus/'
 const files = await readdir(root, { recursive: true, withFileTypes: true })
 const entries = new Map()
@@ -19,7 +28,7 @@ const id = entries
   .get('index.html')
   .toString()
   .match(/name="nexus-build" content="(\w+)"/)[1]
-let previous = !live
+let previous = live ? null : 'previous0000'
 const server = createServer((req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname
   if (path === '/activation-probe')
@@ -38,7 +47,7 @@ const server = createServer((req, res) => {
   }
   let bytes = entries.get(file)
   if (previous && ['sw.js', 'index.html'].includes(file))
-    bytes = bytes.toString().replace(id, 'previous0000')
+    bytes = bytes.toString().replace(id, previous)
   res
     .writeHead(200, { 'Content-Type': mime[extname(file)], 'Cache-Control': 'no-cache' })
     .end(bytes)
@@ -48,9 +57,11 @@ if (!live) {
   await once(server, 'listening')
 }
 const url = live || 'http://127.0.0.1:' + server.address().port + base
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined })
+const context = await chromium.launchPersistentContext('', {
+  executablePath: process.env.CHROMIUM || undefined,
+  viewport: { width: 1380, height: 900 },
+})
 try {
-  const context = await browser.newContext({ viewport: { width: 1380, height: 900 } })
   const errors = []
   const newPage = async () => {
     const p = await context.newPage()
@@ -81,7 +92,7 @@ try {
   assert.equal(await build(), previous ? 'previous0000' : id)
   assert.equal(await name().inputValue(), 'Мирон')
   assert.equal(await right().locator('h2').innerText(), 'Отец-пикт')
-  assert.equal(await page.locator('.version').innerText(), '26.6.0')
+  assert.equal(await page.locator('.version').innerText(), '26.7.0')
   await right().locator('.amount').last().fill('2')
   await button(right(), '− Стресс').click()
   assert.equal(await right().locator('.health strong').last().textContent(), '5 / 10')
@@ -114,20 +125,65 @@ try {
   console.log('OK PNG, alpha, nonempty pixels, download')
   console.log('OK', url, 'editor, viewer, health, composition, persistence')
   if (previous) {
-    previous = false
+    previous = 'previous0001'
     await page.evaluate(async () => {
       await (await navigator.serviceWorker.ready).update()
     })
-    await page.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting)
+    await waitForWorker(page, async () => !!(await navigator.serviceWorker.ready).waiting)
     assert.equal(await build(), 'previous0000')
+    const second = await newPage()
+    await button(page, 'Обновить').click()
+    await page
+      .locator('#toast')
+      .getByText(/Закройте другие окна/)
+      .waitFor()
+    assert.equal(await build(), 'previous0000')
+    await second.close()
+    await name().fill('Незавершённый ввод')
+    await button(page, 'Обновить').click()
+    await page
+      .locator('#toast')
+      .getByText(/Завершите ввод/)
+      .waitFor()
+    assert.equal(await build(), 'previous0000')
+    await button(left(), 'Команды черновика').click()
+    await page.getByText('Отменить изменения черновика', { exact: true }).click()
+    await waitWrite()
+    const refreshed = page.waitForEvent('load')
+    await button(page, 'Обновить').click()
+    await refreshed
+    assert.equal(await build(), 'previous0001')
+    assert.equal(await name().inputValue(), 'Мирон · проверка')
+    console.log('OK update blocked by second window or draft, explicit update in place')
+    await waitForWorker(page, async () => {
+      const reg = await navigator.serviceWorker.ready
+      return !reg.installing && !reg.waiting && reg.active === navigator.serviceWorker.controller
+    })
+    previous = null
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update().then(() => true))
+    await waitForWorker(page, async () => !!(await navigator.serviceWorker.ready).waiting)
     await page.close()
     // Wait outside the scope. A fixed delay can reload the old shell under CPU pressure.
     const probe = await context.newPage()
     await probe.goto(new URL('/activation-probe', url).href)
-    await probe.waitForFunction(async (scope) => {
-      const reg = await navigator.serviceWorker.getRegistration(scope)
-      return reg?.active?.state === 'activated' && !reg.waiting && !reg.installing
-    }, url)
+    await waitForWorker(
+      probe,
+      async ({ scope, id }) => {
+        const reg = await navigator.serviceWorker.getRegistration(scope)
+        const expected = 'nexus-shell:' + scope + ':' + id
+        const shells = (await caches.keys()).filter((x) =>
+          x.startsWith('nexus-shell:' + scope + ':'),
+        )
+        return (
+          reg?.active?.state === 'activated' &&
+          !reg.waiting &&
+          !reg.installing &&
+          shells.length === 1 &&
+          shells[0] === expected
+        )
+      },
+      { scope: url, id },
+    )
     await probe.close()
     page = await newPage()
     assert.equal(await build(), id)
@@ -155,6 +211,18 @@ try {
   assert.equal(await right().locator('h2').innerText(), 'Меч короля')
   await exportCheck(page, left(), '5')
   console.log('OK isolated lab, sword, print PNG and density')
+  await page.goto(url + '?lab&dock')
+  await page.locator('#sd-first-workspace').waitFor()
+  await page.getByLabel('Раскладка SpatialDock').selectOption('vessel')
+  const vessel = page.locator('#sd-second-workspace')
+  await vessel.getByRole('button', { name: '− Урон', exact: true }).nth(1).click()
+  assert.deepEqual(await vessel.locator('.health strong').allTextContents(), [
+    '12 / 12',
+    '11 / 12',
+    '12 / 12',
+  ])
+  await waitWrite()
+  console.log('OK deployed SDK and repeated resource address')
   await page.goto(url)
   await page.waitForSelector('#left .actions')
   await context.setOffline(true)
@@ -178,6 +246,6 @@ try {
   assert.deepEqual(errors, [])
   console.log('OK offline reload, guide, cancel and reset, zero JS errors')
 } finally {
-  await browser.close()
+  await context.close()
   server.close()
 }

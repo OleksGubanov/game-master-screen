@@ -9,9 +9,7 @@ export function templateUsers(store, id) {
 }
 export function editTemplate(d, a, source) {
   const store = d.store
-  const work = source
-    ? structuredClone(source.schema)
-    : node('Без имени', store.values('categories')[0].id)
+  const work = source ? structuredClone(source.schema) : node()
   form(
     a,
     'Структура шаблона',
@@ -76,7 +74,7 @@ export function editTemplate(d, a, source) {
 }
 export function newView(d, a) {
   ask(a, 'Название вида', '', (name) => {
-    const base = node('Пример', d.store.values('categories')[0].id)
+    const base = node()
     const t = sheet(name, base, view(name, []), d.store.registry)
     d.store.transact('template.create', (tx) => tx.put('templates', t), { lane: 'layout' })
     notice('Вид создан. Выберите его для настройки в конструкторе.')

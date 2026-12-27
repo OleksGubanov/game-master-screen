@@ -114,6 +114,47 @@ try {
     )
   }
   await p.evaluate(() => window.fixture.dispose())
+  await p.evaluate(async () => {
+    const W = await import('/core.mjs')
+    const { spatialContents } = await import('/src/workspace.mjs')
+    const store = new W.Store(W.empty())
+    const sample = W.node()
+    const t = W.sheet('Без потребителя', sample, sample.views[0])
+    store.transact(
+      'template.create',
+      (tx) => {
+        tx.put('definitions', W.definition(W.identity(sample)))
+        tx.put('templates', t)
+      },
+      { lane: 'layout' },
+    )
+    const bridge = spatialContents({ store, host: { docks: [], tools: W.contentRegistry() } })
+    const library = bridge.contents.find((c) => c.id === 'gms.cards.library')
+    const dock = library.create({ doc: document, areaId: 'side', instanceId: 'solo' })
+    document.querySelector('aside').replaceChildren(dock)
+    window.solo = { store, id: t.id, close: () => library.dispose(dock) }
+  })
+  await d.locator('.resource-row').first().click()
+  await p.locator('.popup').getByText('Конструктор по схеме', { exact: true }).click()
+  const form = d.locator('.schema-designer')
+  await form.getByPlaceholder('Название вида').fill('Без объекта')
+  await button(form, '＋ Элемент').click()
+  await p.locator('.popup').getByText('Пустая группа', { exact: true }).click()
+  assert.equal(await form.locator('.handle').count(), 2)
+  await button(form, 'Отменить в виде').click()
+  assert.equal(await form.locator('.handle').count(), 1)
+  await button(form, 'Повторить в виде').click()
+  await button(form, 'Просмотр').click()
+  await form.locator('h2').getByText('Образец', { exact: true }).waitFor()
+  await shot('external', 'Конструктор без узлов', d, 'Автономная библиотека')
+  await button(form, 'Сохранить вид').click()
+  const result = await p.evaluate(() => {
+    const t = solo.store.get('templates', solo.id)
+    solo.close()
+    return [t.name, t.version, t.layout.root.children.length, solo.store.values('nodes').length]
+  })
+  assert.deepEqual(result, ['Без объекта', 2, 2, 0])
+  console.log('✓ recompose, undo and preview a view with zero objects and no recipient')
   assert.deepEqual(errors, [])
   console.log(
     '✓ isolated GM mount, denied target, no automatic view, close guard, 200 events, 1000 tags, dispose',

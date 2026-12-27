@@ -14,6 +14,8 @@ import {
   applySheet,
   upgradeCards,
   definition,
+  resource,
+  resourceInstance,
   add,
 } from './core.mjs'
 import { images } from './src/pictures.mjs'
@@ -190,7 +192,7 @@ export function labSeed() {
   const marta = character(miron, 'Марта', 'marta', '#69567e', 'Командир королевского отряда.')
   picture(miron, portrait, 'miron', '#216f68')
   function item(name, art, color, tags, price, origin, damage) {
-    const x = node(name, 'item')
+    const x = node(name)
     s.nodes[x.id] = x
     directTags(x).push(...tags)
     identity(x).appearance = { icon: damage ? '⚔' : '◆' }
@@ -280,5 +282,15 @@ export function labSeed() {
   )
   for (const b of [history, cost, appearance])
     shared(b.defId, b.label, ['item'], sword, [identity(sword), find(sword, b)], items)
+  const vessel = node('Северный ветер')
+  vessel.id = 'demo-vessel'
+  byKey(identity(vessel), 'summary').value =
+    'Прибрежное судно. Повреждения каждой части учитываются отдельно.'
+  const hull = resource('Корпус', 'physical', { initial: 12 }, 12, true)
+  const parts = [hull, resourceInstance(hull, 1, 'Мачта'), resourceInstance(hull, 2, 'Руль')]
+  for (const b of parts) add(vessel, b)
+  s.definitions[hull.defId] = { ...definition(hull), name: 'Прочность части судна', health: true }
+  s.nodes[vessel.id] = vessel
+  shared('ship-parts', 'Части судна', [], vessel, [identity(vessel), ...parts], [vessel])
   return s
 }

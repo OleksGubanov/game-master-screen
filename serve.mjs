@@ -21,7 +21,8 @@ export function serve(port = 8000) {
       const data = await readFile(new URL(file, import.meta.url))
       res
         .writeHead(200, {
-          'Content-Type': types[extname(file)] + '; charset=utf-8',
+          'Content-Type':
+            types[extname(file)] + (extname(file) === '.png' ? '' : '; charset=utf-8'),
           'Cache-Control': 'no-store',
         })
         .end(data)

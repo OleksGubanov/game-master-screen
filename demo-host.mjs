@@ -26,7 +26,7 @@ const typeOf = (mode) =>
     : ['Граф', 'Дерево', 'Список', 'Наборы'].includes(mode)
       ? 'classification'
       : 'workspace'
-function sampleAssets(store) {
+export function sampleAssets(store) {
   const images = new Map()
   for (const node of store.values('nodes'))
     for (const b of node.blocks)
@@ -51,7 +51,7 @@ export function demoHost(app, top, main, start) {
   const key = 'cards:demo-layout:' + store.projectId
   let saved = {}
   try {
-    saved = JSON.parse(localStorage.getItem(key)) ?? {}
+    saved = JSON.parse(app.preferences.getItem(key)) ?? {}
   } catch {}
   saved.scenes ??= {}
   saved.layouts ??= []
@@ -75,13 +75,13 @@ export function demoHost(app, top, main, start) {
     saved.current = scene
     saved.scenes[scene] = getState()
     try {
-      localStorage.setItem(key, JSON.stringify(saved))
+      app.preferences.setItem(key, JSON.stringify(saved))
     } catch {
       notice('Не удалось сохранить раскладку')
     }
   })
   app.assets = sampleAssets(store)
-  app.output = preferences(localStorage, store.projectId)
+  app.output = preferences(app.preferences, store.projectId)
   registerObjectCards(
     {
       registerDockType(type) {
@@ -404,11 +404,11 @@ export function demoHost(app, top, main, start) {
           '-' +
           (t.ctx.workspace === 'demo' ? '' : encodeURIComponent(t.ctx.workspace) + '/') +
           t.id
-        sessionStorage.removeItem(prefix)
-        sessionStorage.removeItem(prefix + '-pending')
-        localStorage.removeItem(prefix)
+        app.preferences.removeItem(prefix + '-draft')
+        app.preferences.removeItem(prefix + '-pending')
+        app.preferences.removeItem(prefix)
       }
-    localStorage.removeItem(key)
+    app.preferences.removeItem(key)
   }
   show(scene)
   new ResizeObserver(geometry).observe(main)

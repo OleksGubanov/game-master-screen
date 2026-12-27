@@ -191,7 +191,7 @@ document.addEventListener('keydown', (e) => {
 export function menu(anchor, items, point) {
   const { panel } = popup(anchor, 'menu', point)
   panel.role = 'menu'
-  if (items.length > 6) {
+  if (items.filter((item) => item?.[1]).length > 6) {
     const filter = input(panel, '', 'Найти команду')
     filter.type = 'search'
     filter.oninput = () => {
@@ -206,7 +206,7 @@ export function menu(anchor, items, point) {
   for (const item of items.filter(Boolean)) {
     const [label, fn, cls] = item
     if (!fn) {
-      div(panel, 'eyebrow', label)
+      el(panel, 'div', 'eyebrow', label).role = 'presentation'
       continue
     }
     const b = btn(

@@ -25,9 +25,25 @@ export function resolveRole(n, key) {
   return n.blocks.filter((b) => roleOf(b) === key)
 }
 export const single = (b) => Object.hasOwn(roles, roleOf(b)) || b.single === true
+// Zero is the original input. Positive slots are explicit, stable across
+// reordering and forks. Bare duplicates remain invalid, including old files.
+export const slotIndex = (b) => b.resourceSlot ?? 0
+export function resourceInstance(source, index, label) {
+  ensure(
+    isResource(source) && Number.isSafeInteger(index) && index > 0 && label?.trim(),
+    'Укажите номер и название экземпляра',
+  )
+  return { ...fork(source), resourceSlot: index, label: label.trim() }
+}
 export function checkRoles(n) {
-  const seen = new Map()
+  const seen = new Map(),
+    inputs = new Set()
   for (const b of n.blocks) {
+    if (b.resourceSlot !== undefined)
+      ensure(
+        isResource(b) && Number.isSafeInteger(b.resourceSlot) && b.resourceSlot > 0,
+        'Недопустимый номер ресурса',
+      )
     const role = roleOf(b)
     ensure(
       validId(role) &&
@@ -45,11 +61,21 @@ export function checkRoles(n) {
       )
     if (['physical', 'mental', 'mana', 'stamina'].includes(role))
       ensure(isResource(b), 'Эта роль требует счётчик ресурса')
-    ensure(
-      !(seen.has(role) && (seen.get(role) || single(b))),
-      'Роль «' + (roles[role] || b.label) + '» уже занята',
-    )
-    seen.set(role, single(b))
+    const previous = seen.get(role)
+    if (previous && (previous.single || single(b))) {
+      ensure(
+        isResource(b) && previous.defId === b.defId && !previous.indices.has(slotIndex(b)),
+        'Роль «' + (roles[role] || b.label) + '» уже занята',
+      )
+    }
+    const address = b.defId + '/' + slotIndex(b)
+    if (b.defId) ensure(!inputs.has(address), 'Этот блок уже добавлен')
+    inputs.add(address)
+    if (previous) {
+      previous.indices.add(slotIndex(b))
+      if (previous.defId !== b.defId) previous.defId = null
+      previous.single ||= single(b)
+    } else seen.set(role, { defId: b.defId, indices: new Set([slotIndex(b)]), single: single(b) })
   }
 }
 export const variants = {
@@ -250,7 +276,16 @@ export function installCommands(registry) {
             JSON.stringify(a.before) === JSON.stringify(f.value),
             'Поле изменено в другом доке',
           )
+        if (a.unknown === true) {
+          ensure(
+            ['number', 'integer'].includes(f.type) && !isResource(b),
+            'Нужен самостоятельный числовой показатель',
+          )
+          f.unknown = true
+          return
+        }
         f.value = structuredClone(a.value)
+        delete f.unknown
       },
     ],
   ])

@@ -7,7 +7,7 @@ export function tagsBlock(tags = []) {
 }
 export const directTags = (n) => n.blocks.find((b) => b.kind === 'tags')?.tags ?? []
 export function tagNode(name, parents = [], id = uid()) {
-  const n = node(name, 'system')
+  const n = node(name)
   n.blocks = [identity(n)]
   n.views[0].root.children = n.views[0].root.children.slice(0, 1)
   return { ...n, id, kind: 'tag', parents, related: [], color: '#369877' }
@@ -58,7 +58,12 @@ export function checkGraph(s) {
   )
 }
 export function checkTag(x, s) {
-  ensure(x.kind === 'tag' && nameOf(x).trim() && /^#[a-fA-F0-9]{6}$/.test(x.color), 'Неверный тег')
+  ensure(
+    x.kind === 'tag' &&
+      byKey(identity(x), 'name').value.trim() &&
+      /^#[a-fA-F0-9]{6}$/.test(x.color),
+    'Неверный тег',
+  )
   refs(x.parents, s.tags)
   refs(x.related, s.tags)
   ensure(!x.related.includes(x.id))
@@ -154,7 +159,10 @@ export function importCartridge(store, file, policy = 'review') {
       Array.isArray(rows) && new Set(rows.map((t) => t.id)).size === rows.length,
       'Дубли в файле',
     )
-    for (const x of rows) {
+    for (const row of rows) {
+      // 26.6 cartridges still contain the system category on tag nodes.
+      const x = table === 'tags' && row.category === 'system' ? { ...row } : row
+      if (x !== row) delete x.category
       const prior = store.get(table, x.id)
       if (prior) {
         if (JSON.stringify(prior) === JSON.stringify(x)) continue

@@ -6,6 +6,7 @@ export async function exportCheck(page, scope, format = '0', save) {
   const previous = await mode.inputValue()
   await mode.selectOption('exporter')
   const panel = scope
+  await panel.getByLabel('Размер полотна').selectOption('manual')
   await panel.getByLabel('Формат').selectOption(format)
   await panel.getByLabel('Фон', { exact: true }).selectOption('transparent')
   await panel.locator('.download-icon:enabled').waitFor()

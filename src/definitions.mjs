@@ -7,8 +7,15 @@ export const shape = (b) =>
   JSON.stringify([b.kind, b.fields.map((f) => [f.key, f.type, f.domain]).sort()])
 export function definition(b, registry) {
   const schema = template(b.label, b, registry).schema
+  delete schema.resourceSlot
   for (const v of schema.views) delete v.shared
-  return { id: b.defId, name: b.label, version: 1, schema }
+  return {
+    id: b.defId,
+    name: b.label,
+    version: 1,
+    schema,
+    ...(b.defId === 'health' && b.kind === 'health' && { health: true }),
+  }
 }
 export function copyDefinition(def, name) {
   const b = fork(def.schema)
@@ -61,20 +68,35 @@ export function definitionUsers(store, id) {
   ]
 }
 // Only additive migrations are automatic. Existing values and field IDs survive.
-export function reviseDefinition(store, def, next) {
+export function revisionImpact(store, def, next) {
+  const removed = def.schema.fields.filter(
+    (old) =>
+      !next.fields.some((f) => f.key === old.key && f.type === old.type && f.domain === old.domain),
+  )
+  return {
+    consumers: definitionUsers(store, def.id),
+    breaking: removed.map((f) => f.key),
+    added: next.fields
+      .filter((f) => !def.schema.fields.some((old) => old.key === f.key))
+      .map((f) => f.key),
+  }
+}
+export function reviseDefinition(store, def, next, health = def.health) {
   ensure(
     store.get('definitions', def.id) === def && next.defId === def.id,
     'Определение уже изменено',
   )
   const extra = next.fields.filter((f) => !def.schema.fields.some((old) => old.key === f.key))
+  const impact = revisionImpact(store, def, next)
   ensure(
-    def.schema.fields.every((old) =>
-      next.fields.some((f) => f.key === old.key && f.type === old.type && f.domain === old.domain),
-    ),
-    'Нужна явная миграция полей',
+    !impact.breaking.length,
+    'Нужна явная миграция полей · ' +
+      impact.breaking.join(', ') +
+      ' · потребителей ' +
+      impact.consumers.length,
   )
   function update(b) {
-    b.label = next.label
+    if (b.label === def.schema.label) b.label = next.label
     for (const f of b.fields) f.label = next.fields.find((x) => x.key === f.key).label
     for (const f of extra) {
       const field = fork(f)
@@ -84,7 +106,13 @@ export function reviseDefinition(store, def, next) {
     }
   }
   store.transact('definition.revise', (tx) => {
-    tx.put('definitions', { ...def, name: next.label, schema: next, version: def.version + 1 })
+    tx.put('definitions', {
+      ...def,
+      ...(health !== undefined && { health }),
+      name: next.label,
+      schema: next,
+      version: def.version + 1,
+    })
     for (const table of ['nodes', 'templates', 'tags']) {
       const blocks = (x) =>
         table !== 'templates'
@@ -108,6 +136,9 @@ export function reviseDefinition(store, def, next) {
 export function prepareDefinitions(tx, store, changes) {
   for (const { table, after: x } of [...changes.values()]) {
     if (!x) continue
+    if (table === 'nodes') migrateCategory(x, (id) => store.get('categories', id))
+    if (table === 'templates' && x.kind === 'node')
+      migrateCategory(x.schema, (id) => store.get('categories', id))
     const blocks =
       table === 'nodes' || table === 'tags'
         ? x.blocks
@@ -119,7 +150,7 @@ export function prepareDefinitions(tx, store, changes) {
         tx.put('definitions', definition(b, store.registry))
   }
 }
-export function upgradeCards(s, r) {
+function upgradeLegacy(s, r) {
   if (s.cards !== undefined) {
     ensure(s.cards === 1, 'Неизвестная версия карточек')
     return s
@@ -128,12 +159,14 @@ export function upgradeCards(s, r) {
   for (const k of ['tags', 'packs', 'definitions']) s[k] = {}
   const tagIds = {}
   for (const c of Object.values(s.categories)) {
+    if (c.placeholder === true) continue
     const tag = tagNode(c.name)
     s.tags[tag.id] = tag
-    tagIds[c.id] = tag.id
+    c.tagId = tagIds[c.id] = tag.id
   }
   const groups = []
   for (const c of Object.values(s.categories)) {
+    if (c.placeholder === true) continue
     let g = groups.find((x) => x.name === (c.group || 'Каталог'))
     if (!g) groups.push((g = { id: uid(), name: c.group || 'Каталог', tags: [] }))
     g.tags.push(tagIds[c.id])
@@ -147,7 +180,7 @@ export function upgradeCards(s, r) {
     dependencies: [],
     groups,
   }
-  s.packs[pack.id] = pack
+  if (pack.tags.length) s.packs[pack.id] = pack
   const known = new Map()
   function register(b, index = 0) {
     const role = roleOf(b)
@@ -214,5 +247,88 @@ export function upgradeCards(s, r) {
     }
     t.exact = true
   }
+  return s
+}
+
+// Only a stored migration ID or an unambiguous member of the old generated
+// pack can stand for a category. Never merge arbitrary tags by label.
+function migrateCategory(n, lookup) {
+  if (!n.category) return
+  const old = lookup(n.category)
+  // Map 26.1.0's compatibility sentinel carried no gameplay semantics.
+  if (n.category === 'none' && old?.placeholder === true) {
+    delete n.category
+    return
+  }
+  const tag = old?.tagId
+  ensure(tag, 'Неизвестная прежняя категория')
+  const tags = n.blocks.find((b) => b.kind === 'tags').tags
+  if (!tags.includes(tag)) tags.push(tag)
+  delete n.category
+}
+export function upgradeCards(s, registry) {
+  s.categories ??= {}
+  if (s.cards === 2) return s
+  const none = s.categories.none
+  if (
+    none &&
+    none.name === 'Без категории' &&
+    none.group === 'Мир' &&
+    s.nodes['gms-map-project']?.workspace?.maps &&
+    s.nodes['gms-map-project'].secret
+  )
+    none.placeholder = true
+  upgradeLegacy(s, registry)
+  s.relations = {}
+  const packs = Object.values(s.packs).filter((p) => p.name === 'Категории проекта')
+  let pack = packs.length === 1 ? packs[0] : null
+  const used = new Set(
+    Object.values(s.categories)
+      .map((c) => c.tagId)
+      .filter(Boolean),
+  )
+  for (const c of Object.values(s.categories)) {
+    if (c.placeholder === true) continue
+    if (c.tagId && s.tags[c.tagId]) continue
+    const group = c.group || 'Каталог'
+    const matches =
+      pack?.groups
+        .filter((g) => g.name === group)
+        .flatMap((g) => g.tags)
+        .filter((id) => !used.has(id) && s.tags[id] && nameOf(s.tags[id]) === c.name) ?? []
+    if (matches.length === 1) c.tagId = matches[0]
+    else {
+      if (!pack) {
+        pack = {
+          id: uid(),
+          name: 'Старый каталог',
+          version: 1,
+          enabled: true,
+          tags: [],
+          groups: [],
+          dependencies: [],
+        }
+        s.packs[pack.id] = pack
+      }
+      const tag = tagNode(c.name)
+      s.tags[tag.id] = tag
+      c.tagId = tag.id
+      pack.tags.push(tag.id)
+      let g = pack.groups.find((x) => x.name === group)
+      if (!g) pack.groups.push((g = { id: uid(), name: group, tags: [] }))
+      g.tags.push(tag.id)
+    }
+    used.add(c.tagId)
+  }
+  for (const n of [
+    ...Object.values(s.nodes),
+    ...Object.values(s.templates)
+      .filter((t) => t.kind === 'node')
+      .map((t) => t.schema),
+  ])
+    migrateCategory(n, (id) => s.categories[id])
+  for (const tag of Object.values(s.tags)) delete tag.category
+  for (const d of Object.values(s.definitions)) if (d.schema.kind === 'health') d.health = true
+  s.cards = 2
   return s
 }
