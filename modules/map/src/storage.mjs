@@ -1,44 +1,38 @@
-// One atomic IndexedDB record per revision. CAS is checked inside the same
-// readwrite transaction, including before replacing a project by an import.
-export function database() {
-  return new Promise((resolve, reject) => {
-    const r = indexedDB.open('gms-map-workspace', 1)
-    r.onupgradeneeded = () => r.result.createObjectStore('projects')
-    r.onerror = () => reject(r.error)
-    r.onsuccess = () => resolve(r.result)
+import { openDB, wrap, unwrap } from 'idb'
+
+// Host integrations receive the same native database handle as in format 2.
+export async function database() {
+  const db = await openDB('gms-map-workspace', 1, {
+    upgrade(db) {
+      db.createObjectStore('projects')
+    },
   })
+  return unwrap(db)
 }
 export function load(db, key = 'active') {
-  return new Promise((resolve, reject) => {
-    const r = db.transaction('projects').objectStore('projects').get(key)
-    r.onsuccess = () => resolve(r.result)
-    r.onerror = () => reject(r.error)
-  })
+  return wrap(db).get('projects', key)
 }
-export function save(db, data, expected, backup = false) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('projects', 'readwrite'),
-      table = tx.objectStore('projects'),
-      read = table.get('active')
-    let conflict = false
-    read.onsuccess = () => {
-      const prev = read.result
-      if ((prev?.revision ?? 0) !== expected) {
-        conflict = true
-        tx.abort()
-        return
-      }
-      if (backup && prev) table.put(prev, 'backup')
-      table.put({ revision: expected + 1, data }, 'active')
+export async function save(db, data, expected, backup = false) {
+  const tx = wrap(db).transaction('projects', 'readwrite')
+  const prev = await tx.store.get('active')
+  if ((prev?.revision ?? 0) !== expected) {
+    tx.abort()
+    await tx.done.catch(() => {})
+    throw Error('Изменения в другой вкладке. Скачайте копию перед перезапуском.')
+  }
+  try {
+    const writes = []
+    if (backup && prev) writes.push(tx.store.put(prev, 'backup'))
+    writes.push(tx.store.put({ revision: expected + 1, data }, 'active'))
+    await Promise.all([...writes, tx.done])
+  } catch {
+    try {
+      tx.abort()
+    } catch {
+      /* The transaction may already have aborted. */
     }
-    tx.oncomplete = () => resolve(expected + 1)
-    tx.onabort = () =>
-      reject(
-        Error(
-          conflict
-            ? 'Изменения в другой вкладке. Скачайте копию перед перезапуском.'
-            : 'Ошибка записи. Скачайте копию проекта.',
-        ),
-      )
-  })
+    await tx.done.catch(() => {})
+    throw Error('Ошибка записи. Скачайте копию проекта.')
+  }
+  return expected + 1
 }

@@ -1,3 +1,4 @@
+import { verifyDesk } from './desk.mjs'
 import { verifyRecipient } from './recipient.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -18,7 +19,7 @@ const origin = 'http://localhost:3217/'
 await page.route('**/*', (r) =>
   r.request().url() === origin
     ? r.fulfill({
-        path: resolve(test ? 'dist/check.html' : 'dist/GMS-Map-26.1.0.html'),
+        path: resolve(test ? 'dist/check.html' : 'dist/GMS-Map-26.2.0.html'),
         contentType: 'text/html;charset=utf-8',
       })
     : r.abort(),
@@ -63,6 +64,8 @@ try {
   await page.goto(origin)
   await stage()
   await shot('01-atlas')
+  await verifyDesk(browser)
+  ok('Tooltips, shortcuts, context actions, layer drag, isometric snap, sky pad and light radius')
   await verifyRecipient(page, browser)
   ok('Isolated second Chromium page • only RGBA + seq, fixed and follow, revoke and late packet')
   report.benchmark = await evaluate(() => {
@@ -80,6 +83,7 @@ try {
       drawAndFinalReadMs: Math.round(performance.now() - start),
     }
   })
+  await click('Объекты')
   await click('Выбрать · Мира')
   await click('Открыть карточку')
   await page.locator('.dock .health').waitFor()
@@ -164,6 +168,7 @@ try {
   await click('Уменьшить · Стойкость')
   assert.equal(await frame(), beforeFrame, 'private field must not affect the image')
   await click('Высоты')
+  await click('Свойства инструмента')
   await click('Править высоты')
   const count = await evaluate(() => probe.store.journal.length)
   await stroke(0.38, 0.4, 0.6, 0.6)
@@ -214,6 +219,7 @@ try {
   await click('→')
   assert.notEqual(await frame(), normal)
   await click('Туман и обзор')
+  await click('Свойства инструмента')
   await click('Скрыть всё')
   assert.ok(
     await evaluate(() => {
@@ -223,7 +229,7 @@ try {
     }),
     'A fully covered frame must not contain bright pixels',
   )
-  await click('Раскрыть')
+  await click('Раскрыть', page.locator('.mw-panel'))
   await stroke(0.35, 0.31, 0.57, 0.33)
   assert.ok((await frame()).length > 10000)
   await click('Поставить наблюдателя')
@@ -237,9 +243,12 @@ try {
   await click('Рисование')
   const history = await evaluate(() => probe.store.journal.length)
   for (const [i, k] of ['Перо', 'Линия', 'Рамка', 'Эллипс', 'Текст'].entries()) {
-    if (k === 'Текст') await change('Заметка', 'Секретный вход')
-    await click(k, page.locator('.mw-tools'))
-    if (k === 'Перо') await change('Диаметр пера, м', '0.9')
+    await click(k, page.locator('.mw-strip'))
+    if (k === 'Текст' || k === 'Перо') {
+      await click('Свойства инструмента')
+      if (k === 'Текст') await change('Заметка', 'Секретный вход')
+      else await change('Диаметр пера, м', '0.9')
+    }
     await stroke(0.32, 0.32 + i * 0.06, 0.57, 0.52 + i * 0.05)
   }
   assert.equal((await map()).marks.length, 5)
@@ -258,11 +267,11 @@ try {
   assert.equal((await map()).marks.length, 5)
   ok('Confirmed party travel and return retain edits')
   await click('Карта и сетка')
-  await label('Форма').selectOption('flat')
+  await click('Гекс · грань')
   await label('Привязка к центрам').check()
   await change('Шаг, м', '1.5')
   assert.equal((await map()).grid.size, 1.5)
-  await label('Форма').selectOption('pointy')
+  await click('Гекс · вершина')
   await click('Измерить')
   await stroke(0.25, 0.38, 0.54, 0.52)
   assert.equal(await evaluate(() => [...probe.maps.values()][0].measure.length), 2)
@@ -282,6 +291,7 @@ try {
     page
       .locator('.mw-panel input[type=file]')
       .setInputFiles({ name: 'Dungeon.png', mimeType: 'image/png', buffer: png })
+  await click('Карта и сетка')
   await upload()
   await page.waitForFunction(() => [...probe.maps.values()][0].map.title === 'Dungeon')
   await change('Ширина, м', '60')
@@ -306,6 +316,7 @@ try {
   assert.equal(Object.values((await map()).tokens)[0].override.frame, undefined)
   ok('User resource and reusable style via UI • creation, overrides and reset')
   await click('Высоты')
+  await click('Свойства инструмента')
   await upload()
   await click('Применить')
   assert.ok((await map()).terrain.source)

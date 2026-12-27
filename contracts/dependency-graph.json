@@ -24,12 +24,17 @@
       "map.tokens.read",
       "map.spatial"
     ],
-    "gestures.mjs": [
-      "map.tokens.read",
-      "map.spatial"
+    "picking.mjs": [
+      "map.tokens.read"
     ],
     "recipient.mjs": [
       "map.public.frame"
+    ],
+    "gestures.mjs": [
+      "map.spatial"
+    ],
+    "context-actions.mjs": [
+      "map.spatial"
     ]
   }
 }

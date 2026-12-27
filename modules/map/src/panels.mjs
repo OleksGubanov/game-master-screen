@@ -1,3 +1,7 @@
+import { skyControls } from './sky-controls.mjs'
+import { mesh } from './render.mjs'
+import Sortable from 'sortablejs'
+import { gridShapes } from './grid.mjs'
 import { action, button, el, icon, row, section, check, select, input, hint, file, ask } from './ui.mjs'
 import {
   nodes,
@@ -37,6 +41,40 @@ const tool = (d, p, key, label, symbol) =>
   action(p, label, symbol, () => d.tool(key), d.v.tool === key ? 'on' : '')
 function maps(d, p) {
   const m = d.map
+  section(p, 'Сетка')
+  const grid = (k, x) => d.edit('grid', (map) => (map.grid[k] = x))
+  check(p, 'Видна мастеру', m.grid.show, (x) => grid('show', x))
+  check(p, 'Видна игрокам', m.grid.public, (x) => grid('public', x))
+  const gallery = el(p, 'div', 'mw-grid-gallery')
+  gallery.setAttribute('role', 'group')
+  gallery.setAttribute('aria-label', 'Форма сетки')
+  for (const [type, label] of gridShapes) {
+    const active = m.grid.type === type
+    const b = button(
+      gallery,
+      label,
+      null,
+      () => d.edit('grid', (map) => Object.assign(map.grid, { type, show: true })),
+      '',
+      active ? 'on' : '',
+    )
+    b.setAttribute('aria-pressed', String(active))
+    const c = el(b, 'canvas')
+    c.width = 120
+    c.height = 40
+    mesh(
+      c.getContext('2d'),
+      { grid: { type, size: 24, x: 0, y: 0 } },
+      { world: (p) => p, k: 1 },
+      120,
+      40,
+    )
+    el(b, 'span', '', label)
+  }
+  input(p, 'Шаг, м', m.grid.size, (x) => grid('size', x), 0.01)
+  for (const k of ['x', 'y']) input(p, 'Сдвиг ' + k.toUpperCase(), m.grid[k], (x) => grid(k, x))
+  check(p, 'Привязка к центрам', m.grid.snap, (x) => grid('snap', x))
+  tool(d, p, 'measure', 'Расстояние по прямой', 'Ruler')
   const zone = select(p, 'При импорте', '', [['', 'Новая зона'], ...choices(d.w.zones)], () => {})
   file(p, 'Импорт карты', async (f) => {
     const id = zone.value
@@ -66,25 +104,6 @@ function maps(d, p) {
       d.fit()
     })
   hint(p, 'Ось X вправо, Y вниз. Координаты объектов при калибровке сохраняются.')
-  section(p, 'Сетка')
-  const grid = (k, x) => d.edit('grid', (map) => (map.grid[k] = x))
-  check(p, 'Видна мастеру', m.grid.show, (x) => grid('show', x))
-  check(p, 'Видна игрокам', m.grid.public, (x) => grid('public', x))
-  select(
-    p,
-    'Форма',
-    m.grid.type,
-    [
-      ['square', 'Квадрат'],
-      ['flat', 'Гекс · грань'],
-      ['pointy', 'Гекс · вершина'],
-    ],
-    (x) => d.edit('grid', (map) => Object.assign(map.grid, { type: x, show: true })),
-  )
-  input(p, 'Шаг, м', m.grid.size, (x) => grid('size', x), 0.01)
-  for (const k of ['x', 'y']) input(p, 'Сдвиг ' + k.toUpperCase(), m.grid[k], (x) => grid(k, x))
-  check(p, 'Привязка к центрам', m.grid.snap, (x) => grid('snap', x))
-  tool(d, p, 'measure', 'Расстояние по прямой', 'Ruler')
 }
 function roster(d, p) {
   const v = d.v,
@@ -408,22 +427,8 @@ function travel(d, p) {
 }
 function draw(d, p) {
   const m = d.map,
-    v = d.v,
-    l = m.layers.find((l) => l.id === v.layer)
-  const controls = el(p, 'div', 'mw-tools')
-  for (const [k, n] of [
-    ['brush', 'Перо'],
-    ['line', 'Линия'],
-    ['rect', 'Рамка'],
-    ['ellipse', 'Эллипс'],
-    ['text', 'Текст'],
-    ['select', 'Выбор'],
-  ])
-    tool(d, controls, k, n)
-  tint(p, 'Цвет пера', v.ink, (x) => {
-    v.ink = x
-    d.save()
-  })
+    v = d.v
+  action(p, 'Управление слоями', 'Layers3', () => d.section('layers'))
   if (v.tool === 'brush') {
     input(
       p,
@@ -431,6 +436,7 @@ function draw(d, p) {
       v.inkDiameter,
       (value) => {
         v.inkDiameter = value
+        d.syncDiameter?.()
         d.save()
       },
       0.05,
@@ -441,73 +447,6 @@ function draw(d, p) {
     v.note = x
     d.save()
   })
-  section(p, 'Слои')
-  const layers = el(p, 'div', 'mw-layer-list')
-  const editLayer = (id, fn) => d.edit('layer', (map) => fn(map.layers.find((a) => a.id === id)))
-  for (const layer of [...m.layers].reverse()) {
-    const line = row(layers, 'mw-layer-row')
-    const active = layer.id === v.layer
-    action(
-      line,
-      layer.title,
-      null,
-      () => {
-        v.layer = layer.id
-        d.mark = null
-        d.refresh()
-      },
-      active ? 'on' : '',
-    )
-    button(
-      line,
-      (layer.show ? 'Скрыть слой · ' : 'Показать слой · ') + layer.title,
-      layer.show ? 'Eye' : 'EyeOff',
-      () =>
-        editLayer(layer.id, (a) => {
-          a.show = !a.show
-        }),
-    )
-    button(
-      line,
-      (layer.public ? 'Закрыть доступ · ' : 'Разрешить игрокам · ') + layer.title,
-      layer.public ? 'Unlock' : 'Lock',
-      () =>
-        editLayer(layer.id, (a) => {
-          a.public = !a.public
-        }),
-    )
-  }
-  input(p, 'Имя слоя', l.title, (x) =>
-    editLayer(l.id, (a) => {
-      a.title = x
-    }),
-  )
-  action(p, 'Новый слой', 'Layers3', async () => {
-    const title = await ask('Название слоя')
-    if (!title) return
-    const id = uid()
-    v.layer = id
-    d.mark = null
-    d.edit('layer', (m) => m.layers.push({ id, title, public: false, show: true }))
-  })
-  if (m.layers.length > 1) {
-    action(p, 'Поднять слой', 'Layers3', () =>
-      d.edit('layer', (map) => {
-        const [active] = map.layers.splice(
-          map.layers.findIndex((a) => a.id === v.layer),
-          1,
-        )
-        map.layers.push(active)
-      }),
-    )
-    action(p, 'Удалить слой', 'Trash2', () => {
-      if (confirm('Снять слой вместе с его рисунками?'))
-        d.edit('layer', (map) => {
-          map.marks = map.marks.filter((a) => a.layer !== l.id)
-          map.layers = map.layers.filter((a) => a.id !== l.id)
-        })
-    })
-  }
   const marks = m.marks.filter((a) => a.layer === v.layer)
   if (!marks.length) {
     hint(p, 'Нарисуйте на карте. Чтобы переместить рисунок, включите «Выбор».')
@@ -525,6 +464,10 @@ function draw(d, p) {
     },
   )
   if (!item) return
+  if (m.layers.find((l) => l.id === item.layer)?.locked) {
+    hint(p, 'Слой заблокирован. Разблокируйте его в панели слоёв для изменения рисунка.')
+    return
+  }
   const update = (key, x) => d.edit('mark', (m) => (m.marks.find((a) => a.id === item.id)[key] = x))
   if (item.kind !== 'text' && item.kind !== 'brush') {
     for (const [i, title] of [
@@ -546,7 +489,7 @@ function draw(d, p) {
       p,
       'Перенести в',
       item.layer,
-      m.layers.map((a) => [a.id, a.title]),
+      m.layers.filter((l) => !l.locked).map((a) => [a.id, a.title]),
       (x) => {
         v.layer = x
         update('layer', x)
@@ -581,6 +524,119 @@ function draw(d, p) {
   if (places.length) {
     const to = select(p, 'Карта', places[0][0], places, () => {})
     action(p, 'Сделать переходом', 'DoorOpen', () => run('gate', to.value))
+  }
+}
+function layerPanel(d, p) {
+  const m = d.map,
+    v = d.v,
+    l = m.layers.find((l) => l.id === v.layer)
+  hint(p, 'Верхняя строка рисуется поверх остальных. Потяните слой за маркер слева.')
+  const layers = el(p, 'div', 'mw-layer-list')
+  const editLayer = (id, fn) => d.edit('layer', (map) => fn(map.layers.find((a) => a.id === id)))
+  for (const layer of [...m.layers].reverse()) {
+    const line = row(layers, 'mw-layer-row')
+    line.dataset.id = layer.id
+    const grip = el(line, 'span', 'mw-grip')
+    icon(grip, 'GripVertical', 15)
+    const active = layer.id === v.layer
+    action(
+      line,
+      layer.title,
+      null,
+      () => {
+        v.layer = layer.id
+        d.mark = null
+        d.refresh()
+      },
+      active ? 'on' : '',
+    )
+    button(
+      line,
+      (layer.show ? 'Скрыть слой · ' : 'Показать слой · ') + layer.title,
+      layer.show ? 'Eye' : 'EyeOff',
+      () =>
+        editLayer(layer.id, (a) => {
+          a.show = !a.show
+        }),
+    )
+    button(
+      line,
+      (layer.locked ? 'Разблокировать слой · ' : 'Заблокировать слой · ') + layer.title,
+      layer.locked ? 'Lock' : 'Unlock',
+      () =>
+        editLayer(layer.id, (a) => {
+          a.locked = !a.locked
+        }),
+      '',
+      layer.locked ? 'on' : '',
+    )
+    button(
+      line,
+      (layer.public ? 'Закрыть доступ · ' : 'Разрешить игрокам · ') + layer.title,
+      'Monitor',
+      () =>
+        editLayer(layer.id, (a) => {
+          a.public = !a.public
+        }),
+      '',
+      layer.public ? 'on' : '',
+    )
+  }
+  const reorder = (ids) =>
+    d.edit('layer.order', (map) => {
+      const byId = new Map(map.layers.map((layer) => [layer.id, layer]))
+      ensure(ids.length === byId.size && ids.every((id) => byId.has(id)), 'Список слоёв изменился')
+      map.layers = ids.map((id) => byId.get(id)).reverse()
+    })
+  d.layerSort = Sortable.create(layers, {
+    handle: '.mw-grip',
+    animation: 120,
+    onEnd(event) {
+      if (event.oldIndex !== event.newIndex) reorder(d.layerSort.toArray())
+    },
+  })
+  input(p, 'Имя слоя', l.title, (x) =>
+    editLayer(l.id, (a) => {
+      a.title = x
+    }),
+  )
+  action(p, 'Новый слой', 'Layers3', async () => {
+    const title = await ask('Название слоя')
+    if (!title) return
+    const id = uid()
+    v.layer = id
+    d.mark = null
+    d.edit('layer', (m) => m.layers.push({ id, title, public: false, show: true }))
+  })
+  if (m.layers.length > 1) {
+    const order = d.layerSort.toArray()
+    const active = order.indexOf(v.layer)
+    const buttons = row(p)
+    for (const [step, caption, symbol] of [
+      [-1, 'Поднять слой', 'ArrowUp'],
+      [1, 'Опустить слой', 'ArrowDown'],
+    ]) {
+      const target = active + step
+      button(
+        buttons,
+        caption,
+        symbol,
+        () => {
+          const ids = [...order]
+          ;[ids[active], ids[target]] = [ids[target], ids[active]]
+          reorder(ids)
+        },
+        caption,
+      ).disabled = target < 0 || target >= order.length
+    }
+    if (!l.locked)
+      action(p, 'Удалить слой', 'Trash2', () => {
+        if (confirm('Снять слой вместе с его рисунками?'))
+          d.edit('layer', (map) => {
+            map.marks = map.marks.filter((a) => a.layer !== l.id)
+            map.layers = map.layers.filter((a) => a.id !== l.id)
+          })
+      })
   }
 }
 function brushSize(d, p) {
@@ -628,7 +684,7 @@ function fog(d, p) {
   const r = row(p)
   tool(d, r, 'reveal', 'Раскрыть', 'Eye')
   tool(d, r, 'cover', 'Скрыть', 'EyeOff')
-  brushSize(d, p)
+  if (!['cover', 'reveal'].includes(v.tool)) brushSize(d, p)
   hint(p, 'Ведите кистью по карте. Последний штрих меняет только территорию.')
   section(p, 'Линия видимости')
   tool(d, p, 'los', 'Поставить наблюдателя', 'Crosshair')
@@ -723,7 +779,7 @@ function light(d, p) {
       -10000,
       10000,
     )
-    brushSize(d, p)
+    if (v.tool !== 'height') brushSize(d, p)
     tool(d, p, 'height', 'Править высоты', 'Mountain')
     if (t.edits.length)
       action(p, 'Убрать последний штрих', 'Undo2', () => d.preview((q) => q.terrain.edits.pop()))
@@ -737,40 +793,42 @@ function light(d, p) {
     check(p, 'Следовать часам мира', l.clock, (x) => set('clock', x))
     if (l.clock)
       input(p, 'Часы мира', d.w.hour, (x) => change(d.s, 'world.clock', (w) => (w.hour = x)), 0, 24)
-    else input(p, 'Час в зоне', l.hour, (x) => set('hour', x), 0, 24)
-    input(p, 'Рассеянный', l.ambient, (x) => set('ambient', x), 0, 2)
-    input(p, 'Облачность', l.cloud, (x) => set('cloud', x), 0, 1)
-    hint(p, 'Облачность от 0 до 1. Солнце с 6 до 18 часов, в остальное время луна.')
-    for (const [k, label] of [
-      ['sun', 'Солнце'],
-      ['moon', 'Луна'],
-    ]) {
-      section(p, label)
-      input(p, 'Азимут, °', l[k].angle, (x) => set(k, { ...l[k], angle: x }), 0, 360)
-      input(p, 'Высота, °', l[k].alt, (x) => set(k, { ...l[k], alt: x }), -90, 90)
-    }
+    skyControls(d, p, l)
     section(p, 'Локальный свет')
     tool(d, p, 'lamp', 'Поставить свет', 'Plus')
     hint(p, 'Щелчок добавляет источник. Потяните его за центр, чтобы переместить.')
-    for (const [i, a] of l.lamps.entries()) {
-      const setLamp = (key, x) => d.preview((q) => (q.light.lamps[i][key] = x))
-      tint(p, 'Источник ' + (i + 1), a.color, (x) => setLamp('color', x))
+    if (l.lamps.length) {
+      const i = Math.max(
+        0,
+        l.lamps.findIndex((lamp) => lamp.id === d.selectedLamp),
+      )
+      const a = l.lamps[i]
+      select(
+        p,
+        'Источник',
+        a.id,
+        l.lamps.map((lamp, n) => [lamp.id, 'Источник ' + (n + 1)]),
+        (id) => {
+          d.selectedLamp = id
+          d.refresh()
+        },
+      )
+      const setLamp = (key, x) =>
+        d.preview((q) => {
+          q.light.lamps.find((l) => l.id === a.id)[key] = x
+        })
+      tint(p, 'Цвет источника', a.color, (x) => setLamp('color', x))
       for (const [k, label] of [
-        ['x', 'X'],
-        ['y', 'Y'],
         ['range', 'Радиус, м'],
-        ['height', 'Высота, м'],
+        ['height', 'Высота источника, м'],
       ])
-        input(p, label, a[k], (x) => setLamp(k, x), ['x', 'y'].includes(k) ? -100000 : 0.1)
-      action(p, 'Убрать источник', 'X', () => d.preview((q) => q.light.lamps.splice(i, 1)))
+        input(p, label, a[k], (x) => setLamp(k, x), 0.1)
+      action(p, 'Убрать источник', 'Trash2', () =>
+        d.preview((q) => {
+          q.light.lamps = q.light.lamps.filter((l) => l.id !== a.id)
+        }),
+      )
     }
-  }
-  if (v.draft) {
-    const bar = el(p, 'div', 'mw-commit')
-    hint(bar, 'Предпросмотр · только этот док')
-    const line = row(bar)
-    action(line, 'Применить', 'Check', () => d.commit(), 'primary')
-    action(line, 'Отмена', 'X', () => d.discard())
   }
 }
 function output(d, p) {
@@ -825,6 +883,7 @@ export const panels = {
   objects: ['Объекты', 'MapPin', objects],
   style: ['Токены', 'Settings2', style],
   travel: ['Партии и переходы', 'Users', travel],
+  layers: ['Слои', 'Layers3', layerPanel],
   draw: ['Рисование', 'PenLine', draw],
   fog: ['Туман и обзор', 'CloudFog', fog],
   terrain: ['Высоты', 'Mountain', light],

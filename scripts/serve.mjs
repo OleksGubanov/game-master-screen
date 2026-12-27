@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 const port = Number(process.env.PORT || 3000)
-const html = readFileSync('dist/GMS-Map-26.1.0.html')
+const html = readFileSync('dist/GMS-Map-26.2.0.html')
 createServer((req, res) => {
   if (req.url !== '/') {
     res.writeHead(404)

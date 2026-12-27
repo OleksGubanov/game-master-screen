@@ -20,7 +20,7 @@ import {
 } from '../src/index.mjs'
 import { example } from './atlas.mjs'
 const { button, action, el, row, icon, file, toast, attempt } = ui
-const title = 'GMS Map 26.1.0'
+const title = 'GMS Map 26.2.0'
 const header = document.querySelector('#bar'),
   main = document.querySelector('#desktop'),
   viewer = document.querySelector('#output')
@@ -46,7 +46,7 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }
 const exportFile = (data) =>
-  download(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'GMS-Map-26.1.0.json')
+  download(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'GMS-Map-26.2.0.json')
 function layout(saved) {
   if (saved) return new DockCore(JSON.parse(saved))
   const start = single(1200, 750, 'atlas')

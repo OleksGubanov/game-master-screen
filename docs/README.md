@@ -7,4 +7,5 @@
 3. [Контракты, UX, проекция и миграция](API.md)
 4. [Статусы MAP-01…14, ограничения и игровой маршрут](ACCEPTANCE.md)
 5. [Фиксированные зависимости](../contracts/pins.json), [реестр](../contracts/registry.json), [потребители](../contracts/dependency-graph.json) и [манифест](../modules/map/module.json)
-6. [Результат браузера](evidence/verification.json) и [контрольные суммы](evidence/SHA256.txt)
+6. [Проверка версии 26.1.0](evidence/verification.json) и [контрольные суммы](evidence/SHA256.txt)
+7. [Редактор 26.2.0, выбор компонентов и проверка](EDITOR.md)

@@ -81,7 +81,23 @@ export class MapSource {
       if (!m?.public || (q.mode === 'snapshot' && q.policy !== policy(this.store, m)))
         return this.clear()
       if (q.mode === 'snapshot' && q.ready) return
-      if (changed || !q.layer) q.layer = surface(m, w.zones[m.zone].light, w.hour, this.media)
+      if (changed || !q.layer) {
+        const light = w.zones[m.zone].light
+        const signature = JSON.stringify([
+          m.x,
+          m.y,
+          m.width,
+          m.ratio,
+          m.fog,
+          m.terrain,
+          light,
+          light.clock ? w.hour : light.hour,
+        ])
+        if (signature !== q.surfaceSignature) {
+          q.layer = surface(m, light, w.hour, this.media)
+          q.surfaceSignature = signature
+        }
+      }
       const { width, height } = q
       const cameraValue = q.mode === 'fit' ? camera(m) : q.mode === 'follow' ? q.readCamera() : q.c
       if (!cameraValue) return this.clear()

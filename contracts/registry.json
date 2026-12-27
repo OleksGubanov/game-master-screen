@@ -40,7 +40,7 @@
     "owner": "gms.map",
     "version": 1,
     "entry": "world.mjs",
-    "consumers": ["render.mjs", "panels.mjs", "gestures.mjs"],
+    "consumers": ["render.mjs", "panels.mjs", "picking.mjs"],
     "symbols": ["tokens"],
     "test": "visibility.test.mjs"
   },
@@ -67,7 +67,7 @@
     "owner": "gms.map",
     "version": 1,
     "entry": "space.mjs",
-    "consumers": ["panels.mjs", "gestures.mjs"],
+    "consumers": ["panels.mjs", "gestures.mjs", "context-actions.mjs"],
     "symbols": ["move", "contain", "party", "convert"],
     "test": "space.test.mjs"
   }

@@ -1,3 +1,4 @@
+import { gridShapes } from './grid.mjs'
 import { z } from 'zod'
 import { validId, ensure, openStore, state, nodes, object, address, rootId } from './world.mjs'
 import { locate } from './space.mjs'
@@ -65,7 +66,7 @@ const map = point.extend({
   ratio: z.number().min(0.02).max(50),
   public: bool,
   grid: point.extend({
-    type: z.enum(['square', 'pointy', 'flat']),
+    type: z.enum(gridShapes.map(([key]) => key)),
     size: positive,
     snap: bool,
     show: bool,
@@ -83,7 +84,9 @@ const map = point.extend({
       locked: bool,
     }),
   ),
-  layers: z.array(z.object({ id, title: txt, show: bool, public: bool })).min(1),
+  layers: z
+    .array(z.object({ id, title: txt, show: bool, public: bool, locked: bool.optional() }))
+    .min(1),
   marks: z.array(mark),
   gates: z.array(
     z.object({
@@ -123,6 +126,7 @@ const context = z.object({
   cameras: z.record(id, camera),
   selection: z.array(id),
   section: txt,
+  inspector: bool.optional(),
   tool: txt,
   layer: id.optional(),
   brush: positive.optional(),

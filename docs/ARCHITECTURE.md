@@ -1,4 +1,4 @@
-# Паспорт Map Workspace 26.1.0
+# Паспорт Map Workspace 26.2.0
 
 gms.map • feature/map-workspace • development. Изолированный корень 5661664 по docs/BRANCHING.md, имя по заданию владельца. У ветки нет родительского SHA Studio. Пакет получает собственный номер, интеграция и выпуск отдельно.
 

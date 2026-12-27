@@ -1,3 +1,4 @@
+import { edit } from '../src/space.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { project, state, create, object, identity } from '../src/world.mjs'
@@ -23,4 +24,24 @@ test('copy migration, invalid revisions, cyclic addresses, raster safety and mis
   delete a.world.nodes[id]
   assert.throws(() => unpack(a))
   assert.equal(identity(object(s, id)).location.x, 1)
+})
+
+test('format 2 restores all square projections and their calibration', () => {
+  for (const type of ['iso2', 'iso30', 'diamond']) {
+    const s = project(),
+      m = Object.values(state(s).maps)[0]
+    edit(s, m.id, 'grid', (map) =>
+      Object.assign(map.grid, {
+        type,
+        snap: true,
+        show: true,
+        public: true,
+        x: -2.5,
+        y: 3.25,
+        size: 1.25,
+      }),
+    )
+    const next = unpack(pack(s)).store
+    assert.deepEqual(state(next).maps[m.id].grid, state(s).maps[m.id].grid)
+  }
 })

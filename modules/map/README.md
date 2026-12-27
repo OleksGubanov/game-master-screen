@@ -1,4 +1,4 @@
-# gms.map 26.1.0
+# gms.map 26.2.0
 
 [Паспорт](../../docs/ARCHITECTURE.md) · [Зависимости](module.json) · [Публичный вход](src/index.mjs) · [Демо](demo/host.mjs) · [Приёмка](../../docs/ACCEPTANCE.md).
 

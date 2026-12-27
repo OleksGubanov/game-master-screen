@@ -1,7 +1,8 @@
+import { imageDataRGB } from 'stackblur-canvas'
 import { inkOutline } from './ink.mjs'
-import { state, tokens } from './world.mjs'
+import { tokens } from './world.mjs'
 import { lattice, transform, distance } from './space.mjs'
-import { cell, index, raster, illumination, sources, visible } from './terrain.mjs'
+import { index, raster, illumination, sources, fogCells } from './terrain.mjs'
 export function canvas(w, h) {
   if (typeof document === 'undefined') return new OffscreenCanvas(w, h)
   const c = document.createElement('canvas')
@@ -13,6 +14,7 @@ export function canvas(w, h) {
 function softenLight(field, r, src) {
   const { width, height, step, z } = r
   const raw = new Uint8ClampedArray(field.data)
+  if (width > 4 && height > 4) imageDataRGB(field, 0, 0, width, height, 2)
   const tilt = Math.hypot(src.dx, src.dy) || 1
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -25,45 +27,44 @@ function softenLight(field, r, src) {
         gy = (bottom - top) / (2 * step)
       const facing = -(gx * src.dx + gy * src.dy) / (tilt * Math.hypot(1, gx, gy))
       const contrast = src.power ? 0.12 * facing : 0
-      const total = [0, 0, 0]
-      let weight = 0
-      for (let yy = Math.max(0, y - 2); yy <= Math.min(height - 1, y + 2); yy++) {
-        for (let xx = Math.max(0, x - 2); xx <= Math.min(width - 1, x + 2); xx++) {
-          const j = yy * width + xx
-          const w =
-            ((3 - Math.abs(yy - y)) * (3 - Math.abs(xx - x))) / (1 + (12 * Math.abs(z[j] - z[i])) / step)
-          weight += w
-          for (let k = 0; k < 3; k++) total[k] += w * raw[4 * j + k]
-        }
-      }
+      // Keep the contact edge and fine silhouettes on the original receiving plane.
+      const edge = Math.max(
+        Math.abs(left - z[i]),
+        Math.abs(right - z[i]),
+        Math.abs(top - z[i]),
+        Math.abs(bottom - z[i]),
+      )
+      const keep = Math.min(1, edge / step)
       for (let k = 0; k < 3; k++) {
-        field.data[4 * i + k] = total[k] / weight + 255 * contrast
+        const n = 4 * i + k
+        field.data[n] = field.data[n] * (1 - keep) + raw[n] * keep + 255 * contrast
       }
     }
   }
 }
 export function surface(m, light, hour, media, overlay = false) {
-  const { width, height } = raster({ ...m, terrain: { edits: [] } })
+  const resolution = overlay ? 512 : 256
+  const { width, height } = raster({ ...m, terrain: { edits: [] } }, undefined, resolution)
   let source
   if (m.terrain.source) {
     const g = canvas(width, height).getContext('2d')
     g.drawImage(media.get(m.terrain.source), 0, 0, width, height)
     source = g.getImageData(0, 0, width, height).data.filter((_, i) => i % 4 === 0)
   }
-  const r = raster(m, source),
+  const r = raster(m, source, resolution),
     mask = canvas(width, height),
     shade = canvas(width, height)
   const fg = mask.getContext('2d'),
     bg = shade.getContext('2d')
   const fog = fg.createImageData(width, height),
     field = bg.createImageData(width, height)
+  r.maxHeight = -Infinity
+  for (const elevation of r.z) r.maxHeight = Math.max(r.maxHeight, elevation)
   const src = sources(r, light, hour)
-  const covered = new Uint8Array(width * height)
+  const covered = fogCells(r, m.fog)
   for (let i = 0; i < r.z.length; i++) {
-    const p = cell(r, i),
-      j = i * 4
-    if (!visible(r, m.fog, p)) {
-      covered[i] = 1
+    const j = i * 4
+    if (covered[i]) {
       fog.data.set([12, 16, 26, 255], j)
     }
     if (overlay) {
@@ -88,11 +89,11 @@ export function surface(m, light, hour, media, overlay = false) {
     canSee: (p) => covered[index(r, p)] === 0,
   }
 }
-function mesh(g, m, t, w, h) {
+export function mesh(g, m, t, w, h) {
   const grid = m.grid,
     d = grid.size,
-    { r, offsets, w: dx, h: dy } = lattice(grid)
-  if (d * t.k < 7) return
+    { r, offsets, basis, w: dx, h: dy } = lattice(grid)
+  if (Math.min(dx, dy) * t.k < 5) return
   const start = t.world({ x: 0, y: 0 }),
     end = t.world({ x: w, y: h })
   g.beginPath()
@@ -102,7 +103,13 @@ function mesh(g, m, t, w, h) {
     for (let x = x0; x <= end.x + dx; x += dx)
       for (let y = y0; y <= end.y + dy; y += dy) {
         if (grid.type === 'square') g.rect(x - d / 2, y - d / 2, d, d)
-        else {
+        else if (basis) {
+          g.moveTo(x, y - dy / 2)
+          g.lineTo(x + dx / 2, y)
+          g.lineTo(x, y + dy / 2)
+          g.lineTo(x - dx / 2, y)
+          g.closePath()
+        } else {
           for (let k = 0; k < 6; k++) {
             const a = (k * Math.PI) / 3 + (grid.type === 'pointy' ? Math.PI / 6 : 0)
             g[k ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * Math.sin(a))
@@ -164,7 +171,8 @@ function drawMark(g, a, t, selected) {
   }
   if (selected) {
     g.fillStyle = 'white'
-    for (const q of [p, a.points.at(-1)]) g.fillRect(q.x - 4 / t.k, q.y - 4 / t.k, 8 / t.k, 8 / t.k)
+    for (const q of ['rect', 'ellipse', 'line'].includes(a.kind) ? [p, a.points.at(-1)] : [p])
+      g.fillRect(q.x - 4 / t.k, q.y - 4 / t.k, 8 / t.k, 8 / t.k)
   }
   g.restore()
 }
@@ -256,28 +264,61 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0) {
     g.translate(t.ox, t.oy)
     g.scale(t.k, t.k)
   }
-  g.save()
-  world()
-  g.beginPath()
-  g.rect(...rect)
-  g.clip()
-  g.fillStyle = '#222d39'
-  g.fillRect(...rect)
-  if (m.image) g.drawImage(media.get(m.image), ...rect)
-  if (layer.lit || layer.overlay) {
-    g.globalCompositeOperation = layer.overlay ? 'source-over' : 'multiply'
-    g.drawImage(layer.shade, ...rect)
-    g.globalCompositeOperation = 'source-over'
-  }
-  if (viewer ? m.grid.public : m.grid.show) mesh(g, m, t, w, h)
-  for (const l of m.layers) {
-    if (!l.show || (viewer && !l.public)) continue
-    for (const a of m.marks) {
-      if (a.layer !== l.id || (viewer && !a.public)) continue
-      drawMark(g, a, t, ui?.mark === a.id)
+  function paintBackground(g) {
+    g.save()
+    g.translate(t.ox, t.oy)
+    g.scale(t.k, t.k)
+    g.beginPath()
+    g.rect(...rect)
+    g.clip()
+    g.fillStyle = '#222d39'
+    g.fillRect(...rect)
+    if (m.image) g.drawImage(media.get(m.image), ...rect)
+    if (layer.lit || layer.overlay) {
+      g.globalCompositeOperation = layer.overlay ? 'source-over' : 'multiply'
+      g.drawImage(layer.shade, ...rect)
+      g.globalCompositeOperation = 'source-over'
     }
+    if (viewer ? m.grid.public : m.grid.show) mesh(g, m, t, w, h)
+    for (const l of m.layers) {
+      if (!l.show || (viewer && !l.public)) continue
+      for (const a of m.marks) {
+        if (a.layer !== l.id || (viewer && !a.public)) continue
+        if (ui?.stroke?.id === a.id) continue
+        drawMark(g, a, t, ui?.mark === a.id)
+      }
+    }
+    g.restore()
   }
-  g.restore()
+  const cache = ui?.background
+  if (cache) {
+    const keys = [
+      m,
+      layer,
+      w,
+      h,
+      t.ox,
+      t.oy,
+      t.k,
+      g.canvas.width,
+      g.canvas.height,
+      ui.mark,
+      ui.stroke?.id,
+    ]
+    if (!cache.keys || keys.some((value, i) => value !== cache.keys[i])) {
+      const bitmap = cache.canvas
+      if (bitmap.width !== g.canvas.width || bitmap.height !== g.canvas.height) {
+        bitmap.width = g.canvas.width
+        bitmap.height = g.canvas.height
+      }
+      const bg = bitmap.getContext('2d')
+      bg.setTransform(g.getTransform())
+      bg.clearRect(0, 0, w, h)
+      paintBackground(bg)
+      cache.keys = keys
+    }
+    g.drawImage(cache.canvas, 0, 0, w, h)
+  } else paintBackground(g)
   const a = t.screen(m),
     width = m.width * t.k,
     height = m.width * m.ratio * t.k
@@ -305,7 +346,36 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0) {
   // bitmap, off-screen annotations, backing pixels, DOM, source or asset IDs.
   g.globalAlpha = viewer ? 1 : 0.68
   g.imageSmoothingEnabled = false
-  g.drawImage(layer.mask, a.x, a.y, width, height)
+  let mask = layer.mask
+  if (ui?.stroke?.fog) {
+    // Compose only the GM's provisional stroke. Committed visibility stays in the store.
+    const scratch = ui.fogCanvas
+    const mw = mask.width,
+      mh = mask.height
+    if (scratch.width !== mw || scratch.height !== mh) {
+      scratch.width = mw
+      scratch.height = mh
+    }
+    const ctx = scratch.getContext('2d')
+    ctx.clearRect(0, 0, mw, mh)
+    ctx.drawImage(mask, 0, 0)
+    ctx.save()
+    ctx.scale(mw / m.width, mh / (m.width * m.ratio))
+    ctx.translate(-m.x, -m.y)
+    ctx.globalCompositeOperation = ui.stroke.fog === 'reveal' ? 'destination-out' : 'source-over'
+    ctx.fillStyle = ctx.strokeStyle = '#0c101a'
+    ctx.lineCap = ctx.lineJoin = 'round'
+    ctx.lineWidth = 2 * ui.stroke.radius
+    path(ctx, 'brush', ui.stroke.points)
+    ctx.stroke()
+    const p = ui.stroke.points[0]
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, ui.stroke.radius, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+    mask = scratch
+  }
+  g.drawImage(mask, a.x, a.y, width, height)
   g.globalAlpha = 1
   if (ui) {
     plot()
@@ -322,9 +392,13 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0) {
           g.arc(p.x, p.y, l.range * t.k, 0, Math.PI * 2)
           g.stroke()
           g.restore()
+          g.fillStyle = l.color
+          g.fillRect(p.x + l.range * t.k - 4, p.y - 4, 8, 8)
           g.beginPath()
         }
+        g.fillStyle = l.id === ui.selectedLamp ? l.color : '#162126'
         g.arc(p.x, p.y, 7, 0, Math.PI * 2)
+        g.fill()
         g.stroke()
       }
     if (ui.brush) {
@@ -337,7 +411,12 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0) {
       g.stroke()
       tag(g, (radius * 2).toFixed(1) + ' м', p.x, p.y + radius * t.k + 13)
     }
-    if (ui.stroke) {
+    if (ui.stroke?.id) {
+      g.save()
+      world()
+      drawMark(g, ui.stroke, t, true)
+      g.restore()
+    } else if (ui.stroke && !ui.stroke.fog) {
       const st = ui.stroke
       g.save()
       world()

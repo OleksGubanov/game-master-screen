@@ -52,6 +52,13 @@ import {
   FilePlus2,
   ZoomIn,
   LayoutPanelLeft,
+  Circle,
+  Square,
+  Slash,
+  Type,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide'
 const icons = {
   Map: MapIcon,
@@ -106,6 +113,13 @@ const icons = {
   FilePlus2,
   ZoomIn,
   LayoutPanelLeft,
+  Circle,
+  Square,
+  Slash,
+  Type,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
 }
 export function el(parent, tag = 'div', cls = '', text) {
   const e = document.createElement(tag)

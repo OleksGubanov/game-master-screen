@@ -135,6 +135,7 @@ export function convert(s, map, id, kind, target) {
       p = a.points[0],
       origin = { mark: id, map },
       label = a.text || ''
+    ensure(!m.layers.find((l) => l.id === a.layer)?.locked, 'Слой заблокирован')
     if (kind === 'link') {
       object(s, target)
       a.link = target
@@ -180,31 +181,4 @@ export function zoom(c, p, factor) {
   const zoom = Math.min(24, Math.max(0.15, c.zoom * factor))
   return { zoom, x: p.x + ((c.x - p.x) * c.zoom) / zoom, y: p.y + ((c.y - p.y) * c.zoom) / zoom }
 }
-// One common metric lattice for drawing and picking. Hex size is the
-// distance across opposite edges. The two sublattices tile the plane.
-export function lattice(g) {
-  const d = g.size,
-    r = d / Math.sqrt(3),
-    w = g.type === 'flat' ? 3 * r : d,
-    h = g.type === 'pointy' ? 3 * r : d
-  return {
-    w,
-    h,
-    r,
-    offsets:
-      g.type === 'square'
-        ? [[d / 2, d / 2]]
-        : [
-            [0, 0],
-            [w / 2, h / 2],
-          ],
-  }
-}
-export function snap(g, p) {
-  if (!g.snap) return p
-  const { w, h, offsets } = lattice(g)
-  const nearest = (v, origin, step) => origin + Math.round((v - origin) / step) * step
-  return offsets
-    .map(([x, y]) => ({ x: nearest(p.x, g.x + x, w), y: nearest(p.y, g.y + y, h) }))
-    .sort((a, b) => distance(a, p) - distance(b, p))[0]
-}
+export { lattice, snap } from './grid.mjs'

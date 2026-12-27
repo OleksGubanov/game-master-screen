@@ -1,6 +1,6 @@
 {
   "name": "gms-map-workspace",
-  "version": "26.1.0",
+  "version": "26.2.0",
   "private": true,
   "license": "GPL-3.0-only",
   "type": "module",
@@ -27,6 +27,14 @@
     "zod": "4.3.6"
   },
   "dependencies": {
-    "perfect-freehand": "1.2.3"
+    "@floating-ui/dom": "1.8.1",
+    "@shoelace-style/shoelace": "2.20.1",
+    "idb": "8.0.4",
+    "perfect-freehand": "1.2.3",
+    "rbush": "4.0.1",
+    "sortablejs": "1.15.7",
+    "stackblur-canvas": "3.0.1",
+    "transformation-matrix": "3.1.0",
+    "tweakpane": "4.0.5"
   }
 }

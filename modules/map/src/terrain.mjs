@@ -6,7 +6,16 @@ export function raster(m, original, limit = 256) {
   const z = new Float32Array(width * height)
   if (original) for (let i = 0; i < z.length; i++) z[i] = (original[i] * m.terrain.range) / 255
   const r = { width, height, step, z, x: m.x, y: m.y }
-  for (const shape of m.terrain.edits) paint(r, shape, original, m.terrain.range)
+  for (const shape of m.terrain.edits) {
+    visitShape(r, shape, (i) => {
+      z[i] =
+        shape.mode === 'reset'
+          ? ((original?.[i] || 0) * m.terrain.range) / 255
+          : shape.mode === 'add'
+            ? z[i] + shape.value
+            : shape.value
+    })
+  }
   return r
 }
 export function index(r, p) {
@@ -37,13 +46,14 @@ export function inside(shape, p) {
     )
   return points.some((q, i) => segment(p, q, points[i - 1] || q) <= radius)
 }
-function paint(r, shape, original, range) {
+function visitShape(r, shape, visit) {
   const brush = shape.kind === 'brush'
-  const pairs = brush ? shape.points.map((p, i) => [shape.points[i - 1] || p, p]) : [shape.points]
-  const visited = new Uint8Array(r.z.length)
-  for (const points of pairs) {
-    const [a, b = a] = points,
-      k = brush ? shape.radius : 0
+  const count = brush ? shape.points.length : 1
+  const visited = brush && count > 1 ? new Uint8Array(r.z.length) : null
+  for (let n = 0; n < count; n++) {
+    const a = shape.points[Math.max(0, n - 1)]
+    const b = brush ? shape.points[n] : shape.points.at(-1)
+    const k = brush ? shape.radius : 0
     const x0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - k - r.x) / r.step)),
       x1 = Math.min(r.width - 1, Math.floor((Math.max(a.x, b.x) + k - r.x) / r.step))
     const y0 = Math.max(0, Math.floor((Math.min(a.y, b.y) - k - r.y) / r.step)),
@@ -51,20 +61,30 @@ function paint(r, shape, original, range) {
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
         const i = y * r.width + x
-        if (visited[i] || !inside({ ...shape, points }, cell(r, i))) continue
-        visited[i] = 1
-        r.z[i] =
-          shape.mode === 'reset'
-            ? ((original?.[i] || 0) * range) / 255
-            : shape.mode === 'add'
-              ? r.z[i] + shape.value
-              : shape.value
+        if (visited?.[i]) continue
+        const p = cell(r, i)
+        if (brush ? segment(p, a, b) > k : !inside(shape, p)) continue
+        if (visited) visited[i] = 1
+        visit(i)
       }
   }
+}
+export function fogCells(r, fog) {
+  const result = new Uint8Array(r.z.length).fill(Number(fog.cover))
+  for (const stroke of fog.strokes)
+    visitShape(r, stroke, (i) => {
+      result[i] = Number(!!stroke.cover)
+    })
+  if (fog.los)
+    for (let i = 0; i < result.length; i++) {
+      if (!result[i] && !sight(r, fog.los, cell(r, i))) result[i] = 1
+    }
+  return result
 }
 // Sample a finite segment at half-cell intervals, skipping both endpoints.
 // The receiver starts at its own absolute elevation, including on steps.
 export function clearRay(r, i, toX, toY, toZ, eye = 0) {
+  if (Math.min(r.z[i] + eye, toZ) >= r.maxHeight) return true
   const x = (i % r.width) + 0.5,
     y = Math.floor(i / r.width) + 0.5
   const dx = toX - x,

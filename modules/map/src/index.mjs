@@ -2,7 +2,9 @@ import { ensure, uid, state, address } from './world.mjs'
 import { edit, transform, zoom, camera } from './space.mjs'
 import { draw, surface } from './render.mjs'
 import { bind } from './gestures.mjs'
-import { el, action, button, select, row, icon, readMedia } from './ui.mjs'
+import { tooltips } from './popups.mjs'
+import { tools, workspaceTools, options, activate } from './toolbar.mjs'
+import { el, button, row, icon, readMedia } from './ui.mjs'
 import { panels } from './panels.mjs'
 export {
   project,
@@ -20,24 +22,6 @@ export { MapSource, consumer } from './presentation.mjs'
 export { database, save, load } from './storage.mjs'
 export { decode } from './ui.mjs'
 export const typeId = 'gms.map.workspace'
-const tips = {
-  select: 'Выбор · Shift для группы',
-  hand: 'Перетащите карту',
-  measure: 'Протяните линию',
-  new: 'Щёлкните для создания',
-  place: 'Укажите новое место',
-  los: 'Укажите точку обзора',
-  gate: 'Укажите вход',
-  lamp: 'Укажите источник',
-  height: 'Нарисуйте высоту',
-  reveal: 'Раскройте участок',
-  cover: 'Закрасьте участок',
-  text: 'Щёлкните для заметки',
-  brush: 'Свободное рисование',
-  line: 'Протяните линию',
-  ellipse: 'Нарисуйте эллипс',
-  rect: 'Нарисуйте прямоугольник',
-}
 export class MapDock {
   constructor(host, id, initial = {}) {
     this.host = host
@@ -62,18 +46,25 @@ export class MapDock {
       delete this.v.draft
     }
     if (!Object.hasOwn(panels, this.v.section)) this.v.section = 'objects'
-    if (!Object.hasOwn(tips, this.v.tool)) this.v.tool = 'select'
-    this.show = true
+    if (!Object.hasOwn(tools, this.v.tool)) this.v.tool = 'select'
+    this.show = this.v.inspector ?? !!this.v.draft
     this.overlay = this.v.section === 'terrain'
     this.root = el(null, 'div', 'mw')
     this.top = row(this.root, 'mw-top')
     const main = el(this.root, 'div', 'mw-body')
     this.rail = el(main, 'div', 'mw-rail')
-    this.stage = el(main, 'div', 'mw-stage')
+    this.rail.setAttribute('role', 'toolbar')
+    this.rail.setAttribute('aria-label', 'Инструменты карты')
+    const work = el(main, 'div', 'mw-work')
+    this.options = row(work, 'mw-options')
+    this.options.setAttribute('aria-label', 'Параметры активного инструмента')
+    this.stage = el(work, 'div', 'mw-stage')
     this.canvas = el(this.stage, 'canvas')
+    this.fogCanvas = document.createElement('canvas')
+    this.background = { canvas: document.createElement('canvas') }
     this.canvas.tabIndex = 0
     this.canvas.setAttribute('aria-label', 'Полотно карты')
-    this.tip = el(this.stage, 'div', 'mw-tip')
+    this.stopTips = tooltips(this.root)
     this.panel = el(main, 'aside', 'mw-panel')
     const foot = row(this.root, 'mw-foot')
     this.cursor = el(foot, 'span', 'mw-cursor', 'Координаты, м')
@@ -82,14 +73,36 @@ export class MapDock {
     this.percent = button(foot, 'Вписать карту', null, () => this.fit())
     button(foot, 'Приблизить', 'Plus', () => this.setCamera(zoom(this.cam, this.cam, 1.2)))
     button(foot, 'Вся карта', 'Maximize2', () => this.fit())
-    this.save = () => this.host.changed()
+    this.save = () => {
+      this.v.inspector = this.show
+      this.host.changed()
+    }
     bind(this)
+    this.root.addEventListener('keydown', (e) => {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        e.target.closest('input,select,textarea,dialog,[contenteditable],sl-menu') ||
+        this.gesturing
+      )
+        return
+      const item = Object.entries(tools).find(([, v]) => v[2] && 'Key' + v[2] === e.code)
+      if (item) {
+        e.preventDefault()
+        activate(this, item[0])
+      }
+    })
     this.observer = new ResizeObserver(() => {
       if (this.root.clientWidth > 0) {
         const compact = this.root.clientWidth < 700
         if (compact !== this.compact) {
           this.compact = compact
-          if (compact) this.show = false
+          if (compact && this.compactReady) this.show = false
+          this.compactReady = true
           this.refresh(false)
         }
         this.draw()
@@ -97,14 +110,11 @@ export class MapDock {
     })
     this.observer.observe(this.stage)
     this.observer.observe(this.root)
-    this.off = this.s.subscribe(null, () => this.refresh(false))
+    this.off = this.s.subscribe(null, () => {
+      this.pickCache = null
+      this.refresh(false)
+    })
     this.refresh(false)
-    const frame = (t) => {
-      if (this.disposed) return
-      if (this.canvas.isConnected && t - (this.last || 0) > 50 && this.animated) this.draw()
-      this.frame = requestAnimationFrame(frame)
-    }
-    this.frame = requestAnimationFrame(frame)
   }
   get w() {
     return state(this.s)
@@ -151,7 +161,11 @@ export class MapDock {
     return { key, img }
   }
   removeMark() {
-    this.edit('removeMark', (m) => (m.marks = m.marks.filter((a) => a.id !== this.mark)))
+    this.edit('removeMark', (m) => {
+      const mark = m.marks.find((a) => a.id === this.mark)
+      ensure(!m.layers.find((l) => l.id === mark?.layer)?.locked, 'Слой заблокирован')
+      m.marks = m.marks.filter((a) => a.id !== this.mark)
+    })
     this.mark = null
   }
   switch(id, ids = []) {
@@ -165,6 +179,7 @@ export class MapDock {
     this.measure = null
     this.mark = null
     this.v.tool = 'select'
+    this.selectedLamp = null
     this.refresh()
     if (this.host.source.mode === 'follow') this.host.source.update()
     return true
@@ -172,9 +187,11 @@ export class MapDock {
   section(key) {
     this.show = true
     this.v.section = key
-    this.overlay = key === 'terrain'
-    this.v.tool = 'select'
-    this.measure = null
+    if (!['layers', 'maps', 'output'].includes(key)) {
+      this.overlay = key === 'terrain'
+      this.v.tool = key === 'terrain' ? 'height' : key === 'light' ? 'lamp' : 'select'
+      this.measure = null
+    }
     this.refresh()
   }
   tool(key) {
@@ -182,6 +199,26 @@ export class MapDock {
     if (key !== 'measure') this.measure = null
     if (this.compact && key !== 'select') this.show = false
     this.refresh()
+  }
+  addLamp(p) {
+    this.selectedLamp = uid()
+    this.preview((q) => {
+      q.light.enabled = true
+      q.light.lamps.push({ ...p, id: this.selectedLamp, color: '#ffae50', height: 2, range: 9 })
+    })
+  }
+  adjustLight(patch, finished) {
+    const first = !this.v.draft
+    const draft = this.v.draft || {
+      map: this.map.id,
+      base: this.physical,
+      terrain: this.map.terrain,
+      light: this.zone.light,
+    }
+    this.v.draft = { ...draft, light: { ...draft.light, ...patch } }
+    if (first) options(this)
+    if (finished) this.save()
+    this.requestDraw()
   }
   preview(fn) {
     const v = this.v
@@ -225,41 +262,14 @@ export class MapDock {
     this.lastPanel = v.section
     this.top.replaceChildren()
     this.rail.replaceChildren()
+    this.skyPane?.dispose()
+    this.skyPane = null
+    this.layerSort?.destroy()
+    this.layerSort = null
+    this.closeMenu?.()
     this.panel.replaceChildren()
-    const sel = select(
-      this.top,
-      'Карта',
-      v.map,
-      Object.values(this.w.maps).map((m) => [m.id, m.title]),
-      (id) => {
-        if (!this.switch(id)) this.refresh()
-      },
-    )
-    sel.parentElement.classList.add('mw-map-select')
-    button(this.top, 'Импорт и калибровка', 'FilePlus2', () => this.section('maps'))
-    el(this.top, 'i', 'mw-divide')
-    for (const [key, name, symbol] of [
-      ['select', 'Выбор', 'MousePointer2'],
-      ['hand', 'Двигать', 'Hand'],
-      ['measure', 'Измерить', 'Ruler'],
-    ]) {
-      button(this.top, name, symbol, () => this.tool(key), name, key === v.tool ? 'on' : '')
-    }
-    button(this.top, 'Добавить объект', 'Plus', () => this.tool('new'), 'Объект', 'primary mw-add')
-    button(this.top, 'Панель инструментов', this.show ? 'PanelRightClose' : 'PanelRightOpen', () => {
-      this.show = !this.show
-      this.refresh()
-    })
-    for (const [key, [title, symbol]] of Object.entries(panels)) {
-      button(
-        this.rail,
-        title,
-        symbol,
-        () => this.section(key),
-        '',
-        this.show && v.section === key ? 'on' : '',
-      )
-    }
+    workspaceTools(this)
+    options(this)
     this.panel.hidden = !this.show
     if (this.show) {
       const [title, symbol, render] = panels[v.section]
@@ -274,8 +284,6 @@ export class MapDock {
       this.panel.scrollTop = scroll
     }
     this.canvas.dataset.tool = v.tool
-    this.tip.textContent = (v.draft ? 'Предпросмотр · ' : '') + tips[v.tool]
-    this.tip.hidden = v.tool === 'select' && !v.draft
     this.draw()
     if (persist) this.save()
   }
@@ -284,13 +292,28 @@ export class MapDock {
     if (this.lightBusy || !this.nextLight) return
     this.lightBusy = true
     this.nextLight = null
+    const fallback = () => {
+      this.lightBusy = false
+      this.nextLight = null
+      this.workerFailed = true
+      this.keys = null
+      this.lightWorker?.terminate()
+      this.lightWorker = null
+      if (!this.disposed) this.draw()
+    }
     if (!this.lightWorker) {
-      this.workerUrl = URL.createObjectURL(new Blob([MAP_LIGHT_WORKER], { type: 'text/javascript' }))
-      this.lightWorker = new Worker(this.workerUrl)
+      try {
+        this.workerUrl = URL.createObjectURL(new Blob([MAP_LIGHT_WORKER], { type: 'text/javascript' }))
+        this.lightWorker = new Worker(this.workerUrl)
+      } catch {
+        fallback()
+        return
+      }
     }
     const finish = (layer) => {
       this.lightBusy = false
-      if (this.disposed || this.keys !== job.keys || !layer) {
+      const moving = this.dragLight && this.keys?.every((key, i) => i === 5 || key === job.keys[i])
+      if (this.disposed || (this.keys !== job.keys && !moving) || !layer) {
         layer?.shade.close()
         layer?.mask.close()
       } else {
@@ -303,9 +326,11 @@ export class MapDock {
       }
       if (!this.disposed && this.nextLight) this.requestLight(this.nextLight)
     }
-    this.lightWorker.onmessage = ({ data }) => finish(data)
-    this.lightWorker.onerror = () => finish(null)
-    const { map, light, hour, overlay } = job
+    this.lightWorker.onmessage = ({ data }) => (data ? finish(data) : fallback())
+    this.lightWorker.onerror = fallback
+    const { light, hour, overlay } = job
+    const { x, y, width, ratio, terrain, fog } = job.map
+    const map = { x, y, width, ratio, terrain, fog }
     const image = this.host.media.get(map.terrain.source)
     const send = (source) => {
       if (this.disposed) {
@@ -314,8 +339,15 @@ export class MapDock {
       }
       this.lightWorker.postMessage({ map, light, hour, overlay, source }, source ? [source] : [])
     }
-    if (image) createImageBitmap(image).then(send, () => finish(null))
+    if (image) createImageBitmap(image).then(send, fallback)
     else send(null)
+  }
+  requestDraw() {
+    if (this.pendingDraw || this.disposed) return
+    this.pendingDraw = requestAnimationFrame(() => {
+      this.pendingDraw = 0
+      this.draw()
+    })
   }
   draw() {
     const w = this.stage.clientWidth,
@@ -331,15 +363,15 @@ export class MapDock {
     g.setTransform(ratio, 0, 0, ratio, 0, 0)
     const v = this.v,
       m = this.map,
-      light = v.draft?.light || this.zone.light,
+      light = this.dragLight || v.draft?.light || this.zone.light,
       terrain = v.draft?.terrain || m.terrain
     const keys = [m.id, m.x, m.y, m.width, m.fog, light, terrain, this.w.hour, this.overlay]
     if (!this.keys || keys.some((k, i) => k !== this.keys[i])) {
       const previous = this.keys
       this.keys = keys
       const asyncLight =
-        light.enabled &&
-        !this.overlay &&
+        !this.workerFailed &&
+        (light.enabled || this.overlay) &&
         typeof MAP_LIGHT_WORKER !== 'undefined' &&
         typeof Worker !== 'undefined' &&
         typeof OffscreenCanvas !== 'undefined'
@@ -353,11 +385,17 @@ export class MapDock {
           asyncLight ? { ...light, enabled: false } : light,
           this.w.hour,
           this.host.media,
-          this.overlay,
+          this.overlay && !asyncLight,
         )
       }
       if (asyncLight)
-        this.requestLight({ keys, map: { ...m, terrain }, light, hour: this.w.hour, overlay: false })
+        this.requestLight({
+          keys,
+          map: { ...m, terrain },
+          light,
+          hour: this.w.hour,
+          overlay: this.overlay,
+        })
       else this.nextLight = null
     }
     this.last = performance.now()
@@ -374,6 +412,8 @@ export class MapDock {
       this.host.media,
       this.layer,
       {
+        background: this.background,
+        fogCanvas: this.fogCanvas,
         selection: v.selection,
         mark: this.mark,
         drag: this.drag,
@@ -384,22 +424,38 @@ export class MapDock {
             ? light.lamps.map((l) => (l.id === this.movingLamp?.id ? this.movingLamp : l))
             : null,
         lampRange: v.tool === 'lamp',
+        selectedLamp: this.selectedLamp,
         brush:
           this.brushPoint &&
-          ['height', 'cover', 'reveal'].includes(v.tool) &&
+          ['height', 'cover', 'reveal', 'brush'].includes(v.tool) &&
           (v.tool !== 'height' || v.form === 'brush')
-            ? { point: this.brushPoint, radius: v.brush, tool: v.tool }
+            ? {
+                point: this.brushPoint,
+                radius: v.tool === 'brush' ? v.inkDiameter / 2 : v.brush,
+                tool: v.tool,
+              }
             : null,
       },
       this.last / 1000,
     )
+    clearTimeout(this.animationTimer)
+    if (this.animated)
+      this.animationTimer = setTimeout(() => {
+        if (this.canvas.isConnected) this.requestDraw()
+      }, 50)
     this.percent.textContent = Math.round(this.cam.zoom * 100) + '%'
     this.scale.textContent =
       m.width + ' м · ' + (m.grid.show ? 'шаг ' + m.grid.size + ' м' : 'без сетки')
   }
   dispose() {
     this.disposed = true
-    cancelAnimationFrame(this.frame)
+    clearTimeout(this.animationTimer)
+    cancelAnimationFrame(this.pendingDraw)
+    this.stopTips()
+    this.closeMenu?.()
+    this.skyPane?.dispose()
+    this.skyPane = null
+    this.layerSort?.destroy()
     this.observer.disconnect()
     this.lightWorker?.terminate()
     if (this.workerUrl) URL.revokeObjectURL(this.workerUrl)

@@ -1,6 +1,6 @@
 {
   "id": "gms.map",
-  "version": "26.1.0",
+  "version": "26.2.0",
   "status": "development",
   "entry": "modules/map/src/index.mjs",
   "demo": "modules/map/demo/host.mjs",

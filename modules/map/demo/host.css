@@ -179,3 +179,49 @@ body:has(.mw) button.sd-btn {
     margin-left: auto;
   }
 }
+
+#bar {
+  background: #171b1f;
+  border-color: #363c40;
+  padding: 7px 14px;
+  gap: 7px;
+}
+.mw-brand {
+  gap: 7px;
+  color: #c8c4bb;
+  margin-right: 18px;
+}
+.mw-brand svg {
+  color: #f1cd88;
+}
+.mw-brand strong {
+  letter-spacing: 1px;
+  font-size: 17px;
+}
+.mw-brand span {
+  border-left: 1px solid #55534d;
+  padding-left: 11px;
+  margin-left: 4px;
+  font-size: 13px;
+}
+#desktop {
+  padding: 0;
+}
+#desktop [data-sd-theme='dark'] {
+  --sd-active-color: #716345;
+  --sd-background: #161b20;
+  --sd-area-background: #20252a;
+}
+#bar .mw-hide {
+  color: #e0c398;
+  border: 1px solid #554935;
+}
+@media (max-width: 590px) {
+  #bar {
+    padding: 3px 5px;
+    gap: 2px;
+  }
+  .mw-brand {
+    margin-right: 2px;
+  }
+}

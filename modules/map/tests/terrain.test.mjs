@@ -1,6 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { raster, index, cell, illumination, sources, clearRay, sight, visible } from '../src/terrain.mjs'
+import {
+  raster,
+  index,
+  cell,
+  fogCells,
+  illumination,
+  sources,
+  clearRay,
+  sight,
+  visible,
+} from '../src/terrain.mjs'
 import { newMap, newZone } from '../src/world.mjs'
 const pt = (x, y) => ({ x, y })
 function sample(kind = 'rect', edits = []) {
@@ -67,4 +77,23 @@ test('height source is immutable, brush adds once, reset restores gray, scale pe
   m.terrain.edits.push({ ...brush, mode: 'reset' })
   assert.equal(raster(JSON.parse(JSON.stringify(m)), original, 10).z[22], 2)
   assert.ok(original.every((x) => x === 51))
+})
+
+test('bounded fog raster matches visibility including overlapping strokes, shifted origin and LOS', () => {
+  const m = newMap('Cave', 'z', null, 0.75)
+  m.x = -4
+  m.y = -7
+  const r = raster(m, null, 32)
+  const fog = {
+    cover: true,
+    los: { x: 6, y: 6, range: 12, height: 2 },
+    strokes: [
+      { kind: 'ellipse', points: [pt(21, 14), pt(-3, -6)], cover: false },
+      { kind: 'rect', points: [pt(0, 2), pt(0, 2), pt(12, 4)], cover: true },
+      { kind: 'brush', points: [pt(-20, 6), pt(12, 8), pt(5, 4)], radius: 1.4, cover: false },
+      { kind: 'brush', points: [pt(2, 3)], radius: 3, cover: true },
+    ],
+  }
+  const result = fogCells(r, fog)
+  for (let i = 0; i < result.length; i++) assert.equal(result[i], Number(!visible(r, fog, cell(r, i))))
 })

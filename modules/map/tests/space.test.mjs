@@ -101,3 +101,33 @@ test('metric calibration, cursor anchor, resize, square and both hex orientation
     assert.ok(distance(q, { x: 7.1, y: 9.2 }) < 1.5)
   }
 })
+
+test('diamond snap follows the containing projected square across positive and negative tile indices', () => {
+  for (const [type, aspect] of [
+    ['iso2', 0.5],
+    ['iso30', 1 / Math.sqrt(3)],
+    ['diamond', 1],
+  ]) {
+    const g = { type, size: 8, snap: true, x: -3.7, y: 6.1 }
+    const project = (i, j) => ({
+      x: g.x + ((i - j) * g.size) / 2,
+      y: g.y + ((i + j) * g.size * aspect) / 2,
+    })
+    for (const [i, j] of [
+      [-5, 3],
+      [0, 0],
+      [7, -2],
+    ]) {
+      const center = project(i + 0.5, j + 0.5)
+      for (const [u, v] of [
+        [0.01, 0.99],
+        [0.99, 0.97],
+        [0.5, 0.5],
+      ]) {
+        const p = project(i + u, j + v)
+        assert.ok(distance(snap(g, p), center) < 1e-9)
+        assert.deepEqual(snap({ ...g, snap: false }, p), p)
+      }
+    }
+  }
+})
