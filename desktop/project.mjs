@@ -90,6 +90,8 @@ export async function openProject(raw) {
   validateContexts(data.scenario)
   scenarioWorld(store).read(data.first)
   validateState(data.show)
+  for(const id of Object.keys(data.assets?.shots??{}))ensure(id.startsWith('shot-'),'Неверный ключ снимка')
+  for(const id of Object.keys(data.assets?.videos??{}))ensure(!Object.hasOwn(files,id),'Повторный ID материала')
   z.record(key, z.object({}).passthrough()).parse(data.show.contexts)
   z.record(key, z.unknown()).parse(workspace.contexts)
   z.record(key, z.object({ projectId: z.literal(store.projectId) }).passthrough()).parse(
@@ -97,7 +99,7 @@ export async function openProject(raw) {
   )
   data.assets = permissions.parse(data.assets)
   for (const [id, shot] of Object.entries(data.assets.shots)) {
-    ensure(!shot.parent.startsWith('shot-') && id !== shot.parent, 'Недопустимый снимок')
+    ensure(/^(map|card|scene|file)-/.test(shot.parent) && id !== shot.parent, 'Недопустимый снимок')
     await decode(shot.url)
   }
   workbench(store.projectId, data.preferences)

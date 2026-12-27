@@ -576,9 +576,10 @@ export function controlView(node, api, areaId) {
   const pause = button('Пауза видео', 'pause', () => d.togglePause(), 'Пауза видео')
   const revoke = button('Отозвать', 'revoke', api.revoke, 'Отозвать', 'warn')
   const source = el('div', 'active-source')
-  const buttons = el('div', 'buttons', show, update, hide, freeze, pause, revoke)
+  const mainActions = el('div','output-actions row', show, update, hide)
+  const buttons = el('div', 'buttons', freeze, pause, revoke)
   const area = el('div', 'output-area', monitor, bar, source, buttons, audio)
-  node.append(heading('Экран игроков', 'monitor', badge), area)
+  node.append(heading('Экран игроков', 'monitor', badge), area, mainActions)
   let last
   function control() {
     const active = !!d.active

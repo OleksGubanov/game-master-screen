@@ -15,6 +15,7 @@ import {
   relationsOf,
   nameOf,
 } from '../modules/object-cards/core.mjs'
+import { localImages } from '../modules/object-cards/src/identity.mjs'
 import { spatialContents } from '../modules/object-cards/src/workspace.mjs'
 import {
   move,
@@ -249,6 +250,21 @@ async function boot() {
     docks: [],
     tools: contentRegistry(),
     preferences: cache,
+    assets: {
+      read:localImages.read,
+      list:()=>library.list().filter(x=>x.kind==='media' && files[x.id]),
+      select(id){
+        const img=media.get(id)
+        ensure(img,'Файл недоступен')
+        // Cards 26.8 stores a bounded private rendition in its image slot.
+        const scale=Math.min(1,360/Math.max(img.naturalWidth,img.naturalHeight))
+        const canvas=document.createElement('canvas')
+        canvas.width=Math.max(1,Math.round(img.naturalWidth*scale))
+        canvas.height=Math.max(1,Math.round(img.naturalHeight*scale))
+        canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
+        return canvas.toDataURL()
+      },
+    },
     allowed: selectable,
     persist: changed,
   }
@@ -563,11 +579,13 @@ async function boot() {
     off()
     module.dispose()
     providers.dispose()
-    renderer.dispose?.()
+    clearTimeout(timer)
+    renderer.destroy()
     db.close()
   })
   if (__TEST__)
     window.gmsTest = {
+      db,load,save,blank,openProject,
       move,
       addResource,
       adjustResource,
@@ -590,7 +608,7 @@ async function boot() {
       replace,
       travel,
     }
-  if (record) saveStatus('Сохранено локально')
+  if (record) {if(!io.busy)saveStatus('Сохранено локально')}
   else {
     changed()
     await io.flush()

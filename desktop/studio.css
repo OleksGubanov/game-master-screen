@@ -215,6 +215,15 @@ body {
   white-space: nowrap;
   overflow: hidden;
 }
+.pw-control .output-actions {
+  flex: none;
+  gap: 6px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line);
+}
+.pw-control .output-actions button { flex: 1; min-height: 32px; }
+.pw-control .monitor { max-height: 45cqh; margin-inline: auto; }
+.pw-control .active-source { margin: 12px 0; }
 .pw-control .badge {
   white-space: nowrap;
 }

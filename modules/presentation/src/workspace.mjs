@@ -19,9 +19,18 @@ export function mountPresentation({ state, host, providers, save, notice, status
     for (const v of views.values()) v.control?.()
   }
   const director = new Director(host, sources, controls)
-  const off = sources.subscribe(({ id }) => {
+  let previewTimer
+  const off = sources.subscribe(({ id, revoke }) => {
     if (sources.items.get(id)?.type === 'video') return
-    for (const v of views.values()) v.preview?.()
+    if (!draft()?.layers.some(l=>l.id===id && l.visible)) return
+    const repaint = () => {
+      previewTimer = null
+      for (const v of views.values()) v.preview?.()
+    }
+    if (revoke) {
+      clearTimeout(previewTimer)
+      repaint()
+    } else if (!previewTimer) previewTimer = setTimeout(repaint,80)
   })
   const draft = () => state.scenes.find((s) => s.key === state.selected)
   function apply(fn) {
@@ -106,6 +115,7 @@ export function mountPresentation({ state, host, providers, save, notice, status
       for (const v of views.values()) v.dispose?.()
       views.clear()
       off()
+      clearTimeout(previewTimer)
       director.dispose()
     },
   }
