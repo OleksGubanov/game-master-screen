@@ -1,0 +1,48 @@
+added 94 packages in 4s
+
+> gms-presentation-workspace@26.1.0 deps
+> node scripts/deps.mjs
+
+From /workspace/presentation/.deps/cards
+ * branch            d3ef6d14e6577552685a2762d318bf965f8fc4b3 -> FETCH_HEAD
+game-master-screen d3ef6d14e6577552685a2762d318bf965f8fc4b3 26.8.0
+From /workspace/presentation/.deps/dock
+ * branch            baa50b24d81683b4b13ec3b5059d466947878d99 -> FETCH_HEAD
+SpatialDock baa50b24d81683b4b13ec3b5059d466947878d99 26.8.4
+From /workspace/presentation/.deps/map
+ * branch            01786a44cb0361cd2d675d50ddeb7c36da030969 -> FETCH_HEAD
+game-master-screen 01786a44cb0361cd2d675d50ddeb7c36da030969 26.2.0
+From /workspace/presentation/.deps/scenario
+ * branch            8cecc85ab3a4e5677f84890c5766ceceab574575 -> FETCH_HEAD
+game-master-screen 8cecc85ab3a4e5677f84890c5766ceceab574575 26.1.0
+
+> gms-presentation-workspace@26.1.0 test:contracts
+> node scripts/contracts.mjs
+
+9 contracts, 4 pinned sources, one World Core
+
+> gms-presentation-workspace@26.1.0 test
+> node --test tests/*.test.mjs
+
+✔ P01 P02 P03 P08 black before show, projection strips IDs and extra fields, waits for captured frame (5.806187ms)
+✔ P09 P10 revoked asynchronous result and old messages cannot reappear (1.082748ms)
+✔ P10 P11 superseded screen copy and duplicate ACK ignored after emergency (2.546661ms)
+✔ P09 freeze cannot preserve revoked projection (0.690952ms)
+✔ P04 failed capture cannot confirm an image (0.584151ms)
+✔ P12 exclude primary, mirrored and overlapping screens including negative coordinates (0.943073ms)
+✔ P04 P09 invalid renderer and timeout fail closed (36.115298ms)
+✔ P08 malformed messages cannot bring file URLs or hidden layer metadata across the boundary (0.758393ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 112.7533
+
+> gms-presentation-workspace@26.1.0 build
+> node scripts/build.mjs
+
+GMS Presentation 26.1.0 0f848a3ee763d8e839621036c49d584f077c1145 dependencies 55
+All app files reproduced
