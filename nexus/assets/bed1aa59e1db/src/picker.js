@@ -1,6 +1,6 @@
 import { avatar } from './identity.js'
 import { query, windowRange, normalize, nodes, library, uid, nameOf } from '../core.js'
-import { div, el, input, btn, popup, close, context, notice } from './ui.js'
+import { div, el, input, btn, popup, close, context, notice, attempt } from './ui.js'
 export function picker(
   anchor,
   source,
@@ -22,7 +22,7 @@ export function picker(
   const key = 'nx-picker-' + source.projectId + '-' + source.kind
   const prefs = JSON.parse(localStorage.getItem(key) ?? 'null') ?? {
     grid: true,
-    pins: categories.slice(0, 2).map((x) => x.id),
+    pins: [],
     filters: [],
   }
   prefs.stars ??= []
@@ -220,7 +220,7 @@ export function picker(
     const x = results[i]
     if (!x) return
     close()
-    pick(x.id)
+    attempt(() => pick(x.id))
   }
   function paint() {
     if (!list.clientWidth) return
@@ -254,6 +254,14 @@ export function picker(
         (height - 5) +
         'px'
       row.title = x.name
+      if (source.kind === 'views') {
+        row.draggable = true
+        row.ondragstart = (e) => {
+          e.dataTransfer.setData('application/x-gms-view', x.id)
+          p.classList.add('dragging')
+        }
+        row.ondragend = () => close(false)
+      }
       if (source.kind === 'node') {
         row.classList.add('node-result')
         row.draggable = true

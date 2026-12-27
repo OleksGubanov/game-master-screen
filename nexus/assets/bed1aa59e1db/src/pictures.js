@@ -1,5 +1,5 @@
 import { block, ensure, uid } from '../core.js'
-import { btn, input, div, el, form, menu, attempt } from './ui.js'
+import { btn, input, div, el, form, menu, attempt, context } from './ui.js'
 import { choices, tagItems, pickTag } from './tag-editor.js'
 import { imageControl } from './identity.js'
 export function images(label = 'Изображения', singleImage = false) {
@@ -45,6 +45,13 @@ function editPicture(d, a, b, pic) {
       zoom.min = 100
       zoom.max = 300
       zoom.value = pic?.zoom ?? 100
+      const img = p.querySelector('.crop-sample img')
+      function update() {
+        img.style.objectPosition = img.style.transformOrigin = x.value + '% ' + y.value + '%'
+        img.style.transform = 'scale(' + zoom.value / 100 + ')'
+      }
+      for (const i of [x, y, zoom]) i.oninput = update
+      update()
       return () => {
         const image = read()
         ensure(image, 'Выберите изображение')
@@ -120,7 +127,18 @@ export function pictures(d, p, b, item, editable, mode) {
     if (item.fit === 'crop') img.style.transform = 'scale(' + (i.zoom ?? 100) / 100 + ')'
     if (!d.static) {
       img.tabIndex = 0
-      img.onclick = () => attempt(() => frame.requestFullscreen())
+      img.onclick = () =>
+        attempt(() => (d.app.showImage ? d.app.showImage(i, frame) : frame.requestFullscreen()))
+      context(img, (point) =>
+        menu(
+          img,
+          [
+            ['Во весь экран', () => img.click()],
+            editable && ['Изменить изображение', () => editPicture(d, img, b, i)],
+          ],
+          point,
+        ),
+      )
       img.onkeydown = (e) => {
         if (e.key === 'Enter') img.click()
       }

@@ -1,14 +1,21 @@
+const isLab = () =>
+  new URLSearchParams(location.search).has('lab') ||
+  (location.protocol === 'file:' && !location.search)
 import { labSeed } from './demo-data.js'
 import { version, about, installEntry, enableOffline } from './src/deployment.js'
 import { Store, contentRegistry, check, migrate } from './core.js'
 import { database } from './src/storage.js'
-import { tagEditor } from './src/tag-editor.js'
-import { blockLibrary, viewLibrary, assignView } from './src/catalog.js'
-import { chooseTemplate } from './src/composer.js'
-import { Dock } from './src/dock.js'
-import { guardInline } from './src/interaction.js'
+import { demoHost } from './demo-host.js'
 import { $, el, div, btn, select, menu, notice, theme, themes, attempt } from './src/ui.js'
-const app = { historyButtons, tools: contentRegistry(), docks: [], lane: 'data', pending: 0 }
+const app = {
+  fullscreen: (d) =>
+    document.fullscreenElement ? document.exitFullscreen() : d.root.requestFullscreen(),
+  historyButtons,
+  tools: contentRegistry(),
+  docks: [],
+  lane: 'data',
+  pending: 0,
+}
 function historyButtons() {
   const store = app.store
   app.undo.disabled = !store.can(app.lane)
@@ -29,7 +36,11 @@ async function replaceProject(data) {
   try {
     await app.db.backup(app.store.snapshot(), app.store.journal)
     await app.db.write(new Store(data).snapshot(), [])
-    for (const d of app.docks) sessionStorage.removeItem(d.key)
+    for (const d of app.docks) {
+      sessionStorage.removeItem(d.key)
+      sessionStorage.removeItem(d.key + '-pending')
+    }
+    app.resetLayouts()
     app.importing = true
     location.reload()
   } catch (error) {
@@ -61,78 +72,15 @@ function importFile() {
     })
   input.click()
 }
-function workspace(first, second, separate = false) {
-  const ids = [first, second]
-  const targets = ids.map((id) =>
-    app.store.values('nodes').find((n) => n.views.some((v) => v.shared === id)),
-  )
-  if (!targets.every(Boolean))
-    return notice(
-      'Демопримеры доступны в новом проекте. Выберите «Среда» → «Демо в отдельном проекте».',
-    )
-  if (app.docks.some((d) => d.draft?.dirty || d.inline?.draft.dirty))
-    return notice('Сначала сохраните черновики')
-  for (const [i, d] of app.docks.entries()) {
-    d.follow = false
-    d.pinned = false
-    d.shared = ids[i]
-    d.scale = 1
-    d.design = false
-    d.preview = false
-    d.open(targets[separate ? i : 0].id, null, 'viewer')
-  }
-  app.docks[1].follow = !separate
-  app.docks[1].render()
-  app.active = app.docks[0]
-  $('main').dataset.show = 'left'
-}
 function topBar() {
   const top = $('#top')
   div(top, 'logo', '◈')
   el(top, 'strong', 'brand', 'Карточки объектов')
   div(top, 'muted version', version)
-  const mobile = div(top, 'segment mobile')
-  for (const [id, label] of [
-    ['left', 'A'],
-    ['right', 'B'],
-  ])
-    btn(mobile, label, () => {
-      $('main').dataset.show = id
-      app.active = app.docks.find((d) => d.id === id)
-    })
   app.status = div(top, 'muted grow storage', 'Локальный проект')
-  btn(top, 'Среда', (_, a) =>
-    menu(a, [
-      ['Персонажи', () => workspace('battle', 'compact')],
-      ['Предметы', () => workspace('goods', 'stats')],
-      [
-        location.search.includes('lab') ? 'К моему проекту' : 'Демо в отдельном проекте',
-        () => (location.search = location.search.includes('lab') ? '' : '?lab'),
-      ],
-      ['Классификация', () => tagEditor(app.store, a, 'Дерево')],
-      ['Экспорт карточек', () => workspace('file', 'goods', true)],
-    ]),
-  )
-  btn(top, 'Библиотеки', (_, a) =>
-    menu(a, [
-      ['Объекты', () => app.active.pick(a)],
-      ['Блоки', () => blockLibrary(app.active, a)],
-      [
-        'Виды карточек',
-        () => {
-          const d = app.active
-          if (d.model) viewLibrary(d, a, d.model, (t) => assignView(d, d.model, t), true)
-        },
-      ],
-      [
-        'Шаблоны объектов',
-        () => chooseTemplate(app.active, a, 'node', (t) => app.active.create(a, '', '', t)),
-      ],
-      ['Теги', () => tagEditor(app.store, a)],
-      ['Наборы тегов', () => tagEditor(app.store, a, 'Наборы')],
-    ]),
-  )
+  demoHost(app, top, $('main'), app.start)
   const history = div(top, 'line history')
+  el(history, 'small', '', 'Отмена')
   app.history = select(
     history,
     [
@@ -200,14 +148,8 @@ function topBar() {
             }),
         ],
         [
-          'Журнал в доке B',
-          () => {
-            const dock = app.docks[1]
-            if (!guardInline(dock)) return
-            dock.content = 'journal'
-            dock.render()
-            $('main').dataset.show = 'right'
-          },
+          isLab() ? 'К моему проекту' : 'Демо в отдельном проекте',
+          () => (location.search = isLab() ? '?project' : '?lab'),
         ],
         ['Сбросить демоданные', () => attempt(resetDemo), 'danger'],
       ]),
@@ -217,31 +159,25 @@ function topBar() {
 }
 async function start() {
   theme(document.documentElement, localStorage.getItem('nexus-theme') || 'dark')
-  const lab = new URLSearchParams(location.search).has('lab')
+  const lab = isLab()
   const db = (app.db = await database(lab))
   const { data, journal, fresh } = await db.load(labSeed)
   if (!fresh && !data.cards) await db.backup(data, journal)
   const store = (app.store = new Store(data, { journal }))
   if (fresh || !data.cards) await db.write(store.snapshot(), store.journal)
+  app.start = data.start
   topBar()
   if (lab) document.querySelector('.brand').textContent = 'Карточки · Демо'
   enableOffline()
-  const list = store.values('nodes')
-  for (const [i, id] of ['left', 'right'].entries()) {
-    const target = store.get('nodes', data.start?.[i]) ?? list[i] ?? list[0]
-    const d = new Dock(id, store, target?.id, i ? 'viewer' : 'editor', app)
-    app.docks.push(d)
-  }
-  app.active = app.docks[0]
   store.subscribe(null, (e) => {
-    app.lane = e.lane
     historyButtons()
     for (const d of app.docks)
       if (
-        d.content === 'journal' ||
-        (e.changes.some((x) => ['templates', 'tags', 'packs'].includes(x.table)) &&
-          !d.draft?.dirty &&
-          !d.inline)
+        d.type === 'workspace' &&
+        e.changes.some((x) => ['templates', 'tags', 'packs'].includes(x.table)) &&
+        !d.draft?.dirty &&
+        !d.inline &&
+        !d.root.contains(document.activeElement)
       )
         d.render()
     app.pending++
@@ -260,10 +196,15 @@ async function start() {
             : 'Локальный проект'
       })
   })
-  app.docks.forEach((d) => d.render())
+
   document.addEventListener('keydown', (e) => {
     const d = app.active
-    if ((e.ctrlKey || e.metaKey) && !$('.popup')) {
+    if (
+      !e.defaultPrevented &&
+      !e.target.closest('.embedded') &&
+      (e.ctrlKey || e.metaKey) &&
+      !$('.popup')
+    ) {
       if (e.code === 'KeyS' && d.editing) {
         e.preventDefault()
         attempt(() => d.save())
@@ -279,10 +220,7 @@ async function start() {
     }
   })
   window.onbeforeunload = (e) => {
-    if (
-      !app.importing &&
-      (app.pending || app.failed || app.docks.some((d) => d.draft?.dirty || d.inline?.draft.dirty))
-    ) {
+    if (!app.importing && (app.pending || app.failed || app.docks.some((d) => d.hasDraft))) {
       e.preventDefault()
       e.returnValue = true
     }

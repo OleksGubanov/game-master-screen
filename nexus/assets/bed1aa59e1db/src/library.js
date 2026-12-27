@@ -64,24 +64,37 @@ export function windowRange(count, columns, height, top, viewport) {
 export function capture(store, dock) {
   return {
     projectId: store.projectId,
-    workspace: 'demo',
+    workspace: dock.workspace ?? 'demo',
     dock: dock.id,
     kind: 'node',
     target: dock.target,
     content: dock.content,
     view: dock.view,
     shared: dock.shared,
+    design: !!dock.design,
+    preview: !!dock.preview,
+    sample: dock.sample,
+    positions: [...(dock.scroll ?? [])].slice(-60),
+    frameState: [...(dock.frames ?? [])],
+    tabState: [...(dock.tabs ?? [])],
+    scales: dock.scales,
+    viewOrigin: dock.viewOrigin,
+    unplaced: !!dock.unplaced,
+    structure: !!dock.structure,
+    hideOutput: !!dock.hideOutput,
+    readOnlyCard: !!dock.readOnlyCard,
     scale: dock.scale,
     pinned: dock.pinned,
     follow: dock.follow,
+    followId: dock.followId,
   }
 }
-export function restore(store, id, ctx, allowed = () => true) {
+export function restore(store, id, ctx, allowed = () => true, workspace = 'demo') {
   ensure(
     ctx?.kind === 'node' &&
       ctx.projectId === store.projectId &&
       ctx.dock === id &&
-      ctx.workspace === 'demo',
+      ctx.workspace === workspace,
     'Чужой контекст',
   )
   const n = store.resolve(ctx.target, allowed)
@@ -92,8 +105,28 @@ export function restore(store, id, ctx, allowed = () => true) {
     shared: store.get('templates', ctx.shared)?.level === 'node' ? ctx.shared : undefined,
     scale: [0.65, 0.8, 1, 1.25, 1.5, 2].includes(ctx.scale) ? ctx.scale : 1,
     pinned: !!ctx.pinned,
-    follow: !!ctx.follow,
-    content: ['viewer', 'editor', 'journal'].includes(ctx.content) ? ctx.content : 'viewer',
-    view: n.views.find((v) => v.id === ctx.view)?.id ?? n.views[0].id,
+    follow: !!ctx.follow && !ctx.pinned,
+    followId: typeof ctx.followId === 'string' && ctx.followId !== id ? ctx.followId : undefined,
+    design: ctx.content === 'editor' && !!ctx.design,
+    preview: ctx.content === 'editor' && !!ctx.design && !!ctx.preview,
+    sample: store.resolve(ctx.sample, allowed)?.id,
+    viewOrigin: store.resolve(ctx.viewOrigin, allowed)?.id,
+    ...Object.fromEntries(
+      ['positions', 'frameState', 'tabState'].map((k) => [
+        k,
+        Array.isArray(ctx[k]) ? ctx[k].filter(Array.isArray) : [],
+      ]),
+    ),
+    scales: Object.fromEntries(
+      Object.entries(ctx.scales ?? {}).filter(([, x]) => Number.isFinite(x) && x >= 0.25 && x <= 3),
+    ),
+    unplaced: !!ctx.unplaced,
+    structure: !!ctx.structure,
+    hideOutput: !!ctx.hideOutput,
+    readOnlyCard: !!ctx.readOnlyCard,
+    content: ['viewer', 'editor', 'journal', 'exporter'].includes(ctx.content)
+      ? ctx.content
+      : 'viewer',
+    view: ctx.view,
   }
 }

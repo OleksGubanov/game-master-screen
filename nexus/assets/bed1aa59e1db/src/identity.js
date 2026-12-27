@@ -1,5 +1,5 @@
 import { identity, validImage, ensure } from '../core.js'
-import { el, div, input, form, notice } from './ui.js'
+import { el, div, input, form, notice, menu, btn } from './ui.js'
 export { appearance } from './appearance.js'
 export function avatar(p, a, small = false) {
   const icon = el(p, 'span', small ? 'avatar mini' : 'avatar')
@@ -36,9 +36,44 @@ export function imageControl(p, data, assets = localImages) {
   const clear = el(row, 'button', 'small', 'Убрать')
   clear.type = 'button'
   const state = { image: data?.image }
+  const preview = div(p, 'crop-sample')
+  const img = el(preview, 'img')
+  function display() {
+    preview.hidden = !state.image
+    if (state.image) img.src = state.image
+  }
+  display()
+  if (assets.list && assets.select)
+    btn(
+      p,
+      'Из каталога хоста',
+      async (_, a) => {
+        const rows = await assets.list()
+        if (!a.isConnected) return
+        if (!rows.length) return notice('В каталоге хоста нет изображений')
+        menu(
+          a,
+          rows.map((x) => [
+            x.name,
+            async () => {
+              const result = await assets.select(x.id)
+              if (!result || !p.isConnected) return
+              const image = typeof result === 'string' ? result : result.image
+              ensure(validImage(image), 'Адаптер не вернул поддерживаемое изображение')
+              state.image = image
+              display()
+              p.dispatchEvent(new Event('input', { bubbles: true }))
+            },
+          ]),
+        )
+      },
+      'small',
+    )
   clear.onclick = () => {
     file.value = ''
     state.image = undefined
+    display()
+    p.dispatchEvent(new Event('input', { bubbles: true }))
   }
   const url = input(p, '', 'Адрес картинки или вставьте файл из буфера')
   async function load(get) {
@@ -46,6 +81,8 @@ export function imageControl(p, data, assets = localImages) {
     state.loading = true
     try {
       state.image = await assets.read(await get())
+      display()
+      p.dispatchEvent(new Event('input', { bubbles: true }))
       url.dataset.ready = 'true'
       notice('Изображение готово')
       url.value = ''

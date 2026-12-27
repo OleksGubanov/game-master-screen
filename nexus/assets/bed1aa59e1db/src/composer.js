@@ -1,15 +1,15 @@
 import { pictures, images, pictureOptions } from './pictures.js'
 import { tagLine, pickTag } from './tag-editor.js'
 import {
+  userButton,
   blockLibrary,
   editDefinition,
   viewLibrary,
   assignView,
-  dockControls,
   viewTags,
 } from './catalog.js'
 import { directTags, inherited, project } from '../core.js'
-import { exportDialog } from './export.js'
+
 import { avatar, appearance, imageControl } from './identity.js'
 import { renderResource, resourceForm, configureRole } from './resource-ui.js'
 import { valueInteraction, records, policy, guardInline } from './interaction.js'
@@ -84,7 +84,7 @@ export function chooseTemplate(d, a, kind, use) {
     pick: (id) => use(d.store.get('templates', id)),
   })
 }
-function saveTemplate(d, a, obj) {
+export function saveTemplate(d, a, obj) {
   ask(a, 'Название шаблона', obj.label || nameOf(obj), (name) => {
     const t = template(name, obj, d.store.registry)
     d.store.transact('template.create', (tx) => tx.put('templates', t))
@@ -158,7 +158,14 @@ function addMenu(d, a, owner, v, anchor) {
     if (anchor) v.root = plan(v.root, v.root.children.at(-1).id, anchor.id, 'bottom')
   }
   const options = [
+    isNode && ['Из определений и шаблонов'],
     isNode && ['Из библиотеки блоков…', () => blockLibrary(d, a, (b) => d.edit(() => insert(b)))],
+    isNode && [
+      'Создать определение…',
+      () => editDefinition(d, a, null, '', (b) => d.edit(() => insert(b))),
+    ],
+    isNode && ['Создать данные'],
+    isNode && ['＋ Событие', () => d.edit(() => appendEvent(owner, v))],
     isNode && [
       'Изображения…',
       () =>
@@ -309,7 +316,7 @@ function visualMenu(d, a, owner, v) {
           if (owner.blocks) d.shared = undefined
         }),
     ],
-    ['Взаимодействие в Viewer…', () => policyMenu(d, a, v)],
+    ['Действия в карточке…', () => policyMenu(d, a, v)],
     [
       v.hideEmpty ? 'Показывать пустые поля' : 'Скрывать пустые поля',
       () => d.layout(() => (v.hideEmpty = !v.hideEmpty)),
@@ -476,28 +483,57 @@ function itemMenu(d, a, owner, v, item, obj, point) {
       a,
       [
         [
-          'Переименовать группу…',
-          () => ask(a, 'Группа', item.label ?? '', (x) => mutate(() => (item.label = x))),
-        ],
-        [
-          item.axis === 'row' ? 'В столбец' : 'В строку',
-          () => mutate(() => (item.axis = item.axis === 'row' ? 'column' : 'row')),
-        ],
-        [
-          'Размещение…',
+          'Настройки группы…',
           () =>
-            menu(
+            form(
               a,
-              [
-                ['linear', 'По направлению'],
-                ['tabs', 'Вкладки'],
-                ['grid', 'Сетка'],
-              ].map(([k, title]) => [title, () => mutate(() => (item.arrange = k))]),
+              'Композиция группы',
+              (p) => {
+                const name = input(p, item.label, 'Название группы')
+                const setting = (title, options, value) => {
+                  const row = el(p, 'label', 'line')
+                  el(row, 'span', 'grow', title)
+                  return select(row, options, value, () => {}, title)
+                }
+                const axis = setting(
+                  'Направление',
+                  [
+                    ['column', 'Столбец'],
+                    ['row', 'Строка'],
+                  ],
+                  item.axis,
+                )
+                const arrange = setting(
+                  'Размещение',
+                  [
+                    ['linear', 'По направлению'],
+                    ['tabs', 'Вкладки'],
+                    ['grid', 'Сетка'],
+                  ],
+                  item.arrange ?? 'linear',
+                )
+                const weight = setting(
+                  'Пропорция',
+                  [['', 'Авто'], ...[1, 2, 3, 4].map((i) => [i, i])],
+                  item.weight ?? '',
+                )
+                const scheme = setting('Тема', themes, item.theme ?? 'inherit')
+                return () =>
+                  mutate(() => {
+                    if (name.value.trim()) item.label = name.value.trim()
+                    else delete item.label
+                    item.axis = axis.value
+                    item.arrange = arrange.value
+                    item.theme = scheme.value
+                    if (weight.value) item.weight = +weight.value
+                    else delete item.weight
+                  })
+              },
+              (run) => run(),
+              'Применить к черновику',
             ),
         ],
-        size,
         condition,
-        themeItem,
         movement,
         ['Разгруппировать', () => mutate(() => ungroup(tree, item.id))],
       ],
@@ -509,7 +545,7 @@ function itemMenu(d, a, owner, v, item, obj, point) {
   menu(
     a,
     [
-      ['Взаимодействие в Viewer…', () => policyMenu(d, a, item)],
+      ['Действия в карточке…', () => policyMenu(d, a, item)],
       size,
       condition,
       missing,
@@ -748,6 +784,7 @@ function renderField(d, p, f, item, editable) {
     )
 }
 function renderBlock(d, p, b, item, editable, outer) {
+  p.dataset.blockId = b.id
   const nested = d.store.get('templates', item.blockView)
   const visual = editable
     ? view(b.label, b.fields)
@@ -763,13 +800,33 @@ function renderBlock(d, p, b, item, editable, outer) {
     head.prepend(avatar(null, appearance(d.model)))
     head.querySelector('h3').textContent = editable ? 'Об объекте' : 'Карточка'
   }
-  if (editable && !d.inline && !['tags', 'identification'].includes(b.kind))
-    btn(
+  if (editable && !d.inline) {
+    d.folded ??= new Set()
+    const collapse = () => {
+      const folded = d.folded.has(b.id)
+      p.classList.toggle('folded', folded)
+      caret.textContent = folded ? '▸' : '▾'
+      caret.setAttribute('aria-expanded', !folded)
+    }
+    const caret = btn(
       head,
-      '•••',
-      (_, a) =>
-        menu(a, [
-          !['images'].includes(b.kind) && ['Вид блока…', () => d.configure(b)],
+      '',
+      () => {
+        if (!d.folded.delete(b.id)) d.folded.add(b.id)
+        collapse()
+      },
+      'bare',
+      'Свернуть · ' + b.label,
+    )
+    head.prepend(caret)
+    collapse()
+  }
+  if (editable && !d.inline && !['tags', 'identification'].includes(b.kind)) {
+    const open = (a, point) =>
+      menu(
+        a,
+        [
+          !d.store.get('definitions', b.defId) && ['Поля блока…', () => d.configure(b)],
           isResource(b) && [
             'Настроить счётчик…',
             () => resourceForm(d, a, b, false, d.model.views[0]),
@@ -792,10 +849,12 @@ function renderBlock(d, p, b, item, editable, outer) {
             },
             'danger',
           ],
-        ]),
-      'dots',
-      'Действия блока',
-    )
+        ],
+        point,
+      )
+    const trigger = btn(head, '⌄', (_, a) => open(a), 'bare block-tools', 'Действия блока')
+    context(p, (point) => open(trigger, point))
+  }
   if (b.kind === 'tags') return tagLine(d, p, b, editable)
   if (b.kind === 'images') return pictures(d, p, b, item, editable, mode)
   if (b.kind === 'collection') return records(d, p, b, item, editable, mode, renderField, visual)
@@ -893,6 +952,7 @@ export function renderTree(
       box.style.minWidth = 'min(100%,120px)'
     }
     if (item !== v.root && design) {
+      box.tabIndex = 0
       box.dataset.slot = item.id
       box.classList.add('design')
       box.classList.toggle('chosen', d.selection.has(item.id))
@@ -918,7 +978,7 @@ export function renderTree(
       title.title = title.textContent
       const trigger = btn(
         controls,
-        '•••',
+        '⌄',
         (_, a) => itemMenu(d, a, owner, v, item, obj),
         'dots',
         'Действия элемента',
@@ -1056,7 +1116,7 @@ export function renderTree(
 export function compose(d, p, owner, v) {
   const design = d.editing && !d.preview && d.design
   const editable = d.editing && !d.preview && !design
-  const bar = div(p, 'line wrap composer')
+  const bar = d.footer
   if (owner.fields)
     btn(
       bar,
@@ -1068,84 +1128,62 @@ export function compose(d, p, owner, v) {
       },
       'small',
     )
-  const available = owner.views.some((x) => x.id === v.id) ? owner.views : [...owner.views, v]
-  const title =
-    available.length === 1
-      ? el(bar, 'strong', '', v.name)
-      : select(
-          bar,
-          available.map((x) => [x.id, x.name]),
-          v.id,
-          (id) => {
-            if (!guardInline(d)) {
-              d.render()
-              return
-            }
-            d.chooseView(owner, id)
-            d.render()
-          },
-          'Представление',
-        )
-  title.classList.add('grow')
-  if (owner.blocks) {
-    dockControls(d, bar, owner, v)
+  if (d.editing && d.design) {
+    if (!d.preview) {
+      const scope = div(p, 'design-scope line')
+      if (v.shared) userButton(d, scope, v.shared)
+      div(scope, 'muted', v.shared ? 'Изменения затронут общий вид' : 'Локальный вид этого объекта')
+    }
+    const menuButton = btn(
+      d.actions,
+      '☰',
+      (_, a) => visualMenu(d, a, owner, v),
+      'bare',
+      'Меню конструктора',
+    )
+    context(d.header.querySelector('.view-choice'), () => visualMenu(d, menuButton, owner, v))
     btn(
       bar,
-      'PNG',
-      (_, a) => {
-        const sample = d.preview && d.editing && d.store.resolve(d.sample, d.allowed)
-        if (sample) {
-          const t = sheet(
-            v.name,
-            owner,
-            { ...v, inputs: d.store.get('templates', v.shared)?.schema },
-            d.store.registry,
-          )
-          exportDialog(d, a, sample, project(t, sample))
-        } else exportDialog(d, a, owner, v)
+      d.preview ? 'Вид' : 'Просмотр',
+      () => {
+        d.preview = !d.preview
+        d.render()
       },
       'small',
-      'Экспорт PNG',
     )
-    if (!d.editing && !d.player && !d.store.readOnly)
+    if (!d.preview) {
       btn(
         bar,
-        'Настроить вид',
+        '',
         () => {
-          if (!guardInline(d)) return
-          d.content = 'editor'
-          d.design = true
-          d.preview = false
-          d.blockId = null
-          if (v.shared && !d.draft.state.node.views.some((x) => x.shared === v.shared))
-            return assignView(d, d.draft.state.node, d.store.get('templates', v.shared))
+          d.structure = !d.structure
           d.render()
         },
-        'small',
+        'tree-icon ' + (d.structure ? 'active' : ''),
+        'Структура',
       )
-  }
-  if (d.editing) {
-    const modes = div(bar, 'segment')
-    for (const [key, label] of [
-      ['edit', 'Данные'],
-      ['design', 'Вид'],
-      ['preview', 'Просмотр'],
-    ]) {
-      btn(
-        modes,
-        label,
-        () => {
-          d.preview = key === 'preview'
-          d.sample = null
-          if (!d.preview) d.design = key === 'design'
-          d.render()
-        },
-        (d.preview ? 'preview' : d.design ? 'design' : 'edit') === key ? 'active' : '',
-      )
-    }
-    if (!d.preview) {
-      const b = btn(bar, '•••', (_, a) => visualMenu(d, a, owner, v), 'dots', 'Меню конструктора')
-      context(bar, () => visualMenu(d, b, owner, v))
+      if (d.structure) {
+        const tree = el(p, 'nav', 'structure')
+        const visit = (i, level) => {
+          const obj = locate(owner, i.target)
+          const link = btn(
+            tree,
+            i.label || obj?.label || (i.children ? 'Группа' : 'Область'),
+            () => {
+              const box = [...p.querySelectorAll('[data-slot]')].find(
+                (x) => x.dataset.slot === i.id,
+              )
+              box?.scrollIntoView({ block: 'center' })
+              box?.focus({ preventScroll: true })
+            },
+            'small',
+          )
+          link.style.marginLeft = level * 10 + 'px'
+          context(link, (point) => itemMenu(d, link, owner, v, i, obj, point))
+          for (const child of i.children ?? []) visit(child, level + 1)
+        }
+        for (const child of v.root.children) visit(child, 0)
+      }
     }
   }
   if (owner.blocks && d.preview && d.editing) {
@@ -1171,28 +1209,19 @@ export function compose(d, p, owner, v) {
   }
   const content = div(p, 'content')
   theme(content, editable ? 'inherit' : v.theme)
-  if (!editable) {
-    content.style.zoom = d.scale ?? 1
-    if (d.editing && (d.preview || design))
-      select(
-        bar,
-        [['0', 'По ширине'], ...[180, 240, 320, 480, 768, 1200].map((x) => [x, x + ' px'])],
-        d.previewWidth ?? 0,
-        (x) => {
-          d.previewWidth = +x
-          d.render()
-        },
-        'Ширина предпросмотра',
-      )
-    if (d.previewWidth && (design || (d.editing && d.preview)))
-      content.style.width = d.previewWidth + 'px'
-  }
-  if (design && v.layout !== 'spatial')
-    div(
-      content,
-      'muted',
-      'Для пространственного размещения выберите «Композиция» в меню вида коллекции.',
+  if (d.preview) {
+    select(
+      bar,
+      [['0', 'По ширине'], ...[180, 240, 320, 480, 768, 1200].map((x) => [x, x + ' px'])],
+      d.previewWidth ?? 0,
+      (x) => {
+        d.previewWidth = +x
+        d.render()
+      },
+      'Ширина предпросмотра',
     )
+    if (d.previewWidth) content.style.width = d.previewWidth + 'px'
+  }
   const rank = (b) => ({ identification: 0, tags: 1 })[b.kind] ?? 2
   const dataItems = owner.blocks
     ? [...owner.blocks].sort((a, b) => rank(a) - rank(b))
@@ -1210,14 +1239,70 @@ export function compose(d, p, owner, v) {
     )
     div(content, 'eyebrow', 'Пример · ' + nameOf(sample))
     renderTree(ctx, content, sample, project(transient, sample), false, false, null, 'read')
-  } else renderTree(d, content, owner, dataView, design, editable)
+  } else {
+    renderTree(d, content, owner, dataView, design, editable)
+    if (d.mode === 'viewer' && d.unplaced) {
+      const placed = new Set(
+        [...content.querySelectorAll('[data-block-id]')].map((x) => x.dataset.blockId),
+      )
+      const rest = owner.blocks.filter((x) => !placed.has(x.id))
+      const section = div(content, 'unplaced')
+      el(section, 'h3', '', 'Неразмещённые блоки · ' + rest.length)
+      if (!d.readOnlyCard && !d.store.readOnly && !d.player) {
+        btn(
+          section,
+          '＋ Добавить блок',
+          () => {
+            d.setMode('editor')
+            d.footer.querySelector('.add')?.click()
+          },
+          'small',
+        )
+        if (rest.length)
+          btn(
+            section,
+            'Разместить в виде…',
+            () => {
+              d.setMode('design')
+              const choose = d.footer.querySelector('.add')
+              if (!choose) return
+              pickItem(
+                d.store,
+                choose,
+                'block',
+                rest.map((x) => ({ id: x.id, name: x.label })),
+                {
+                  title: 'Разместить блок в виде',
+                  pick: (id) => {
+                    const visual = d.model.views.find((x) => x.id === d.view)
+                    ensure(visual, 'Сначала выберите вид')
+                    d.layout(() => visual.root.children.push(slot(id)))
+                  },
+                },
+              )
+            },
+            'small',
+          )
+      }
+      for (const b of rest)
+        renderBlock(
+          d,
+          div(section, 'card'),
+          b,
+          { ...slot(b.id), id: 'rest-' + b.id },
+          false,
+          'read',
+        )
+      content.prepend(section)
+    }
+  }
   if (!d.preview && d.editing) {
     if (owner.fields && d.store.get('definitions', owner.defId)) {
       btn(content, 'Изменить общее определение…', (_, a) => editDefinition(d, a, owner.defId))
       if (!design) return
     }
 
-    const tail = div(content, 'line wrap tail')
+    const tail = d.footer
     btn(
       tail,
       owner.blocks
@@ -1230,12 +1315,5 @@ export function compose(d, p, owner, v) {
       (_, a) => addMenu(d, a, owner, v),
       'add',
     )
-    if (design) return
-    if (owner.blocks) btn(tail, '＋ Событие', () => d.edit(() => appendEvent(owner, v)), 'small')
-    if (owner.blocks && !owner.blocks.some((b) => b.kind === 'motive'))
-      for (const kind of ['motive']) {
-        const t = d.store.values('templates').find((t) => t.native && t.schema.kind === kind)
-        if (t) btn(tail, '＋ ' + t.name, () => d.edit(() => add(owner, instantiate(t), v)), 'small')
-      }
   }
 }

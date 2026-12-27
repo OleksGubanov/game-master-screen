@@ -129,7 +129,14 @@ export function chip(d, p, r, field, index, editable) {
       [
         ['Переход'],
         n && ['Открыть', () => open()],
-        n && ['Открыть в соседнем доке', () => open(d.other)],
+        ...(n
+          ? d.peers.map((peer) => [
+              d.peers.length === 1
+                ? 'Открыть в соседнем доке'
+                : 'Открыть · ' + (peer.caption ?? peer.id),
+              () => open(peer),
+            ])
+          : []),
         n && [
           'Открыть в виде…',
           () =>
