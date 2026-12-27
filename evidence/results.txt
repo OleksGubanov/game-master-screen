@@ -1,30 +1,42 @@
-Ubuntu 24.04 x64 · Node 22.22.0 · Electron 45.8.2
-https://github.com/OleksGubanov/game-master-screen/actions/runs/52162265640/job/161297723984
-GMS Unified 26.1.0 fcb0452de03f12e05bf0d5d3c35ac6b758b3607a dependencies 56
-ok 39 - U04 Selective travel preserves newer independent facts and refuses conflicting edits
-ok 40 - U03 A repeated definition cannot select the first meter by accident
-ok 41 - U05 U08 Safe missing target, old formats staged, malformed imports rejected without mutation
-ok 42 - U08 Refused write retains previous record, queued versions drain before replacement
-ok 43 - P01 P02 P03 P08 black before show, projection strips IDs and extra fields, waits for captured frame
-ok 44 - P09 P10 revoked asynchronous result and old messages cannot reappear
-ok 45 - P10 P11 superseded screen copy and duplicate ACK ignored after emergency
-ok 46 - P09 freeze cannot preserve revoked projection
-ok 47 - P04 failed capture cannot confirm an image
-ok 48 - P12 exclude primary, mirrored and overlapping screens including negative coordinates
-ok 49 - P04 P09 invalid renderer and timeout fail closed
-ok 50 - P08 malformed messages cannot bring file URLs or hidden layer metadata across the boundary
-# tests 50
-# pass 50
+GMS Unified 26.2.0 · Windows x64 Portable
+Сборка 38b7475bb69255f1f2305c78006725669105c5c0 · выбранные строки журналов CI.
+
+Ubuntu 24.04 x64 · Node.js 22.22.0 · Electron 45.8.2 · сборка из Git
+https://github.com/OleksGubanov/game-master-screen/actions/runs/52176259810/job/161342883974
+ok 44 - Independent copies keep resource bindings; object deletion is spatially atomic and undoable
+ok 45 - Scenario preserves node links in a copy and cannot delete the last scene
+ok 46 - Undo in the card editor cannot leave a new map party pointing to a missing object
+ok 48 - P09 P10 revoked asynchronous result and old messages cannot reappear
+ok 50 - P09 freeze cannot preserve revoked projection
+ok 52 - P12 prefer an extended display, allow negative origins, overlaps and manual placement
+ok 54 - P08 malformed messages cannot bring file URLs or hidden layer metadata across the boundary
+ok 55 - Visible edits coalesce, restrictive edits clear a pending image without dropping camera or session
+ok 56 - P12 resize requests a fresh projection without resetting the active session
+# pass 56
 # fail 0
-# cancelled 0
-# skipped 0
-ok 56 - P04 single-command algorithm override never mutates workspace strategy
-# tests 74
 # pass 74
 # fail 0
-# cancelled 0
+Windows x64 38b7475bb69255f1f2305c78006725669105c5c0 85 entries verified artifacts/GMS-Unified-26.2.0-Windows-x64.zip e95ea81a2c866a103f965ef316cefa6147117428fdb79069e069ebdf4f627cd4
+
+Windows Server 2025 · GMS-Portable.cmd --ci · сверка поставляемого ZIP и два запуска EXE
+https://github.com/OleksGubanov/game-master-screen/actions/runs/52176487412/job/161343626226
+GMS Unified 26.2.0 - Windows x64 Portable
+GMS Unified 26.2.0 38b7475bb69255f1f2305c78006725669105c5c0 dependencies 56
+Windows x64 38b7475bb69255f1f2305c78006725669105c5c0 85 entries verified artifacts/GMS-Unified-26.2.0-Windows-x64.zip e95ea81a2c866a103f965ef316cefa6147117428fdb79069e069ebdf4f627cd4
+Verified 26.2.0 from 38b7475bb69255f1f2305c78006725669105c5c0
+U15 Windows runner, F11, Esc, window controls, same player window, pass 1
+U15 Windows runner, packaged EXE, profile, persisted text, black test window, pass 1
+U15 Windows runner, F11, Esc, window controls, same player window, pass 2
+U15 Windows runner, packaged EXE, profile, persisted text, black test window, pass 2
+
+Ubuntu 24.04 x64 · eb66f99 · расширенные тесты игры
+https://github.com/OleksGubanov/game-master-screen/actions/runs/52176894149/job/161344944749
+# pass 56
+# fail 0
 # skipped 0
-GMS Unified 26.1.0 fcb0452de03f12e05bf0d5d3c35ac6b758b3607a dependencies 56
+# pass 74
+# fail 0
+# skipped 0
 U01 Clean profile, five visible areas
 U02 Text selection creates reference and opens same card
 U03 Map ↔ Cards ↔ Scenario, single linked resource
@@ -41,13 +53,22 @@ U12 Revoked pending frame and frozen snapshot, denied after regrant
 U11 Actual IPC whitelist, selected card name and public paragraph, private metadata excluded
 U13 Crash, close, black reconnect; switching project
 U13 Crash, close, black reconnect, replacing project disconnects and clears all editors
-Windows x64 fcb0452de03f12e05bf0d5d3c35ac6b758b3607a 85 entries verified artifacts/GMS-Unified-26.1.0-Windows-x64.zip 8c6370b6b75a25c35b60bcf110aee0cc25f3c45f8b0b0c212ee5b113d9f8830a
-GMS-Unified-26.1.0-Windows-x64.zip: OK
-build.json: OK
+G01 Duplicate, select view, return to editor, delete, original still present
+G01 Library creation, edited draft, close and reopen dock, apply
+G02 Scenario link creation, node properties, duplication and removal
+G03 File chooser to map, preview, automatic display placement and live pixels
+G04 Two virtual displays, windowed mode, manual position, resize, metrics change. Native fullscreen: false
+G05 Allowed name, live property edit, freeze + field removal, safe resume
+G05 Placement, protected first reveal, hide/show, intermediate and final drag pixels
+G06 Fog brush, undo/redo, public mark, rapid edits, map change, reading, close/reopen while live
+G04 Simulated removal of another display and of the selected display
+G07 Switch image and map, emergency shortcut, recovery, save, new process offline
 
-Windows Server 2025 x64 · Node 22.22.0 · Electron 45.8.2
-https://github.com/OleksGubanov/game-master-screen/actions/runs/52162265640/job/161297723626
-GMS Unified 26.1.0 fcb0452de03f12e05bf0d5d3c35ac6b758b3607a dependencies 56
-Windows x64 fcb0452de03f12e05bf0d5d3c35ac6b758b3607a 85 entries verified artifacts/GMS-Unified-26.1.0-Windows-x64.zip 8c6370b6b75a25c35b60bcf110aee0cc25f3c45f8b0b0c212ee5b113d9f8830a
+Windows Server 2025 · eb66f99 · повторная проверка окон и хранения данных
+https://github.com/OleksGubanov/game-master-screen/actions/runs/52176894149/job/161344945077
+U15 Windows runner, F11, Esc, window controls, same player window, pass 1
 U15 Windows runner, packaged EXE, profile, persisted text, black test window, pass 1
+U15 Windows runner, F11, Esc, window controls, same player window, pass 2
 U15 Windows runner, packaged EXE, profile, persisted text, black test window, pass 2
+
+Физический монитор, кабель и аппаратный DPI в CI отсутствуют. Маршрут владельца приведён в docs/WINDOWS.md.
