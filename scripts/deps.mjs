@@ -1,5 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, mkdirSync, existsSync, copyFileSync } from 'node:fs'
+import {
+  readFileSync,
+  mkdirSync,
+  existsSync,
+  copyFileSync,
+  symlinkSync,
+  realpathSync,
+} from 'node:fs'
 import { resolve } from 'node:path'
 import pins from '../contracts/pins.json' with { type: 'json' }
 // Separate detached checkouts. Never reset or overwrite another working tree.
@@ -36,9 +43,9 @@ for (const [key, { repo, sha, version }] of Object.entries(pins)) {
 
 // Map's public entry expects a sibling checkout of Cards. Link the exact
 // same physical module in the test fixture, including on Windows.
-import {symlinkSync, realpathSync} from 'node:fs'
-const sharedCore=resolve('.deps/cards')
-const mapCore=resolve('.deps/map/.deps/cards')
-mkdirSync(resolve('.deps/map/.deps'),{recursive:true})
-if(!existsSync(mapCore))symlinkSync(sharedCore,mapCore,'junction')
-if(realpathSync(mapCore)!==realpathSync(sharedCore))throw Error('Map must use the same Cards checkout')
+const sharedCore = resolve('.deps/cards')
+const mapCore = resolve('.deps/map/.deps/cards')
+mkdirSync(resolve('.deps/map/.deps'), { recursive: true })
+if (!existsSync(mapCore)) symlinkSync(sharedCore, mapCore, 'junction')
+if (realpathSync(mapCore) !== realpathSync(sharedCore))
+  throw Error('Map must use the same Cards checkout')

@@ -1,43 +1,269 @@
 @import '@fontsource-variable/golos-text/wght.css';
 @import '@fontsource-variable/lora/wght.css';
 @import '@fontsource-variable/lora/wght-italic.css';
-body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#e4e4eb;color:#29283e;font:14px/1.45 'Golos Text Variable',sans-serif}
-body>[hidden],#notice[hidden],#actions [hidden]{display:none}
-#top,.host-head,#notice,.host-catalog{box-sizing:border-box}
-#top{background:#25253c;color:#fdfdff;display:flex;align-items:center;gap:14px;height:58px;flex:none;padding:0 20px 0 23px;position:relative;z-index:10}
-.brand,#actions,#actions button,.host-head,.host-head button,.host-catalog button,#notice,#notice button{display:flex;align-items:center;gap:9px}
-.brand{font-size:17px;font-weight:600;letter-spacing:-.45px}
-.crumb{color:#e2deef;padding-left:17px;margin-left:5px;border-left:1px solid #ffffff32}
-.demo{color:#d4c9ff;background:#ffffff12;border:1px solid #cabbfe2b;font-size:11px;border-radius:5px;padding:2px 7px}
-#actions{margin-left:auto;gap:6px}
-#actions button,.host-head button,.host-catalog button,#notice button{border:0;color:inherit;cursor:pointer;background:transparent;border-radius:6px;min-height:34px;padding:6px 9px;font:500 13px 'Golos Text Variable',sans-serif}
-#actions button:hover,#notice button:hover{background:#ffffff1a}
-#actions .save-state{color:#c6c5da;font-weight:400;margin-right:10px}
-#actions .save-state[data-state=ok] svg{color:#98dbbf}
-#actions .save-state[data-state=error]{color:#ffbd9c}
-#actions .open-menu,#actions .split{border:1px solid #ffffff2c;padding-inline:12px}
-#actions .open-menu{margin-left:4px;background:#ffffff0e}
-#actions .project-menu{position:absolute;right:14px;top:calc(100% - 3px);padding:8px;border:1px solid #dfdfec;border-radius:10px;box-shadow:0 12px 30px #13132524;background:white;color:#32304b;max-height:calc(100dvh - 85px);overflow:auto}
-#actions .project-menu button{width:100%;font-weight:400}
-#actions .project-menu button:hover,.host-head button:hover,.host-catalog button:hover{background:#f2f0fc}
-.project-menu hr{border:0;border-top:1px solid #e7e6ef}
-.project-menu small{display:block;color:#6e6d87;padding:9px}
-#layout{flex:1;min-height:0}
-#layout [data-sd-theme=light]{--sd-background:#e6e5ee;--sd-area-background:#fff;--sd-border-color:#d4d3e0;--sd-notch:#e6e5ee;--sd-text-color:#54536c;--sd-active-color:#5d46a3;--sd-active-bg:#d8d2ee;--sd-font-family:'Golos Text Variable',sans-serif}
-.sc-illustrated{background:#f4f1fa url('./coast.svg') right bottom / auto 100% no-repeat}
-.sc-illustrated .sc-heading-wrap{background:linear-gradient(90deg,#f4f1fa 25%,transparent 64%)}
-.host-dialog{background:#fff;border:1px solid #dad8e4;border-radius:14px;box-shadow:0 24px 80px #15153640;color:inherit;padding:0;width:min(560px,90vw);max-height:90dvh;overflow:auto}
-.host-head{padding:10px 14px 10px 20px;border-bottom:1px solid #e5e3ef;font-size:16px;font-weight:600;justify-content:space-between}
-.host-dialog::backdrop{background:#17152c66}
-.fixture,.card-note{padding:12px 20px}
-.fixture img{max-width:100%;background:#f4f1fa}
-.fixture pre{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.55 'Lora Variable',serif}
-.card-surface{height:min(610px,69dvh);background:#f4f4f8;font:14px/1.4 'Golos Text Variable',sans-serif}
-.card-note{font-size:13px;color:#575970}
-.card-note.danger{color:#a1333f}
-#notice{position:fixed;z-index:35;bottom:24px;left:50%;width:max-content;max-width:90vw;transform:translateX(-50%);background:#4d3446;color:#fff;padding:8px 14px 8px 20px;border-radius:8px;box-shadow:0 8px 18px #14142722}
-.scenario-slot{height:100%;width:100%;min-height:0;min-width:0}
-.host-catalog{padding:20px;font:14px/1.55 'Golos Text Variable',sans-serif;overflow:auto;height:100%}
-.host-catalog button{width:100%;padding:12px}
-@media(max-width:790px){.crumb,.demo,#actions .save-state span{display:none}#top{padding:0 10px;height:50px;gap:4px}#actions .save-state{margin:0}#actions{gap:2px}}
-@media(max-width:590px){.brand span,#actions .split{font-size:0}#actions .split{gap:0}#actions .open-menu{padding-inline:8px}}
+body {
+  margin: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #e4e4eb;
+  color: #29283e;
+  font:
+    14px/1.45 'Golos Text Variable',
+    sans-serif;
+}
+body > [hidden],
+#notice[hidden],
+#actions [hidden] {
+  display: none;
+}
+#top,
+.host-head,
+#notice,
+.host-catalog {
+  box-sizing: border-box;
+}
+#top {
+  background: #25253c;
+  color: #fdfdff;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 58px;
+  flex: none;
+  padding: 0 20px 0 23px;
+  position: relative;
+  z-index: 10;
+}
+.brand,
+#actions,
+#actions button,
+.host-head,
+.host-head button,
+.host-catalog button,
+#notice,
+#notice button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.brand {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.45px;
+}
+.crumb {
+  color: #e2deef;
+  padding-left: 17px;
+  margin-left: 5px;
+  border-left: 1px solid #ffffff32;
+}
+.demo {
+  color: #d4c9ff;
+  background: #ffffff12;
+  border: 1px solid #cabbfe2b;
+  font-size: 11px;
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+#actions {
+  margin-left: auto;
+  gap: 6px;
+}
+#actions button,
+.host-head button,
+.host-catalog button,
+#notice button {
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border-radius: 6px;
+  min-height: 34px;
+  padding: 6px 9px;
+  font:
+    500 13px 'Golos Text Variable',
+    sans-serif;
+}
+#actions button:hover,
+#notice button:hover {
+  background: #ffffff1a;
+}
+#actions .save-state {
+  color: #c6c5da;
+  font-weight: 400;
+  margin-right: 10px;
+}
+#actions .save-state[data-state='ok'] svg {
+  color: #98dbbf;
+}
+#actions .save-state[data-state='error'] {
+  color: #ffbd9c;
+}
+#actions .open-menu,
+#actions .split {
+  border: 1px solid #ffffff2c;
+  padding-inline: 12px;
+}
+#actions .open-menu {
+  margin-left: 4px;
+  background: #ffffff0e;
+}
+#actions .project-menu {
+  position: absolute;
+  right: 14px;
+  top: calc(100% - 3px);
+  padding: 8px;
+  border: 1px solid #dfdfec;
+  border-radius: 10px;
+  box-shadow: 0 12px 30px #13132524;
+  background: white;
+  color: #32304b;
+  max-height: calc(100dvh - 85px);
+  overflow: auto;
+}
+#actions .project-menu button {
+  width: 100%;
+  font-weight: 400;
+}
+#actions .project-menu button:hover,
+.host-head button:hover,
+.host-catalog button:hover {
+  background: #f2f0fc;
+}
+.project-menu hr {
+  border: 0;
+  border-top: 1px solid #e7e6ef;
+}
+.project-menu small {
+  display: block;
+  color: #6e6d87;
+  padding: 9px;
+}
+#layout {
+  flex: 1;
+  min-height: 0;
+}
+#layout [data-sd-theme='light'] {
+  --sd-background: #e6e5ee;
+  --sd-area-background: #fff;
+  --sd-border-color: #d4d3e0;
+  --sd-notch: #e6e5ee;
+  --sd-text-color: #54536c;
+  --sd-active-color: #5d46a3;
+  --sd-active-bg: #d8d2ee;
+  --sd-font-family: 'Golos Text Variable', sans-serif;
+}
+.sc-illustrated {
+  background: #f4f1fa url('./coast.svg') right bottom / auto 100% no-repeat;
+}
+.sc-illustrated .sc-heading-wrap {
+  background: linear-gradient(90deg, #f4f1fa 25%, transparent 64%);
+}
+.host-dialog {
+  background: #fff;
+  border: 1px solid #dad8e4;
+  border-radius: 14px;
+  box-shadow: 0 24px 80px #15153640;
+  color: inherit;
+  padding: 0;
+  width: min(560px, 90vw);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.host-head {
+  padding: 10px 14px 10px 20px;
+  border-bottom: 1px solid #e5e3ef;
+  font-size: 16px;
+  font-weight: 600;
+  justify-content: space-between;
+}
+.host-dialog::backdrop {
+  background: #17152c66;
+}
+.fixture,
+.card-note {
+  padding: 12px 20px;
+}
+.fixture img {
+  max-width: 100%;
+  background: #f4f1fa;
+}
+.fixture pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    16px/1.55 'Lora Variable',
+    serif;
+}
+.card-surface {
+  height: min(610px, 69dvh);
+  background: #f4f4f8;
+  font:
+    14px/1.4 'Golos Text Variable',
+    sans-serif;
+}
+.card-note {
+  font-size: 13px;
+  color: #575970;
+}
+.card-note.danger {
+  color: #a1333f;
+}
+#notice {
+  position: fixed;
+  z-index: 35;
+  bottom: 24px;
+  left: 50%;
+  width: max-content;
+  max-width: 90vw;
+  transform: translateX(-50%);
+  background: #4d3446;
+  color: #fff;
+  padding: 8px 14px 8px 20px;
+  border-radius: 8px;
+  box-shadow: 0 8px 18px #14142722;
+}
+.host-catalog {
+  padding: 20px;
+  font:
+    14px/1.55 'Golos Text Variable',
+    sans-serif;
+  overflow: auto;
+  height: 100%;
+}
+.host-catalog button {
+  width: 100%;
+  padding: 12px;
+}
+@media (max-width: 790px) {
+  .crumb,
+  .demo,
+  #actions .save-state span {
+    display: none;
+  }
+  #top {
+    padding: 0 10px;
+    height: 50px;
+    gap: 4px;
+  }
+  #actions .save-state {
+    margin: 0;
+  }
+  #actions {
+    gap: 2px;
+  }
+}
+@media (max-width: 590px) {
+  .brand span,
+  #actions .split {
+    font-size: 0;
+  }
+  #actions .split {
+    gap: 0;
+  }
+  #actions .open-menu {
+    padding-inline: 8px;
+  }
+}

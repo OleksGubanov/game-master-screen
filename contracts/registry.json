@@ -1,0 +1,82 @@
+{
+  "gms.scenario.workspace": {
+    "version": 1,
+    "provider": "gms.scenario",
+    "consumers": ["demo.host"],
+    "symbol": "mountScenario",
+    "source": "modules/scenario/src/index.mjs",
+    "contract": "docs/API.md",
+    "invariant": "Each GM instance owns a separate context, no mutation on open or disposal.",
+    "test": "tests/workspace.spec.mjs"
+  },
+  "scenario.canvas": {
+    "version": 1,
+    "provider": "gms.scenario",
+    "consumers": ["demo.host", "integration.map"],
+    "symbol": "scenarioWorld",
+    "source": "modules/scenario/src/world.mjs",
+    "contract": "docs/API.md",
+    "invariant": "Shared Store, checked writes, one atomic creation, confirm before destructive actions and fail closed on stale edits.",
+    "test": "modules/scenario/tests/world.test.mjs"
+  },
+  "scenario.public.text": {
+    "version": 1,
+    "provider": "gms.scenario",
+    "consumers": ["demo.preview"],
+    "symbol": "project",
+    "source": "modules/scenario/src/world.mjs",
+    "contract": "docs/API.md",
+    "invariant": "Deny by default. Only explicitly shared text, no referenced objects or metadata.",
+    "test": "modules/scenario/tests/world.test.mjs"
+  },
+  "cards.core": {
+    "version": "26.6.0",
+    "provider": "gms.object-cards",
+    "consumers": ["gms.scenario", "demo.host", "integration.map"],
+    "symbol": "Store",
+    "source": ".deps/cards/core.mjs",
+    "contract": ".deps/cards/docs/WORKSPACE_CONTRACTS.md",
+    "invariant": "transact, permit, subscriptions after commit, one authoritative store.",
+    "test": "tests/map.test.mjs"
+  },
+  "cards.workspace": {
+    "version": "26.6.0",
+    "provider": "gms.object-cards",
+    "consumers": ["demo.host"],
+    "symbol": "spatialContents",
+    "source": ".deps/cards/src/workspace.mjs",
+    "contract": ".deps/cards/docs/WORKSPACE_CONTRACTS.md",
+    "invariant": "GM only, respect canClose before disposal.",
+    "test": "tests/workspace.spec.mjs"
+  },
+  "spatialdock.layout": {
+    "version": "26.8.4",
+    "provider": "spatialdock",
+    "consumers": ["demo.host"],
+    "symbol": "DockRenderer",
+    "source": ".deps/dock/dist/renderer/index.js",
+    "contract": ".deps/dock/docs/API.md",
+    "invariant": "Layout v2 checked before replacement, dedicated history, no external windows.",
+    "test": "tests/project.test.mjs"
+  },
+  "scenario.resources": {
+    "version": 1,
+    "provider": "host.resources",
+    "consumers": ["gms.scenario"],
+    "symbol": "resolve",
+    "source": "modules/scenario/src/world.mjs",
+    "contract": "docs/API.md",
+    "invariant": "Only authorized resources by stable kind and ID. Unknown targets remain unresolved.",
+    "test": "tests/map.test.mjs"
+  },
+  "scenario.navigate": {
+    "version": 1,
+    "provider": "host.navigation",
+    "consumers": ["gms.scenario"],
+    "symbol": "navigate",
+    "source": "modules/scenario/src/world.mjs",
+    "contract": "docs/API.md",
+    "invariant": "Explicit action after resolving current target. No implicit playback or public output.",
+    "test": "tests/workspace.spec.mjs"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "gms.scenario": [
+    "cards.core",
+    "scenario.navigate",
+    "scenario.resources"
+  ],
+  "demo.host": [
+    "cards.core",
+    "cards.workspace",
+    "gms.scenario.workspace",
+    "scenario.canvas",
+    "spatialdock.layout"
+  ],
+  "integration.map": [
+    "cards.core",
+    "scenario.canvas"
+  ],
+  "demo.preview": [
+    "scenario.public.text"
+  ]
+}

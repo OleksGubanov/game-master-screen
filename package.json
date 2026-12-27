@@ -13,7 +13,9 @@
     "demo": "npm run build && node scripts/serve.mjs",
     "test": "node --test modules/scenario/tests/*.test.mjs tests/*.test.mjs",
     "test:browser": "playwright test",
-    "verify": "npm test && npm run build && npm run test:browser"
+    "verify": "npm run test:contracts && npm test && npm run build && npm run test:browser",
+    "test:contracts": "node scripts/contracts.mjs",
+    "start": "node scripts/serve.mjs"
   },
   "dependencies": {
     "@fontsource-variable/golos-text": "6.0.0",

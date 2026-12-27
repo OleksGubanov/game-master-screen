@@ -19,7 +19,9 @@
 | feature/nexus-kit 2afb924ac14af7cc63b978c6c37ded87c99ec337 | src/references.mjs (resolve, plain, normalize), src/store.mjs, core.test.mjs | **reject** старый Store и вывод fallback для исчезнувшего узла. **adapt** разграничение вхождения и цели, MIME перетаскивания. |
 | archive/nexus-design-2026-12-27 60a03c1832f52d2bea2bd94809803f8cba8e86a3 | git diff с архивом 0.4.1 меняет только docs/nexus/ARCHITECTURE.md | **reject** как отдельную реализацию. |
 
-Архивы Foundation, Consolidation, SpatialDock-эксперимент и Map указывают GPL-3.0-only. LICENSE взята из Map. В пакетах Object Cards, Nexus Kit и отдельном SpatialDock нет собственной лицензии в корне, они private. Использование здесь ограничено разработкой для владельца, права внешнего распространения требуют уточнения. Tiptap и ProseMirror под MIT, Lucide под ISC и MIT. Версии и лицензии npm фиксируются lock-файлом.
+Архивы Foundation, Consolidation, SpatialDock-эксперимент и Map указывают GPL-3.0-only. LICENSE взята из Map. В пакетах Object Cards, Nexus Kit и отдельном SpatialDock нет собственной лицензии в корне, они private. Использование здесь ограничено разработкой для владельца, права внешнего распространения требуют уточнения. Tiptap и ProseMirror под MIT, Lucide под ISC и MIT. Шрифты Golos Text и Lora используют SIL OFL. Версии npm фиксируются lock-файлом. Тексты лицензий включены в HTML и NOTICES.txt.
+
+При повторной сверке feature/map-workspace обновилась до f252ec310c14d8e3aec0107cb6b5e16ce189f360. В modules/map/src/index.mjs появился публичный вход. Версии Object Cards и SpatialDock в contracts/pins.json совпали. Взяли этот SHA для проверки через project, state, move, tokens, openStore без зависимости редактора от пакета Map. Встроенная политика openStore запрещает прямое удаление узла. Для отмены последнего неизменённого создания задействована штатная отмена Store с проверкой транзакции. Если состояние уже изменилось и политика запрещает необходимое удаление, команда отклоняется целиком. В демо сохранены подстановки ресурсов.
 
 ## Маршрут
 
