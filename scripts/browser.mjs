@@ -239,9 +239,11 @@ try {
   for (const [i, k] of ['Перо', 'Линия', 'Рамка', 'Эллипс', 'Текст'].entries()) {
     if (k === 'Текст') await change('Заметка', 'Секретный вход')
     await click(k, page.locator('.mw-tools'))
+    if (k === 'Перо') await change('Диаметр пера, м', '0.9')
     await stroke(0.32, 0.32 + i * 0.06, 0.57, 0.52 + i * 0.05)
   }
   assert.equal((await map()).marks.length, 5)
+  assert.equal((await map()).marks.find((mark) => mark.kind === 'brush').diameter, 0.9)
   assert.equal(await evaluate(() => probe.store.journal.length), history + 5)
   await click('В токен')
   assert.equal((await map()).marks.length, 4)
@@ -321,6 +323,7 @@ try {
   const file = await downloading
   const archive = JSON.parse(await readFile(await file.path(), 'utf8'))
   assert.equal(archive.format, 2)
+  assert.ok(JSON.stringify(archive).includes('"diameter":0.9'))
   await click('Закрыть', page.locator('#files'))
   await sync()
   const result = await evaluate(async () => {

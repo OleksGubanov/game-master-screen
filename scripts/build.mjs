@@ -37,7 +37,12 @@ const css = await Promise.all(
   ].map(read),
 )
 const notices = await Promise.all(
-  ['LICENSE', 'node_modules/lucide/LICENSE', 'node_modules/zod/LICENSE'].map(read),
+  [
+    'LICENSE',
+    'node_modules/lucide/LICENSE',
+    'node_modules/zod/LICENSE',
+    'node_modules/perfect-freehand/LICENSE',
+  ].map(read),
 )
 const template = (await read(root + 'demo/index.html')).replace(
   '</body>',

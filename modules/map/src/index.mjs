@@ -51,6 +51,7 @@ export class MapDock {
       cameras: {},
       brush: 1.5,
       ink: '#ffce77',
+      inkDiameter: 0.35,
       mode: 'set',
       form: 'brush',
       height: 4,

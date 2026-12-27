@@ -424,6 +424,19 @@ function draw(d, p) {
     v.ink = x
     d.save()
   })
+  if (v.tool === 'brush') {
+    input(
+      p,
+      'Диаметр пера, м',
+      v.inkDiameter,
+      (value) => {
+        v.inkDiameter = value
+        d.save()
+      },
+      0.05,
+      8,
+    )
+  }
   input(p, 'Заметка', v.note || '', (x) => {
     v.note = x
     d.save()

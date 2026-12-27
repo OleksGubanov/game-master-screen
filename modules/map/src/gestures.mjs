@@ -1,3 +1,4 @@
+import { inkContains } from './ink.mjs'
 import { address, object, create, tokens, uid, ensure } from './world.mjs'
 import { zoom, snap, move, edit, gateAt, distance } from './space.mjs'
 import { radius } from './render.mjs'
@@ -95,6 +96,7 @@ export function bind(d) {
           .find((a) => {
             if (!m.layers.some((l) => l.show && l.id === a.layer)) return false
             if (['rect', 'ellipse'].includes(a.kind)) return inside(a, p)
+            if (a.kind === 'brush' && a.diameter && inkContains(a, p)) return true
             return a.points.some(
               (q, i) => segment(p, q, a.points[i - 1] || q) * t.k < (a.kind === 'text' ? 35 : 10),
             )
@@ -189,9 +191,12 @@ export function bind(d) {
         begin('stroke')
         const fog = ['reveal', 'cover'].includes(tool)
         const kind = fog ? 'brush' : tool === 'height' ? v.form : tool
+        const ink = tool === 'brush'
+        if (ink && e.pointerType === 'pen') p.pressure = e.pressure
         d.stroke = {
           kind,
           points: [p, p],
+          ...(ink ? { diameter: v.inkDiameter } : {}),
           color: fog ? (tool === 'cover' ? '#505b80' : '#7ef0cb') : v.ink,
           radius: fog || tool === 'height' ? v.brush : 0,
         }
@@ -219,9 +224,13 @@ export function bind(d) {
         q = snap(drag.m.grid, { x: a.x + dx, y: a.y + dy })
       d.drag = { ids: drag.ids, dx: q.x - a.x, dy: q.y - a.y, q }
     } else if (drag.type === 'annotation') {
-      d.stroke = { ...drag.mark, points: drag.mark.points.map((a) => ({ x: a.x + dx, y: a.y + dy })) }
+      d.stroke = {
+        ...drag.mark,
+        points: drag.mark.points.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })),
+      }
     } else if (drag.type === 'measure') d.measure = [drag.p, p]
     else if (drag.type === 'stroke') {
+      if (d.stroke.diameter && e.pointerType === 'pen' && e.pressure > 0) p.pressure = e.pressure
       const ps = d.stroke.points
       if (d.stroke.kind === 'brush' && ps.length < 30000 && distance(ps.at(-1), p) * drag.k >= 2)
         ps.push(p)
@@ -271,6 +280,7 @@ export function bind(d) {
             )
           else {
             const a = { id: uid(), layer: v.layer, kind, points, color: v.ink, public: false, text: '' }
+            if (stroke.diameter) a.diameter = stroke.diameter
             d.mark = a.id
             edit(d.s, m.id, 'draw', (map) => map.marks.push(a), m)
           }

@@ -1,3 +1,4 @@
+import { inkOutline } from './ink.mjs'
 import { state, tokens } from './world.mjs'
 import { lattice, transform, distance } from './space.mjs'
 import { cell, index, raster, illumination, sources, visible } from './terrain.mjs'
@@ -134,6 +135,16 @@ function path(g, kind, ps) {
     for (const p of ps) g.lineTo(p.x, p.y)
   }
 }
+function drawInk(g, mark, live) {
+  const outline = inkOutline(mark, live)
+  if (!outline.length) return
+  g.beginPath()
+  g.moveTo(...outline[0])
+  for (let i = 1; i < outline.length; i++) g.lineTo(...outline[i])
+  g.closePath()
+  g.fillStyle = mark.color
+  g.fill()
+}
 function drawMark(g, a, t, selected) {
   const p = a.points[0]
   g.save()
@@ -145,6 +156,8 @@ function drawMark(g, a, t, selected) {
     g.shadowColor = '#000'
     g.shadowBlur = 4
     g.fillText(a.text, p.x, p.y)
+  } else if (a.diameter && a.kind === 'brush') {
+    drawInk(g, a, false)
   } else {
     path(g, a.kind, a.points)
     g.stroke()
@@ -328,12 +341,13 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0) {
       const st = ui.stroke
       g.save()
       world()
-      path(g, st.kind, st.points)
+      if (st.diameter && st.kind === 'brush') drawInk(g, st, true)
+      else path(g, st.kind, st.points)
       g.strokeStyle = st.color || '#ffbd65'
       g.globalAlpha = 0.78
       g.lineCap = g.lineJoin = 'round'
       g.lineWidth = st.kind === 'brush' && st.radius ? st.radius * 2 : 2 / t.k
-      g.stroke()
+      if (!st.diameter || st.kind !== 'brush') g.stroke()
       g.restore()
     }
     if (ui.measure) {

@@ -41,7 +41,11 @@ const mark = z.object({
   id,
   layer: id,
   kind: z.enum(['brush', 'line', 'rect', 'ellipse', 'text']),
-  points: z.array(point).min(1).max(30000),
+  points: z
+    .array(point.extend({ pressure: z.number().min(0).max(1).optional() }))
+    .min(1)
+    .max(30000),
+  diameter: z.number().min(0.05).max(8).optional(),
   text: txt,
   color,
   public: bool,
@@ -123,6 +127,7 @@ const context = z.object({
   layer: id.optional(),
   brush: positive.optional(),
   ink: color.optional(),
+  inkDiameter: z.number().min(0.05).max(8).optional(),
   note: txt.optional(),
   height: num.optional(),
   mode: z.enum(['set', 'add', 'reset']).optional(),
