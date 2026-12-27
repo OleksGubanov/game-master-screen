@@ -1,0 +1,9 @@
+# Interaction atlas — 26.5.0
+
+Status: partial evidence only. Existing 30 screenshots grouped into 15 sheets (wide/narrow); new browser navigation blocked ERR_BLOCKED_BY_ADMINISTRATOR. No new interaction captures. Do not claim full acceptance.
+
+Sheets: Card (inline/read-only, missing blocks, links, images, quick PNG); Data (drafts, blocks, collections, references); Constructor (structure, bindings, nesting, DnD, shared views); Exporter (auto/manual, integer px, mm two decimals, DPI, editable mask, pan/zoom, presets); Journal (long/empty/filter); Nodes; Views; Definitions; Schema; Templates; Images; Presets; Tags; Hierarchy; Packs. Additional sheets required: full host, shared controls, single embedded dock. Each sheet must capture before/action/after, menus, errors, wide/narrow, keyboard and state persistence; index by SHA, viewport, scenario, finding and status.
+
+Master extensibility is a primary acceptance path: discover missing information from card, choose/create definition, add block, bind field in view, save and return; distinguish shared schema/view changes from local object values. Create reusable object template and independent instances. Create independent view and per-view export configuration. Extend semantic classification and supported cartridges. Verify Registry/API extension separately; no promise of arbitrary new field types or scripting without contract review.
+
+Priorities: host/public lifecycle and one-dock independence; shared menu/picker/zoom controls; data/definition/view extensibility; export canvas; catalogs/tags/packs; regression and performance. Preserve data, no automatic view selection, no duplicate models. See UX_SCREENING.md, DEMO_HOST_AUDIT.md, SINGLE_DOCK_ACCEPTANCE.md. Existing atlas images assembled locally, not uploaded by this commit. No implementation changes, no Pages deployment or main changes.
