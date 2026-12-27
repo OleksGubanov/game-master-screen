@@ -1,0 +1,106 @@
+name: Nexus Pages
+
+on:
+  push:
+    branches: [feature/nexus-kit]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gms-feature-lab-pages
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/feature/nexus-kit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm test
+      - run: npm run browser
+      - run: npm run build
+      - run: npm run test:pages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexus
+          path: dist/nexus/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexus
+          path: ${{ runner.temp }}/nexus
+      - name: Update only the Nexus directory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/feature/nexus-kit | cut -f1)" = "$GITHUB_SHA"
+          test ! -L nexus
+          test -s "$RUNNER_TEMP/nexus/index.html"
+          mkdir -p nexus
+          rsync -a --delete "$RUNNER_TEMP/nexus/" nexus/
+          git add -A -- nexus/
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Publish Nexus from $GITHUB_SHA"
+            git push origin HEAD:gh-pages
+          fi
+          # GITHUB_TOKEN pushes don't trigger branch-based Pages builds.
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq '.commit + ":" + .status' || true)" != "$(git rev-parse HEAD):built" ]]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          fi
+
+  check-live:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium --only-shell
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexus
+          path: dist/nexus
+      - name: Wait for Pages and test the live deployment
+        env:
+          NEXUS_URL: https://oleksgubanov.github.io/game-master-screen/nexus/
+        run: |
+          for attempt in {1..24}; do
+            if curl -fsSL --max-time 12 "$NEXUS_URL" | cmp -s - dist/nexus/index.html; then
+              npm run test:pages && exit 0
+            fi
+            sleep 20
+          done
+          exit 1

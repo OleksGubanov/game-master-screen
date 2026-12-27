@@ -1,5 +1,7 @@
+import { version, about, installEntry, enableOffline } from './src/deployment.mjs'
 import {
   Store,
+  seed,
   contextAdapter,
   contentRegistry,
   ensure,
@@ -391,9 +393,30 @@ function saveFile() {
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify(app.store.snapshot(), null, 2)], { type: 'application/json' }),
   )
-  a.download = 'nexus-0.2.0.json'
+  a.download = 'nexus-' + version + '.json'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
+async function replaceProject(data) {
+  document.body.inert = true
+  try {
+    await app.db.write(data, [])
+    for (const d of app.docks) sessionStorage.removeItem(d.key)
+    app.importing = true
+    location.reload()
+  } catch (error) {
+    document.body.inert = false
+    throw error
+  }
+}
+function resetDemo() {
+  if (
+    confirm(
+      'Заменить текущий проект, журнал и черновики исходными героями D&D и «Верескового мёда»? Это действие нельзя отменить. Для резервной копии выберите «Экспорт JSON».',
+    )
+  ) {
+    return replaceProject(check(seed()))
+  }
 }
 function importFile() {
   const input = el(null, 'input')
@@ -405,10 +428,7 @@ function importFile() {
       const data = check(Array.isArray(parsed?.nodes) ? migrate(parsed) : parsed)
       const store = new Store(data)
       if (confirm('Заменить проект и черновики? Узлов в файле — ' + store.values('nodes').length)) {
-        await app.db.write(data, [])
-        for (const d of app.docks) sessionStorage.removeItem(d.key)
-        app.importing = true
-        location.reload()
+        await replaceProject(data)
       }
     })
   input.click()
@@ -417,7 +437,7 @@ function topBar() {
   const top = $('#top')
   div(top, 'logo', '◈')
   el(top, 'strong', 'brand', 'Nexus')
-  div(top, 'muted version', '0.2.0')
+  div(top, 'muted version', version)
   const mobile = div(top, 'segment mobile')
   for (const [id, label] of [
     ['left', 'A'],
@@ -472,6 +492,8 @@ function topBar() {
     'Проект ···',
     (_, a) =>
       menu(a, [
+        ['Справка и сборка', () => about(a)],
+        installEntry(),
         ['Экспорт JSON', saveFile],
         ['Импорт JSON', importFile],
         [
@@ -483,6 +505,7 @@ function topBar() {
             $('main').dataset.show = 'right'
           },
         ],
+        ['Сбросить демоданные', () => attempt(resetDemo), 'danger'],
       ]),
     'project',
   )
@@ -495,6 +518,7 @@ async function start() {
   const store = (app.store = new Store(data, { journal }))
   if (fresh) await db.write(data, [])
   topBar()
+  enableOffline()
   const list = store.values('nodes')
   for (const [i, id] of ['left', 'right'].entries()) {
     const target = store.get('nodes', data.start?.[i]) ?? list[i] ?? list[0]
