@@ -1,3 +1,6 @@
+import { publishChanges } from './sheets.js'
+import { installCommands } from './functions.js'
+import { upgrade } from './migration.js'
 import { uid } from './spatial.js'
 import {
   ensure,
@@ -76,10 +79,15 @@ export class Store {
   #future = { data: [], layout: [] }
   forward = new Map()
   reverse = new Map()
-  constructor(data, { registry = defaults(), permit = () => true, journal = [] } = {}) {
+  constructor(
+    data,
+    { registry = defaults(), permit = () => true, readOnly = false, journal = [] } = {},
+  ) {
     this.registry = registry
     this.permit = permit
-    this.#data = check(structuredClone(data), registry)
+    this.readOnly = readOnly
+    installCommands(registry)
+    this.#data = check(upgrade(structuredClone(data)), registry)
     this.journal = journal.slice(-200)
     if (!registry.commands.has('health'))
       registry.register('commands', 'health', (tx, { id, block, delta }) =>
@@ -172,6 +180,7 @@ export class Store {
   }
   #commit(commandType, fn, meta, travel) {
     const { lane = 'data', actorId, sessionId, gameTime, origin = 'nexus' } = meta
+    ensure(!this.readOnly, 'Только чтение')
     ensure(!this.#busy && ['layout', 'data'].includes(lane), 'Вложенная команда')
     this.#busy = true
     try {
@@ -197,6 +206,7 @@ export class Store {
         },
       }
       ensure(!fn(tx)?.then, 'Транзакция должна быть синхронной')
+      if (!travel) publishChanges(tx, this, changes)
       const list = [...changes.values()].filter((c) => !same(c.before, c.after))
       if (!list.length) return
       const timestamp = now()
@@ -223,12 +233,27 @@ export class Store {
                   b,
                   before.blocks.find((x) => x.id === b.id),
                 )
-              )
+              ) {
                 b.updatedAt = timestamp
+                const previous = before.blocks.find((x) => x.id === b.id)
+                for (const row of b.records ?? [])
+                  if (
+                    !same(
+                      row,
+                      previous?.records?.find((x) => x.id === row.id),
+                    )
+                  )
+                    row.updatedAt = timestamp
+              }
           }
           validate(table, after, state, this.registry)
         }
-        if ((table === 'domains' && before) || (table === 'categories' && !after)) deep = true
+        if (
+          (table === 'templates' && before?.kind === 'visualization' && !after) ||
+          (table === 'domains' && before) ||
+          (table === 'categories' && !after)
+        )
+          deep = true
       }
       if (deep) {
         const projected = { ...this.#data }

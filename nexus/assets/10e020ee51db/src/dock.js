@@ -1,28 +1,28 @@
-import { version, about, installEntry, enableOffline } from './src/deployment.js'
 import {
-  Store,
-  seed,
   contextAdapter,
-  contentRegistry,
   ensure,
   restore,
   node,
   nameOf,
   instantiate,
-  check,
-  migrate,
   byKey,
   identity,
   fork,
   references,
-} from './core.js'
-import { Draft } from './src/draft.js'
-import { database } from './src/storage.js'
-import { pickNode, pickItem } from './src/picker.js'
-import { compose, chooseTemplate } from './src/composer.js'
-import { $, el, div, input, btn, select, form, menu, notice, theme, themes, attempt } from './src/ui.js'
-const app = { tools: contentRegistry(), docks: [], lane: 'data', pending: 0 }
+  allFields,
+  upgradeNode,
+  walk,
+} from '../core.js'
+import { Draft } from './draft.js'
+import { pickNode, pickItem } from './picker.js'
+import { compose, chooseTemplate } from './composer.js'
+import { $, el, div, input, btn, select, form, menu, notice, attempt } from './ui.js'
+import { avatar, appearance, identityForm } from './identity.js'
+import { guardInline } from './interaction.js'
 const labels = {
+  record: 'Записи',
+  resource: 'Ресурс',
+  field: 'Значение',
   health: 'Здоровье',
   undo: 'Отмена',
   redo: 'Повтор',
@@ -40,11 +40,14 @@ export class Dock {
   preview = false
   scroll = new Map()
   unsub = []
-  constructor(id, store, target, content) {
+  constructor(id, store, target, content, host) {
     this.id = id
     this.store = store
     this.key = 'nexus-' + store.projectId + '-' + id
-    this.app = app
+    this.app = host
+    this.assets = host.assets
+    this.player = host.player
+    this.allowed = host.allowed ?? this.allowed
     this.target = target
     this.content = content
     this.adapter = contextAdapter(this)
@@ -52,24 +55,59 @@ export class Dock {
       const saved = restore(store, id, JSON.parse(localStorage.getItem(this.key)), this.allowed)
       if (saved) Object.assign(this, saved)
       const recovered = JSON.parse(sessionStorage.getItem(this.key))
-      if (recovered?.base?.id === this.target) this.draft = new Draft(null, recovered)
+      if (
+        !this.player &&
+        !store.readOnly &&
+        recovered?.base?.id === this.target &&
+        store.resolve(this.target, this.allowed)
+      ) {
+        if (!recovered.foundation) {
+          upgradeNode(recovered.base)
+          upgradeNode(recovered.state.node)
+          for (const old of recovered.base.blocks) {
+            const key = (b) =>
+              old.kind === 'collection' && old.role === 'journal'
+                ? b.role === 'journal'
+                : old.id === b.id
+            const canonical = store.get('nodes', this.target)?.blocks.find(key)
+            if (canonical)
+              for (const obj of [recovered.base, recovered.state.node]) {
+                const b = obj.blocks.find(key)
+                if (!b) continue
+                b.role = canonical.role
+                if (b.role === 'journal') {
+                  for (const v of obj.views)
+                    for (const slot of walk(v.root))
+                      if (slot.target === b.id) slot.target = canonical.id
+                  b.id = canonical.id
+                  b.views = structuredClone(canonical.views)
+                  b.fields = structuredClone(canonical.fields)
+                  b.createdAt = canonical.createdAt
+                  b.updatedAt = canonical.updatedAt
+                }
+              }
+          }
+        }
+        this.draft = new Draft(null, recovered)
+      }
     } catch {}
-    this.root = el($('main'), 'section', 'dock')
+    if (this.player || store.readOnly) this.content = 'viewer'
+    this.root = el(host.container ?? $('main'), 'section', 'dock')
     this.root.id = id
-    this.root.onpointerdown = () => (app.active = this)
-    this.root.addEventListener('focusin', () => (app.active = this))
+    this.root.onpointerdown = () => (this.app.active = this)
+    this.root.addEventListener('focusin', () => (this.app.active = this))
     this.header = div(this.root, 'dockhead')
     this.body = div(this.root, 'body')
     this.footer = div(this.root, 'actions line')
   }
   get other() {
-    return app.docks.find((x) => x !== this)
+    return this.app.docks.find((x) => x !== this)
   }
   get editing() {
     return this.content === 'editor'
   }
   get model() {
-    return app.tools.get(this.content)?.read(this)
+    return this.app.tools.get(this.content)?.read(this)
   }
   domains() {
     return [
@@ -78,9 +116,14 @@ export class Dock {
     ]
   }
   open(id, view, content = this.content) {
+    if (!guardInline(this)) return
+    if (this.player || this.store.readOnly) content = 'viewer'
     ensure(this.store.resolve(id, this.allowed), 'Узел недоступен')
     if (id !== this.target) {
-      if (this.draft?.dirty && !confirm('Перейти к другому узлу и отбросить несохранённый черновик?'))
+      if (
+        this.draft?.dirty &&
+        !confirm('Перейти к другому узлу и отбросить несохранённый черновик?')
+      )
         return
       this.draft = null
       this.blockId = null
@@ -93,7 +136,7 @@ export class Dock {
     if (view) this.view = view
     this.content = content
     this.render()
-    $('main').dataset.show = this.id
+    this.root.parentElement.dataset.show = this.id
   }
   configure(b, view) {
     this.blockId = b.id
@@ -133,7 +176,7 @@ export class Dock {
         for (const row of this.body.querySelectorAll('[data-health]')) {
           const block = this.model.blocks.find((b) => b.id === row.dataset.health)
           if (!block.fields.some((f) => f.id === key.dataset.field)) continue
-          const [hp, max, temp] = ['hp', 'max', 'temp'].map((k) => byKey(block, k).value)
+          const [hp, max, temp] = ['hp', 'max', 'temp'].map((k) => byKey(block, k)?.value ?? 0)
           row.querySelector('strong').textContent = hp + ' / ' + max + (temp ? ' + ' + temp : '')
           const meter = row.querySelector('progress')
           if (meter && Number.isFinite(hp) && max > 0) {
@@ -149,6 +192,7 @@ export class Dock {
     this.edit(fn, 'layout')
   }
   status() {
+    if (this.player || this.store.readOnly) return
     const draft = this.draft,
       dirty = draft?.dirty
     if (dirty) {
@@ -172,10 +216,10 @@ export class Dock {
   save() {
     if (!this.editing || !this.draft?.dirty) return
     const event = this.draft.save(this.store)
-    if (event) app.lane = event.lane
+    if (event) this.app.lane = event.lane
     this.draft = null
     this.render()
-    historyButtons()
+    this.app.historyButtons?.()
   }
   travel(redo) {
     this.draft.travel(redo)
@@ -183,6 +227,7 @@ export class Dock {
     this.render()
   }
   create(a, name = '', category = '') {
+    if (this.player || this.store.readOnly || !guardInline(this)) return
     const start = (template) =>
       form(
         a,
@@ -200,13 +245,15 @@ export class Dock {
               },
             })
           })
-          const chosen = category || template?.schema.category || this.store.values('categories')[0].id
+          const chosen =
+            category || template?.schema.category || this.store.values('categories')[0].id
           cat.textContent = 'Категория · ' + this.store.get('categories', chosen).name
           return { title, chosen }
         },
         ({ title, chosen }) => {
           ensure(title.value.trim(), 'Укажите имя')
-          if (this.draft?.dirty && !confirm('Создать узел и отбросить текущий черновик?')) return false
+          if (this.draft?.dirty && !confirm('Создать узел и отбросить текущий черновик?'))
+            return false
           const n = template
             ? instantiate(template, title.value.trim(), chosen)
             : node(title.value.trim(), chosen)
@@ -226,15 +273,17 @@ export class Dock {
       allowed: this.allowed,
       selected: this.target,
       pick: (id) => this.open(id),
-      create: (q, c) => this.create(a, q, c),
+      ...(this.player || this.store.readOnly ? { addCategory: null } : {}),
+      create: !this.player && !this.store.readOnly && ((q, c) => this.create(a, q, c)),
     })
   }
   render() {
     for (const off of this.unsub) off()
     this.unsub = []
     if (this.scrollKey) this.scroll.set(this.scrollKey, this.body.scrollTop)
-    const committed = this.store.get('nodes', this.target)
-    if (committed && !this.draft?.dirty && !this.draft?.future.length) this.draft = new Draft(committed)
+    const committed = this.store.resolve(this.target, this.allowed)
+    if (committed && !this.draft?.dirty && !this.draft?.future.length)
+      this.draft = new Draft(committed)
     if (this.editing && this.draft?.state.node.id !== this.target) this.draft = null
     const n = this.model
     this.header.replaceChildren()
@@ -246,9 +295,18 @@ export class Dock {
     el(row, 'span', 'badge', this.id === 'left' ? 'A' : 'B')
     select(
       row,
-      [...Array.from(app.tools, ([id, x]) => [id, x.label]), ['journal', 'Журнал']],
+      [
+        ...Array.from(this.app.tools, ([id, x]) => [id, x.label]).filter(
+          ([id]) => !(this.player || this.store.readOnly) || id !== 'editor',
+        ),
+        ...(this.player ? [] : [['journal', 'Журнал']]),
+      ],
       this.content,
       (key) => {
+        if (!guardInline(this)) {
+          this.render()
+          return
+        }
         this.content = key
         this.selection.clear()
         this.render()
@@ -257,15 +315,26 @@ export class Dock {
     )
     if (this.content !== 'journal') {
       const trigger = btn(row, '', (_, a) => this.pick(a), 'target grow', 'Выбрать узел')
-      el(trigger, 'span', '', committed ? nameOf(committed) : 'Выбрать узел')
+      if (committed) avatar(trigger, appearance(committed), true)
+      el(trigger, 'span', 'grow', committed ? nameOf(committed) : 'Выбрать узел')
       el(trigger, 'span', 'searchicon')
-      btn(row, '＋', (_, a) => this.create(a), 'square', 'Создать узел')
+      if (!this.player && !this.store.readOnly)
+        btn(row, '＋', (_, a) => this.create(a), 'square', 'Создать узел')
       if (n && this.editing)
         btn(
           row,
           '•••',
           (_, a) =>
             menu(a, [
+              ['Облик узла…', () => identityForm(this, a)],
+              [
+                'Копировать системный ID',
+                () =>
+                  attempt(async () => {
+                    await navigator.clipboard.writeText(n.id)
+                    notice('ID скопирован')
+                  }),
+              ],
               [
                 'Сменить категорию',
                 () =>
@@ -328,12 +397,15 @@ export class Dock {
             (event.lane === 'layout' ? 'Виды' : 'Данные'),
         )
       }
-      if (!this.store.journal.length) div(this.body, 'empty', 'Изменения появятся после первой команды')
+      if (!this.store.journal.length)
+        div(this.body, 'empty', 'Изменения появятся после первой команды')
     } else if (n) {
       const owner = (this.editing && n.blocks.find((b) => b.id === this.blockId)) || n
       const v =
-        owner.views.find((x) => x.id === (owner === n ? this.view : this.blockView)) ?? owner.views[0]
+        owner.views.find((x) => x.id === (owner === n ? this.view : this.blockView)) ??
+        owner.views[0]
       if (owner === n) this.view = v.id
+      if (n.migrationNotes?.length) div(this.body, 'muted', n.migrationNotes.join(' · '))
       if (n.secret) div(this.body, 'eyebrow', 'Только для мастера')
       if (!committed) div(this.body, 'wound', 'Исходный узел удалён. Сохраните независимую копию.')
       compose(this, this.body, owner, v)
@@ -363,10 +435,14 @@ export class Dock {
     } else div(this.body, 'empty', 'Узел недоступен. Выберите другой в библиотеке.')
     if (this.content !== 'journal') {
       const ids = new Set([this.target, ...(n ? Array.from(references(n), (r) => r.target) : [])])
-      if (n) for (const b of n.blocks) for (const f of b.fields) if (f.domain) ids.add(f.domain)
+      if (n) for (const f of allFields(n)) if (f.domain) ids.add(f.domain)
       for (const id of ids)
         this.unsub.push(
           this.store.subscribe(id, () => {
+            if (this.draft?.dirty && !this.editing) {
+              this.render()
+              return
+            }
             if (this.editing && this.draft?.dirty) {
               this.status()
               return
@@ -382,195 +458,3 @@ export class Dock {
     this.status()
   }
 }
-function historyButtons() {
-  const store = app.store
-  app.undo.disabled = !store.can(app.lane)
-  app.redo.disabled = !store.can(app.lane, true)
-  app.history.value = app.lane
-}
-function saveFile() {
-  const a = el(null, 'a')
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(app.store.snapshot(), null, 2)], { type: 'application/json' }),
-  )
-  a.download = 'nexus-' + version + '.json'
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
-}
-async function replaceProject(data) {
-  document.body.inert = true
-  try {
-    await app.db.write(data, [])
-    for (const d of app.docks) sessionStorage.removeItem(d.key)
-    app.importing = true
-    location.reload()
-  } catch (error) {
-    document.body.inert = false
-    throw error
-  }
-}
-function resetDemo() {
-  if (
-    confirm(
-      'Заменить текущий проект, журнал и черновики исходными героями D&D и «Верескового мёда»? Это действие нельзя отменить. Для резервной копии выберите «Экспорт JSON».',
-    )
-  ) {
-    return replaceProject(check(seed()))
-  }
-}
-function importFile() {
-  const input = el(null, 'input')
-  input.type = 'file'
-  input.accept = '.json'
-  input.onchange = () =>
-    attempt(async () => {
-      const parsed = JSON.parse(await input.files[0].text())
-      const data = check(Array.isArray(parsed?.nodes) ? migrate(parsed) : parsed)
-      const store = new Store(data)
-      if (confirm('Заменить проект и черновики? Узлов в файле — ' + store.values('nodes').length)) {
-        await replaceProject(data)
-      }
-    })
-  input.click()
-}
-function topBar() {
-  const top = $('#top')
-  div(top, 'logo', '◈')
-  el(top, 'strong', 'brand', 'Nexus')
-  div(top, 'muted version', version)
-  const mobile = div(top, 'segment mobile')
-  for (const [id, label] of [
-    ['left', 'A'],
-    ['right', 'B'],
-  ])
-    btn(mobile, label, () => {
-      $('main').dataset.show = id
-      app.active = app.docks.find((d) => d.id === id)
-    })
-  app.status = div(top, 'muted grow storage', 'Локальный проект')
-  const history = div(top, 'line history')
-  app.history = select(
-    history,
-    [
-      ['data', 'Данные'],
-      ['layout', 'Виды'],
-    ],
-    app.lane,
-    (x) => {
-      app.lane = x
-      historyButtons()
-    },
-    'История',
-  )
-  app.undo = btn(history, '↶', () => app.store.undo(app.lane), 'square', 'Отменить команду')
-  app.redo = btn(history, '↷', () => app.store.redo(app.lane), 'square', 'Повторить команду')
-  let prior
-  const themeButton = btn(
-    top,
-    '◐',
-    (_, a) =>
-      menu(
-        a,
-        themes.map(([id, label]) => [
-          label,
-          () => {
-            localStorage.setItem('nexus-theme', id)
-            theme(document.documentElement, id)
-            if (prior?.isConnected) prior.focus({ preventScroll: true })
-            prior = null
-          },
-        ]),
-      ),
-    'square',
-    'Тема',
-  )
-  themeButton.addEventListener('pointerdown', () => {
-    prior = document.activeElement
-  })
-  btn(
-    top,
-    'Проект ···',
-    (_, a) =>
-      menu(a, [
-        ['Справка и сборка', () => about(a)],
-        installEntry(),
-        ['Экспорт JSON', saveFile],
-        ['Импорт JSON', importFile],
-        [
-          'Журнал в доке B',
-          () => {
-            const dock = app.docks[1]
-            dock.content = 'journal'
-            dock.render()
-            $('main').dataset.show = 'right'
-          },
-        ],
-        ['Сбросить демоданные', () => attempt(resetDemo), 'danger'],
-      ]),
-    'project',
-  )
-  historyButtons()
-}
-async function start() {
-  theme(document.documentElement, localStorage.getItem('nexus-theme') || 'dark')
-  const db = (app.db = await database())
-  const { data, journal, fresh } = await db.load()
-  const store = (app.store = new Store(data, { journal }))
-  if (fresh) await db.write(data, [])
-  topBar()
-  enableOffline()
-  const list = store.values('nodes')
-  for (const [i, id] of ['left', 'right'].entries()) {
-    const target = store.get('nodes', data.start?.[i]) ?? list[i] ?? list[0]
-    const d = new Dock(id, store, target?.id, i ? 'viewer' : 'editor')
-    app.docks.push(d)
-  }
-  app.active = app.docks[0]
-  store.subscribe(null, (e) => {
-    historyButtons()
-    for (const d of app.docks) if (d.content === 'journal') d.render()
-    app.pending++
-    app.status.textContent = 'Запись…'
-    db.write({ projectId: store.projectId, start: data.start }, store.journal, e.changes)
-      .catch(() => {
-        app.failed = true
-        notice('Ошибка записи. Экспортируйте JSON')
-      })
-      .finally(() => {
-        app.pending--
-        app.status.textContent = app.failed
-          ? 'Ошибка записи'
-          : app.pending
-            ? 'Запись…'
-            : 'Локальный проект'
-      })
-  })
-  app.docks.forEach((d) => d.render())
-  document.addEventListener('keydown', (e) => {
-    const d = app.active
-    if ((e.ctrlKey || e.metaKey) && !$('.popup')) {
-      if (e.code === 'KeyS' && d.editing) {
-        e.preventDefault()
-        attempt(() => d.save())
-      }
-      if (e.code === 'KeyZ' && !e.target.closest('input,textarea,[contenteditable]')) {
-        e.preventDefault()
-        attempt(() => {
-          if (d.editing && (d.draft?.dirty || d.draft?.future.length)) d.travel(e.shiftKey)
-          else if (e.shiftKey) store.redo(app.lane)
-          else store.undo(app.lane)
-        })
-      }
-    }
-  })
-  window.onbeforeunload = (e) => {
-    if (!app.importing && (app.pending || app.failed || app.docks.some((d) => d.draft?.dirty))) {
-      e.preventDefault()
-      e.returnValue = true
-    }
-  }
-}
-start().catch((e) => {
-  console.error(e)
-  div($('main'), 'empty', 'Не удалось открыть проект. ' + e.message)
-})

@@ -1,3 +1,18 @@
+import { avatar, appearance, imageControl } from './identity.js'
+import { renderResource, resourceForm, configureRole } from './resource-ui.js'
+import { valueInteraction, records, policy, guardInline } from './interaction.js'
+import {
+  isResource,
+  resource,
+  collection,
+  roleOf,
+  single,
+  sheet,
+  applySheet,
+  share,
+  detachSheet,
+  appendEvent,
+} from '../core.js'
 import {
   node,
   reference,
@@ -22,11 +37,23 @@ import {
   field,
   block,
   byKey,
-  changeHP,
   ensure,
   nameOf,
 } from '../core.js'
-import { el, div, input, btn, select, ask, form, menu, context, theme, themes, notice } from './ui.js'
+import {
+  el,
+  div,
+  input,
+  btn,
+  select,
+  ask,
+  form,
+  menu,
+  context,
+  theme,
+  themes,
+  notice,
+} from './ui.js'
 import { pickItem } from './picker.js'
 import { linkAt, chip, richText, dropTarget } from './references.js'
 import { bindHandle } from './gesture.js'
@@ -38,7 +65,8 @@ const named = (v) => {
 }
 const protectedField = (b, f) =>
   (b.kind === 'identification' && ['name', 'aliases', 'summary'].includes(f.key)) ||
-  (b.kind === 'health' && ['hp', 'max', 'temp'].includes(f.key))
+  (roleOf(b) === 'journal' && ['date', 'story'].includes(f.key)) ||
+  (isResource(b) && ['hp', 'max', 'temp'].includes(f.key))
 export function chooseTemplate(d, a, kind, use) {
   const items = d.store
     .values('templates')
@@ -69,7 +97,7 @@ function fieldForm(d, a, owner, v, initial = 'text', anchor) {
       function update() {
         detail.replaceChildren()
         const def = d.store.registry.types.get(kind.value)
-        if (kind.value === 'term') {
+        if (['multi', 'term'].includes(kind.value)) {
           const domains = d.domains()
           values.domain = select(
             detail,
@@ -80,9 +108,9 @@ function fieldForm(d, a, owner, v, initial = 'text', anchor) {
           )
           values.newName = input(detail, '', 'Название словаря')
           values.newName.hidden = !!values.domain.value
-        } else if (['text', 'integer', 'date', 'rich'].includes(kind.value)) {
+        } else if (['text', 'integer', 'number', 'date', 'rich'].includes(kind.value)) {
           values.initial = input(detail, def.initial, 'Начальное значение')
-          if (kind.value === 'integer') values.initial.type = 'number'
+          if (['number', 'integer'].includes(kind.value)) values.initial.type = 'number'
           if (kind.value === 'date') values.initial.type = 'date'
         }
       }
@@ -91,12 +119,16 @@ function fieldForm(d, a, owner, v, initial = 'text', anchor) {
     },
     (x) => {
       const type = x.kind.value,
-        f = field(named(x.title.value), type, structuredClone(d.store.registry.types.get(type).initial))
-      if (type === 'integer') f.value = Number(x.initial.value)
+        f = field(
+          named(x.title.value),
+          type,
+          structuredClone(d.store.registry.types.get(type).initial),
+        )
+      if (['integer', 'number'].includes(type)) f.value = Number(x.initial.value)
       if (['date', 'text'].includes(type)) f.value = x.initial.value
       if (type === 'rich') f.value = [x.initial.value]
       let domain
-      if (type === 'term') {
+      if (['term', 'multi'].includes(type)) {
         f.domain = x.domain.value
         if (!f.domain) {
           domain = { id: uid(), name: named(x.newName.value), values: [] }
@@ -123,6 +155,16 @@ function addMenu(d, a, owner, v, anchor) {
       'Блок из шаблона…',
       () => chooseTemplate(d, a, 'block', (t) => d.edit(() => insert(instantiate(t)))),
     ],
+    isNode && ['Счётчик ресурса…', () => resourceForm(d, a, resource(), true, v)],
+    isNode && [
+      'Новая коллекция…',
+      () =>
+        ask(a, 'Название коллекции', '', (label) => {
+          const b = collection(label, [field('Название')])
+          d.edit(() => insert(b))
+          d.configure(b)
+        }),
+    ],
     isNode
       ? [
           'Новый блок…',
@@ -143,7 +185,11 @@ function addMenu(d, a, owner, v, anchor) {
         const items = (owner.blocks ?? owner.fields).map((x) => ({
           id: x.id,
           name: x.label,
-          detail: x.id.slice(0, 6),
+          detail: x.fields
+            ? x.single
+              ? 'Уникальный блок'
+              : 'Блок'
+            : d.store.registry.types.get(x.type).label,
         }))
         pickItem(d.store, a, isNode ? 'block' : 'field', items, {
           title: 'Добавить представление',
@@ -155,9 +201,66 @@ function addMenu(d, a, owner, v, anchor) {
   ]
   menu(a, options)
 }
+function policyMenu(d, a, obj) {
+  menu(
+    a,
+    [
+      ['inherit', 'Наследовать'],
+      ['read', 'Только чтение'],
+      ['inline', 'По карандашу'],
+      ['always', 'Всегда активно'],
+    ].map(([key, name]) => [name, () => d.layout(() => (obj.policy = key))]),
+  )
+}
 function visualMenu(d, a, owner, v) {
   const items = owner.blocks ?? owner.fields
+  const options = d.store
+    .values('templates')
+    .filter(
+      (t) =>
+        t.kind === 'visualization' &&
+        (owner.blocks ? t.level === 'node' : t.level === 'block' && roleOf(owner) === t.role),
+    )
   menu(a, [
+    [
+      'Сделать вид общим…',
+      () =>
+        ask(a, 'Название общего вида', v.name, (name) => {
+          const t = sheet(name, owner, v, d.store.registry)
+          t.layout.name = name
+          d.layout(() => {
+            v.name = name
+            share(t, v)
+            d.draft.state.extra.push(['templates', t])
+          })
+        }),
+    ],
+    [
+      'Применить общий вид…',
+      () =>
+        pickItem(d.store, a, 'visualization', options, {
+          title: 'Общие виды',
+          empty: 'Сохраните общий вид в редакторе другого узла или блока',
+          pick: (id) => {
+            const t = d.store.get('templates', id)
+            const apply = (optional) =>
+              d.edit(() => {
+                const next = applySheet(t, owner, optional)
+                d.chooseView(owner, next.id)
+              })
+            menu(a, [
+              ['Добавить недостающие обязательные', () => apply(false)],
+              ['Добавить и необязательные', () => apply(true)],
+            ])
+          },
+        }),
+    ],
+    v.shared && ['Отделить от общего вида', () => d.layout(() => detachSheet(v))],
+    ['Взаимодействие в Viewer…', () => policyMenu(d, a, v)],
+    [
+      v.hideEmpty ? 'Показывать пустые поля' : 'Скрывать пустые поля',
+      () => d.layout(() => (v.hideEmpty = !v.hideEmpty)),
+    ],
     [
       'Новый пустой вид…',
       () =>
@@ -170,7 +273,10 @@ function visualMenu(d, a, owner, v) {
           })
         }),
     ],
-    ['Переименовать вид…', () => ask(a, 'Название вида', v.name, (x) => d.layout(() => (v.name = x)))],
+    [
+      'Переименовать вид…',
+      () => ask(a, 'Название вида', v.name, (x) => d.layout(() => (v.name = x))),
+    ],
     [
       'Тема…',
       () =>
@@ -195,6 +301,7 @@ function visualMenu(d, a, owner, v) {
       'Дублировать вид',
       () => {
         const next = structuredClone(v)
+        detachSheet(next)
         next.id = uid()
         next.name += ' · копия'
         for (const c of walk(next.root)) c.id = uid()
@@ -265,7 +372,10 @@ function itemMenu(d, a, owner, v, item, obj, point) {
                 ['inside', 'Внутрь группы'],
               ]
                 .filter(([key]) => key !== 'inside' || find(tree, id).children)
-                .map(([key, l]) => [l, () => mutate(() => (v.root = plan(tree, item.id, id, key)))]),
+                .map(([key, l]) => [
+                  l,
+                  () => mutate(() => (v.root = plan(tree, item.id, id, key))),
+                ]),
             )
           },
         },
@@ -296,6 +406,25 @@ function itemMenu(d, a, owner, v, item, obj, point) {
   menu(
     a,
     [
+      ['Взаимодействие в Viewer…', () => policyMenu(d, a, item)],
+      blockLevel &&
+        isResource(obj) && ['Настроить счётчик…', () => resourceForm(d, a, obj, false, v)],
+      blockLevel &&
+        isResource(obj) && ['Создать другой ресурс…', () => resourceForm(d, a, obj, true, v)],
+      blockLevel &&
+        !isResource(obj) &&
+        !locked &&
+        roleOf(obj) !== 'journal' && ['Роль блока…', () => configureRole(d, a, obj)],
+      blockLevel &&
+        !locked && [
+          obj.optional ? 'Сделать обязательным' : 'Сделать необязательным',
+          () =>
+            d.edit(() => {
+              obj.optional = !obj.optional
+              for (const occurrence of walk(v.root))
+                if (occurrence.target === obj.id) occurrence.optional = obj.optional
+            }),
+        ],
       blockLevel && ['Настроить блок', () => d.configure(obj, item.view)],
       [
         'Переименовать ' + (blockLevel ? 'блок' : 'поле') + '…',
@@ -328,21 +457,28 @@ function itemMenu(d, a, owner, v, item, obj, point) {
             siblings.splice(siblings.indexOf(item) + 1, 0, { ...item, id: uid() })
           }),
       ],
-      !locked && [
-        'Создать копию данных',
-        () =>
-          d.edit(() => {
-            const copy = fork(obj)
-            copy.label += ' · копия'
-            if (!blockLevel) copy.key = uid()
-            add(owner, copy, v)
-          }),
-      ],
+      !locked &&
+        (!blockLevel || !single(obj)) && [
+          'Создать копию данных',
+          () =>
+            d.edit(() => {
+              const copy = fork(obj)
+              copy.label += ' · копия'
+              if (!blockLevel) copy.key = uid()
+              add(owner, copy, v)
+            }),
+        ],
       blockLevel &&
-        obj.kind !== 'identification' && ['Сохранить блок как шаблон…', () => saveTemplate(d, a, obj)],
+        obj.kind !== 'identification' && [
+          'Сохранить блок как шаблон…',
+          () => saveTemplate(d, a, obj),
+        ],
       ['Добавить ниже…', () => addMenu(d, a, owner, v, item)],
       movement,
-      [d.selection.has(item.id) ? 'Снять выделение' : 'Выделить для группы', () => d.toggle(item.id)],
+      [
+        d.selection.has(item.id) ? 'Снять выделение' : 'Выделить для группы',
+        () => d.toggle(item.id),
+      ],
       ['Сгруппировать (' + groupIds.length + ')', () => mutate(() => combine(tree, groupIds))],
       parent(tree, item.id) !== tree && [
         'Разгруппировать',
@@ -370,27 +506,43 @@ function itemMenu(d, a, owner, v, item, obj, point) {
 }
 function termPicker(d, a, f) {
   const domain = d.domains().find((x) => x.id === f.domain)
+  const multi = f.type === 'multi'
+  const choose = (id) =>
+    d.edit(() => {
+      f.value = multi
+        ? f.value.includes(id)
+          ? f.value.filter((x) => x !== id)
+          : [...f.value, id]
+        : id
+    })
   pickItem(
     d.store,
     a,
     'value',
-    domain.values.map((x) => ({ id: x.id, name: x.label })),
+    domain.values.map((x) => ({
+      id: x.id,
+      name: (multi && f.value.includes(x.id) ? '✓ ' : '') + x.label,
+    })),
     {
       title: domain.name,
       selected: f.value,
-      pick: (id) => d.edit(() => (f.value = id)),
-      create: (q) =>
-        ask(a, 'Новое значение', q, (label) => {
-          const term = { id: uid(), label }
-          if (d.store.get('domains', domain.id)) {
-            d.store.transact('term.create', (tx) => tx.edit('domains', domain.id).values.push(term))
-            d.edit(() => (f.value = term.id))
-          } else
-            d.edit(() => {
-              domain.values.push(term)
-              f.value = term.id
-            })
-        }),
+      pick: choose,
+      create:
+        d.editing &&
+        ((q) =>
+          ask(a, 'Новое значение', q, (label) => {
+            const term = { id: uid(), label }
+            if (d.store.get('domains', domain.id)) {
+              d.store.transact('term.create', (tx) =>
+                tx.edit('domains', domain.id).values.push(term),
+              )
+              choose(term.id)
+            } else
+              d.edit(() => {
+                domain.values.push(term)
+                f.value = multi ? [...f.value, term.id] : term.id
+              })
+          })),
     },
   )
 }
@@ -419,21 +571,31 @@ function renderField(d, p, f, item, editable) {
     }
     return
   }
-  if (f.type === 'term') {
+  if (['term', 'multi'].includes(f.type)) {
     const domain = d.domains().find((x) => x.id === f.domain)
-    const text = domain?.values.find((v) => v.id === f.value)?.label
+    const text = domain?.values
+      .filter((x) => (f.type === 'multi' ? f.value.includes(x.id) : x.id === f.value))
+      .map((x) => x.label)
+      .join(', ')
     if (editable) btn(p, text || 'Выбрать · ' + domain?.name, (_, a) => termPicker(d, a, f))
     else div(p, 'value', text || '—')
     return
   }
   if (f.type === 'asset') {
+    if (f.value?.image) avatar(p, f.value)
     if (editable)
-      btn(p, f.value?.target || 'ID ресурса', (_, a) =>
-        ask(a, 'ID ресурса', f.value?.target || '', (target) =>
-          d.edit(() => (f.value = { kind: 'asset', target })),
+      btn(p, f.value ? 'Заменить ресурс' : 'Указать ресурс', (_, a) =>
+        form(
+          a,
+          'Локальное изображение',
+          (p) => imageControl(p, f.value, d.assets),
+          (read) => {
+            const image = read()
+            d.edit(() => (f.value = image ? { kind: 'asset', image } : null))
+          },
         ),
       )
-    else div(p, 'value', f.value?.target || '—')
+    else div(p, 'value', f.value ? 'Ресурс привязан' : '—')
     return
   }
   if (!editable || reg.readonly) {
@@ -456,10 +618,20 @@ function renderField(d, p, f, item, editable) {
     control.type = 'checkbox'
     control.checked = f.value
   }
-  if (f.type === 'integer') control.type = 'number'
+  if (['integer', 'number'].includes(f.type)) {
+    control.type = 'number'
+    control.step = f.type === 'number' ? 'any' : '1'
+  }
   if (f.type === 'date') control.type = 'date'
   control.dataset.field = f.id
-  if (f.type === 'text' && !['name', 'summary', 'aliases'].includes(f.key)) {
+  if (
+    !d.inline &&
+    f.type === 'text' &&
+    !['name', 'summary', 'aliases'].includes(f.key) &&
+    !d.model.blocks.some(
+      (b) => b.records && (b.fields.includes(f) || b.records.some((r) => r.fields.includes(f))),
+    )
+  ) {
     control.addEventListener('contextmenu', (e) => {
       const a = control.selectionStart,
         b = control.selectionEnd
@@ -497,53 +669,27 @@ function renderField(d, p, f, item, editable) {
           ? reg.parse(control.value)
           : f.type === 'boolean'
             ? control.checked
-            : f.type === 'integer'
+            : ['integer', 'number'].includes(f.type)
               ? control.valueAsNumber
               : control.value),
       'data',
       control,
     )
 }
-function renderBlock(d, p, b, item, editable) {
+function renderBlock(d, p, b, item, editable, outer) {
   const visual = b.views.find((v) => v.id === item.view) ?? b.views[0]
   theme(p, item.theme === 'inherit' ? visual.theme : item.theme)
+  p.dataset.occurrence = item.id
   const head = div(p, 'line blockname')
   el(head, 'h3', 'grow', b.label)
-  if (b.kind === 'identification') el(head, 'small', 'mono', d.model.id.slice(0, 8)).title = d.model.id
-  if (item.renderer === 'inspector')
-    div(p, 'muted', 'Изменён ' + new Date(b.updatedAt).toLocaleString('ru'))
-  if (b.kind === 'health' && ['interactive', 'compact', 'inline'].includes(item.renderer)) {
-    const hp = byKey(b, 'hp').value,
-      max = byKey(b, 'max').value,
-      temp = byKey(b, 'temp').value
-    const line = div(p, 'line health')
-    line.dataset.health = b.id
-    el(line, 'strong', '', hp + ' / ' + max + (temp ? ' + ' + temp : ''))
-    if (item.renderer !== 'inline') {
-      const meter = el(line, 'progress', 'grow')
-      meter.max = max
-      meter.value = hp
-    }
-    if (item.renderer === 'interactive') {
-      const actions = div(p, 'line wrap')
-      for (const [label, delta] of [
-        ['− Урон', -1],
-        ['＋ Лечение', 1],
-        ['Сброс', 'reset'],
-      ]) {
-        const button = btn(
-          actions,
-          label,
-          () => {
-            if (d.editing) d.edit(() => changeHP(b, delta))
-            else d.store.dispatch('health', { id: d.target, block: b.id, delta })
-          },
-          delta === -1 ? 'wound' : '',
-        )
-        button.disabled = d.editing && d.preview
-      }
-    }
-    return
+  const mode = policy(d, outer, visual.policy, item.policy)
+  if (b.kind === 'identification') head.prepend(avatar(null, appearance(d.model)))
+  if (b.kind === 'collection') return records(d, p, b, item, editable, mode, renderField)
+  if (isResource(b) && item.renderer !== 'inspector') {
+    renderResource(d, p, b, item, mode)
+    if (!['auto', 'interactive'].includes(item.renderer)) return
+    if (!b.fields.some((f) => !['hp', 'max', 'temp'].includes(f.key))) return
+    return renderTree(d, p, b, visual, false, editable, item.renderer, mode, true)
   }
   if (
     b.kind === 'identification' &&
@@ -556,31 +702,78 @@ function renderBlock(d, p, b, item, editable) {
     )
   ) {
     const aliases = byKey(b, 'aliases').value
-    el(p, 'h2', '', nameOf(d.model))
+    const headline = div(p, 'line')
+    el(headline, 'h2', '', nameOf(d.model))
+    if (
+      !d.editing &&
+      mode !== 'read' &&
+      mode !== 'always' &&
+      !visual.root.children.some((s) => s.policy === 'always')
+    ) {
+      for (const f of b.fields) {
+        const c = visual.root.children.find((x) => x.target === f.id)
+        const box = div(p, 'identity-inline')
+        valueInteraction(
+          d,
+          box,
+          f,
+          c,
+          policy(d, mode, c.policy),
+          (ctx, host, field, slot, edit) => {
+            if (edit) renderField(ctx, host, field, slot, true)
+            else if (field.key !== 'name' && field.value)
+              div(host, field.key === 'aliases' ? 'accent' : 'prose', field.value)
+          },
+        )
+        if (f.key === 'name' && !box.querySelector('.inline-form')) headline.append(box)
+      }
+      return
+    }
     if (aliases) div(p, 'accent', aliases)
     const summary = byKey(b, 'summary').value
     if (summary) div(p, 'prose', summary)
     return
   }
-  renderTree(d, p, b, visual, false, editable, item.renderer)
+  renderTree(d, p, b, visual, false, editable, item.renderer, mode)
 }
-function renderTree(d, p, owner, v, design, editable, variant) {
+function renderTree(d, p, owner, v, design, editable, variant, outer, extraOnly = false) {
   const canvas = div(p, design ? 'canvas' : 'projection')
   const collection = owner.blocks ?? owner.fields
   const reg = d.store.registry
   function paint(host, item) {
     const obj = locate(owner, item.target)
+    if (obj && extraOnly && ['hp', 'max', 'temp'].includes(obj.key)) return
+    if (
+      !editable &&
+      v.hideEmpty &&
+      obj &&
+      !obj.fields &&
+      ([null, '', undefined].includes(obj.value) ||
+        (Array.isArray(obj.value) && obj.value.every((x) => x === '')))
+    )
+      return
+    const mode = policy(d, outer, v.policy, item.policy)
     const box = div(host, item.children ? 'group' : obj.fields ? 'card' : 'field')
     if (item !== v.root && design) {
       box.dataset.slot = item.id
       box.classList.add('design')
       box.classList.toggle('chosen', d.selection.has(item.id))
       const controls = div(box, 'line tools')
-      const handle = btn(controls, '', () => d.toggle(item.id), 'handle', 'Переместить или выделить')
+      const handle = btn(
+        controls,
+        '',
+        () => d.toggle(item.id),
+        'handle',
+        'Переместить или выделить',
+      )
       const title = div(
         controls,
         'grow muted',
-        item.children ? item.label || 'Группа' : obj.fields ? 'Блок' : reg.types.get(obj.type).label,
+        item.children
+          ? item.label || 'Группа'
+          : obj.fields
+            ? 'Блок'
+            : reg.types.get(obj.type).label,
       )
       title.title = title.textContent
       const trigger = btn(
@@ -608,8 +801,12 @@ function renderTree(d, p, owner, v, design, editable, variant) {
         children.className = 'flow ' + v.layout
         const flat = [...walk(item)].filter((x) => x.target)
         if (v.layout === 'timeline') {
-          const date = (c) =>
-            locate(owner, c.target).fields?.find((f) => f.type === 'date')?.value || 'Без даты'
+          const date = (c) => {
+            const obj = locate(owner, c.target)
+            return roleOf(obj) === 'journal'
+              ? 'Игровое время'
+              : obj.fields?.find((f) => f.type === 'date')?.value || 'Без даты'
+          }
           flat.sort((a, b) => date(a).localeCompare(date(b)))
           let last
           for (const c of flat) {
@@ -625,21 +822,27 @@ function renderTree(d, p, owner, v, design, editable, variant) {
         div(
           children,
           'empty',
-          item === v.root ? 'Добавьте элемент или покажите существующий' : 'Перетащите элемент в группу',
+          item === v.root
+            ? 'Добавьте элемент или покажите существующий'
+            : 'Перетащите элемент в группу',
         )
       return
     }
     const renderer = reg.renderers.get(item.renderer)
     box.classList.add(item.renderer)
-    if (obj.type === 'integer' || obj.type === 'boolean') box.classList.add('numeric')
+    if (['integer', 'number', 'boolean'].includes(obj.type)) box.classList.add('numeric')
     if (renderer.preferred) box.style.setProperty('--preferred', renderer.preferred + 'px')
     if (renderer.minimum) box.style.setProperty('--minimum', renderer.minimum + 'px')
     if (renderer.render)
       return renderer.render(box, structuredClone(obj), {
         editable,
-        dispatch: (type, args) => d.store.dispatch(type, args),
+        dispatch: (type, args) => {
+          ensure(mode !== 'read' && !d.editing, 'Только чтение')
+          return d.store.dispatch(type, args)
+        },
       })
-    if (obj.fields) renderBlock(d, box, obj, item, editable)
+    if (obj.fields) renderBlock(d, box, obj, item, editable, mode)
+    else if (!d.editing) valueInteraction(d, box, obj, item, mode, renderField)
     else renderField(d, box, obj, item, editable)
   }
   if (variant === 'inline' || variant === 'compact') canvas.classList.add(variant)
@@ -660,17 +863,25 @@ export function compose(d, p, owner, v) {
       },
       'small',
     )
-  const title = select(
-    bar,
-    owner.views.map((x) => [x.id, x.name]),
-    v.id,
-    (id) => {
-      d.chooseView(owner, id)
-      d.render()
-    },
-    'Представление',
-  )
+  const title =
+    owner.views.length === 1
+      ? el(bar, 'strong', '', v.name)
+      : select(
+          bar,
+          owner.views.map((x) => [x.id, x.name]),
+          v.id,
+          (id) => {
+            if (!guardInline(d)) {
+              d.render()
+              return
+            }
+            d.chooseView(owner, id)
+            d.render()
+          },
+          'Представление',
+        )
   title.classList.add('grow')
+  if (v.shared) div(bar, 'muted', 'Общий вид')
   if (d.editing) {
     const modes = div(bar, 'segment')
     for (const [key, label] of [
@@ -711,8 +922,9 @@ export function compose(d, p, owner, v) {
       (_, a) => addMenu(d, a, owner, v),
       'add',
     )
+    if (owner.blocks) btn(tail, '＋ Событие', () => d.edit(() => appendEvent(owner, v)), 'small')
     if (owner.blocks)
-      for (const kind of ['event', 'motive']) {
+      for (const kind of ['motive']) {
         const t = d.store.values('templates').find((t) => t.native && t.schema.kind === kind)
         if (t) btn(tail, '＋ ' + t.name, () => d.edit(() => add(owner, instantiate(t), v)), 'small')
       }
