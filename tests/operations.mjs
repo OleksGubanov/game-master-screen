@@ -324,7 +324,12 @@ try {
     await tool('classification')
     const tag = d.locator('.selected-tag button')
     assert.match(await tag.innerText(), /Зачарованное оружие/)
-    assert.equal((await d.locator('.edge-hit').count()) >= 2, true)
+    // Edges are created by ResizeObserver after the node buttons are mounted.
+    const relation = (name) => d.locator('.edge-hit[aria-label="' + name + '"]')
+    for (const parent of ['Оружие', 'Магический объект']) {
+      await relation('Зачарованное оружие → ' + parent).waitFor({ state: 'visible' })
+    }
+    assert.ok((await d.locator('.edge-hit').count()) >= 2)
     await snap('graph', 'Множественное наследование')
     await d.locator('.ancestors').getByText('Оружие', { exact: true }).first().click()
     assert.equal(await tag.innerText(), 'Оружие')
@@ -345,7 +350,8 @@ try {
     await p.keyboard.press('Enter')
     await d.locator('.related button').first().waitFor()
     await snap('relations', 'Пунктир ассоциации')
-    const edge = d.locator('.edge-hit').last()
+    const edge = relation('Оружие ↔ Зачарованное оружие')
+    await edge.waitFor({ state: 'visible' })
     await edge.focus()
     await p.keyboard.press('Enter')
     await snap('relations', 'Команды связи')
