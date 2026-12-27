@@ -1,8 +1,8 @@
 {
   "cards": {
     "repo": "game-master-screen",
-    "sha": "8973c9ef774562538779f94a21518363e3f19745",
-    "version": "26.7.0"
+    "sha": "d3ef6d14e6577552685a2762d318bf965f8fc4b3",
+    "version": "26.8.0"
   },
   "dock": {
     "repo": "SpatialDock",
@@ -11,8 +11,8 @@
   },
   "map": {
     "repo": "game-master-screen",
-    "sha": "5d0325bd8ca7a4a0eaab23ca6129de92ca9de0d9",
-    "version": "26.1.0"
+    "sha": "01786a44cb0361cd2d675d50ddeb7c36da030969",
+    "version": "26.2.0"
   },
   "scenario": {
     "repo": "game-master-screen",

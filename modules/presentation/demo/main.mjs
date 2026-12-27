@@ -1,6 +1,7 @@
 import '@fontsource-variable/golos-text'
 import '../../../.deps/dock/dist/themes/base.css'
 import '../../../.deps/dock/dist/themes/dark.css'
+import '../src/style.css'
 import './style.css'
 import { DockCore, single } from '../../../.deps/dock/dist/core/index.js'
 import { DockRenderer } from '../../../.deps/dock/dist/renderer/index.js'
@@ -208,6 +209,7 @@ async function start() {
     output,
     blackout,
   )
+  document.querySelector('#loading')?.remove()
   info.prepend(el('span', 'demo', 'Учебный мир'))
   info.insertBefore(hint, info.lastChild)
   const renderer = new DockRenderer(document.getElementById('workspace'), core, {
@@ -244,6 +246,7 @@ async function start() {
     () => {
       save()
       module.dispose()
+      providers.dispose()
       renderer.destroy()
     },
     { once: true },

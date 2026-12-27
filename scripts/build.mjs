@@ -79,6 +79,7 @@ await build({
   entryPoints: [root + '/src/index.mjs'],
   outfile: 'dist/presentation.mjs',
 })
+copyFileSync(root + '/src/style.css', 'dist/presentation.css')
 const licenses = []
 const deps = new Set(
   Object.keys(bundle.metafile.inputs)
@@ -88,8 +89,15 @@ const deps = new Set(
 for (const dir of [...deps].sort()) {
   const { name, version } = JSON.parse(read(dir + '/package.json'))
   const notices = readdirSync(dir).filter((n) =>
-    /^(licen[cs]e|ofl|notice|copyright)(\.|$)/i.test(n),
+    /^(licen[cs]e|ofl|notice|copyright)([.-]|$)/i.test(n),
   )
+  if (name === 'tweakpane' && !notices.length) {
+    licenses.push(
+      name + ' ' + version,
+      read('.deps/map/modules/map/licenses/tweakpane-' + version + '.txt'),
+    )
+    continue
+  }
   if (!notices.length) throw Error(dir)
   licenses.push(name + ' ' + version, ...notices.map((f) => read(dir + '/' + f)))
 }

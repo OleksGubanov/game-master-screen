@@ -8,7 +8,7 @@ import {
 } from '../../../.deps/map/modules/map/src/index.mjs'
 import { identity, byKey, publicFrame } from '../../../.deps/cards/core.mjs'
 import { scenarioWorld, piece } from '../../../.deps/scenario/modules/scenario/src/index.mjs'
-import { Sources, worldAdapters, raster, permittedMap, decode } from '../src/index.mjs'
+import { el, button, Sources, worldAdapters, raster, permittedMap, decode } from '../src/index.mjs'
 import valley from './DT82.jpg'
 import temple from './DT1540.jpg'
 import forest from './DT78.jpg'
@@ -271,14 +271,19 @@ export async function makeProviders(settings, save, warning) {
     guard.start(map, 'snapshot', () => camera, 160, 90)
   }
   watch()
-  store.subscribe(null, (e) => {
+  const stop = store.subscribe(null, (e) => {
     if (!guard.active && current().public) watch()
     if (!permittedMap(store, current(), media)) invalidateSnapshots('map')
     if (e.targetIds.includes(actor)) sources.notify('actor')
     if (e.targetIds.includes(canvas)) sources.notify('fragment')
     sources.notify('map')
   })
-  return {
+  const p = {
+    dispose() {
+      stop()
+      guard.dispose()
+      for (const url of registered.values()) URL.revokeObjectURL(url)
+    },
     sources,
     settings,
     camera,
@@ -332,4 +337,47 @@ export async function makeProviders(settings, save, warning) {
       save()
     },
   }
+
+  for (const id of ['actor', 'map']) {
+    const item = sources.items.get(id)
+    item.tools = (d) => {
+      if (item.type === 'map') {
+        d.append(
+          el(
+            'p',
+            '',
+            'Изменения учебного мира сразу видны на живой карте. Смена тумана отзывает прежний кадр.',
+          ),
+        )
+        d.append(
+          el(
+            'div',
+            'row wrapping',
+            button('Шаг Адель', 'move', p.move, 'Шаг Адель'),
+            button('Сменить туман', 'fog', p.fog, 'Туман'),
+            button('Сменить свет', 'light', p.light, 'Свет'),
+          ),
+        )
+      }
+      if (item.type === 'card') {
+        const input = el('textarea')
+        input.setAttribute('aria-label', 'Открытое описание')
+        input.value = p.fact()
+        input.maxLength = 600
+        d.append(
+          input,
+          button(
+            'Изменить факт',
+            'pencil',
+            () => {
+              if (input.value.trim()) p.edit(input.value)
+              d.close()
+            },
+            'Изменить факт',
+          ),
+        )
+      }
+    }
+  }
+  return p
 }

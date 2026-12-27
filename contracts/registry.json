@@ -1,0 +1,92 @@
+[
+  {
+    "id": "presentation.workspace",
+    "version": 1,
+    "provider": "gms.presentation",
+    "consumers": ["demo", "mvp"],
+    "symbol": "mountPresentation",
+    "file": "modules/presentation/src/index.mjs",
+    "test": "tests/workspace.spec.mjs",
+    "rule": "Only compositions and editor preferences persist"
+  },
+  {
+    "id": "presentation.frame",
+    "version": 1,
+    "provider": "gms.presentation",
+    "consumers": ["demo", "mvp"],
+    "symbol": "Director",
+    "file": "modules/presentation/src/director.mjs",
+    "test": "tests/transport.test.mjs",
+    "rule": "Explicit publication, no restoration by undo"
+  },
+  {
+    "id": "presentation.receiver",
+    "version": 1,
+    "provider": "gms.presentation",
+    "consumers": ["player"],
+    "symbol": "receiveFrames",
+    "file": "modules/presentation/src/render.mjs",
+    "test": "tests/electron.mjs",
+    "rule": "Discard stale renderer tasks before drawing or acknowledging"
+  },
+  {
+    "id": "host.output",
+    "version": 1,
+    "provider": "application-host",
+    "consumers": ["gms.presentation"],
+    "symbol": "presentationHost",
+    "file": "desktop/master.cjs",
+    "test": "tests/electron.mjs",
+    "rule": "Session and sender bound, black on failure"
+  },
+  {
+    "id": "map.public",
+    "version": 1,
+    "provider": "map",
+    "consumers": ["gms.presentation"],
+    "symbol": "MapSource",
+    "file": ".deps/map/modules/map/src/index.mjs",
+    "test": "tests/map.spec.mjs",
+    "rule": "Only sealed pixels at audience aspect ratio"
+  },
+  {
+    "id": "cards.public",
+    "version": 1,
+    "provider": "cards",
+    "consumers": ["gms.presentation"],
+    "symbol": "publicFrame",
+    "file": ".deps/cards/core.mjs",
+    "test": "tests/map.spec.mjs",
+    "rule": "Explicit block and field grant"
+  },
+  {
+    "id": "scenario.public",
+    "version": 1,
+    "provider": "scenario",
+    "consumers": ["gms.presentation"],
+    "symbol": "scenarioWorld",
+    "file": ".deps/scenario/modules/scenario/src/index.mjs",
+    "test": "tests/workspace.spec.mjs",
+    "rule": "Only project output, shared pieces with permission"
+  },
+  {
+    "id": "media.rendition",
+    "version": 1,
+    "provider": "media-adapter",
+    "consumers": ["gms.presentation"],
+    "symbol": "raster",
+    "file": "modules/presentation/src/sources.mjs",
+    "test": "tests/workspace.spec.mjs",
+    "rule": "Local authorized media only, pixels without metadata"
+  },
+  {
+    "id": "dock.content",
+    "version": 1,
+    "provider": "dock",
+    "consumers": ["gms.presentation"],
+    "symbol": "DockRenderer",
+    "file": ".deps/dock/dist/renderer/index.js",
+    "test": "tests/workspace.spec.mjs",
+    "rule": "Disposal leaves output and world intact"
+  }
+]

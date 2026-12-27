@@ -24,6 +24,7 @@ export class Director {
     this.offSources = sources.subscribe((e) => this.invalidate(e))
   }
   reset(status) {
+    clearTimeout(this.loadTimer)
     this.ticket++
     this.sources.stop()
     this.active = null
@@ -88,9 +89,9 @@ export class Director {
     this.frozen = this.paused = this.dirty = false
     this.confirmed = null
     this.status = 'loading'
-    this.changed()
     try {
       this.sources.start(next.layers, sound)
+      this.changed()
       this.refresh()
       return true
     } catch {
@@ -107,9 +108,13 @@ export class Director {
     const job = ++this.ticket
     this.dirty = false
     this.busy = true
+    this.loadTimer = setTimeout(() => {
+      if (job === this.ticket) this.curtain('failed')
+    }, 8000)
     try {
       const scene = await compose(this.active, this.sources, this.size)
       if (job !== this.ticket) return
+      clearTimeout(this.loadTimer)
       this.busy = false
       if (!this.allowed()) return this.curtain('revoked')
       const packet = { session: this.session, rev: ++this.rev, scene }
@@ -125,6 +130,11 @@ export class Director {
     if (!this.active || !this.confirmed) return
     if (!this.allowed()) return this.curtain('revoked')
     this.frozen = !this.frozen
+    if (this.frozen && this.busy) {
+      clearTimeout(this.loadTimer)
+      this.ticket++
+      this.busy = false
+    }
     this.sources.pause(this.frozen || this.paused)
     if (!this.pending) this.status = this.frozen ? 'frozen' : this.paused ? 'paused' : 'live'
     if (!this.frozen) this.refresh()

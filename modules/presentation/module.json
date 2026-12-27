@@ -1,0 +1,21 @@
+{
+  "id": "gms.presentation",
+  "version": "26.1.0",
+  "private": true,
+  "entry": "src/index.mjs",
+  "style": "src/style.css",
+  "demo": "demo/main.mjs",
+  "owns": ["composition", "draft", "output revision", "confirmed copy", "review zoom"],
+  "provides": ["presentation.workspace", "presentation.frame", "presentation.receiver"],
+  "requires": [
+    "host.output",
+    "map.public",
+    "cards.public",
+    "scenario.public",
+    "media.rendition",
+    "dock.content"
+  ],
+  "commands": ["publish", "refresh", "curtain", "revoke", "toggleFreeze", "togglePause", "history"],
+  "events": ["sending", "ack", "offline", "error", "displays"],
+  "test": "npm run verify"
+}

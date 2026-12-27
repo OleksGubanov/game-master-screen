@@ -239,13 +239,11 @@ test('P08 P14 offline file adapter, original filename stays private, persists ac
   page: p,
 }) => {
   const w = await open(p)
-  await p
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'private-name.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(await p.locator('.picture canvas').screenshot()),
-    })
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'private-name.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(await p.locator('.picture canvas').screenshot()),
+  })
   await select(p, 'private-name.png')
   await publish(p)
   expect(JSON.stringify(await packets(p)).includes('private-name')).toBe(false)

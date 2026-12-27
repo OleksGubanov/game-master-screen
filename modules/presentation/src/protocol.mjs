@@ -105,7 +105,7 @@ export class OutputLink {
     this.rev = rev
     this.pending = { session, rev }
     this.notify({ kind: 'sending', session, rev, size: this.size })
-    this.timer = setTimeout(() => this.disconnect(), rev ? this.timeout : 2000)
+    this.timer = setTimeout(() => this.disconnect('error'), rev ? this.timeout : 2000)
     this.deliver(p)
   }
   async ack(a, copy) {

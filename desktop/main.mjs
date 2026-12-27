@@ -91,9 +91,19 @@ function boot() {
   Menu.setApplicationMenu(null)
   const privateSession = restricted('master', ['index.html', 'master.js', 'master.css'])
   const publicSession = restricted('screen', ['screen.html'])
-  const home = screen.getPrimaryDisplay().id
+  const { id: home, workArea } = screen.getPrimaryDisplay()
+  const width = Math.min(1440, workArea.width),
+    height = Math.min(920, workArea.height)
   const master = launch(
-    { width: 1440, height: 920, minWidth: 780, minHeight: 580, title: 'GMS · Эфир' },
+    {
+      width,
+      height,
+      x: workArea.x + Math.floor((workArea.width - width) / 2),
+      y: workArea.y + Math.floor((workArea.height - height) / 2),
+      minWidth: Math.min(width, 780),
+      minHeight: Math.min(height, 580),
+      title: 'GMS · Эфир',
+    },
     privateSession,
     'master.cjs',
   )
@@ -156,7 +166,11 @@ function boot() {
   ipcMain.on('connect', async (e, id) => {
     if (!gm(e) || typeof id !== 'string') return
     const choice = options().find((d) => d.id === id)
-    if (!choice) return disconnect('error')
+    if (!choice) {
+      disconnect('error')
+      notify({ kind: 'displays' })
+      return
+    }
     disconnect()
     const test = id === 'test'
     const bounds = test ? { width: 900, height: 550 } : choice.bounds
@@ -207,7 +221,8 @@ function boot() {
     }
   })
   ipcMain.on('ready', (e, size) => {
-    if (!active(e) || !viewport(size)) return
+    if (!active(e)) return
+    if (!viewport(size)) return disconnect('error')
     if (isReady && link.size?.width === size.width && link.size?.height === size.height) return
     clearTimeout(startup)
     isReady = true
@@ -240,7 +255,10 @@ function boot() {
     player.webContents.send('pulse')
   }, 900)
   function topology() {
-    if (!screen.getAllDisplays().some((d) => d.id === home)) {
+    if (
+      !screen.getAllDisplays().some((d) => d.id === home) ||
+      screen.getPrimaryDisplay().id !== home
+    ) {
       master.hide()
       disconnect()
       app.quit()

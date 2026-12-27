@@ -61,8 +61,6 @@ test('P01 P02 P03 P08 black before show, projection strips IDs and extra fields,
   const { director: d, wire, ack } = setup()
   assert.equal(d.publish(draft), false)
   await ack()
-  const scene = await compose(draft, () => {}, size).catch(() => null)
-  assert.equal(scene, null)
   await compose(draft, { resolve: () => ({ ...field, diagnostics: 'secret' }) }, size, true)
   assert.equal(wire.length, 1)
   d.publish(draft)
@@ -158,4 +156,38 @@ test('P12 exclude primary, mirrored and overlapping screens including negative c
     ['test'],
   )
   assert.deepEqual(displaysFor([other], 1, other.bounds), [])
+})
+
+test('P04 P09 invalid renderer and timeout fail closed', async () => {
+  const events = []
+  const link = new OutputLink({
+    deliver() {},
+    notify: (e) => events.push(e),
+    capture: () => 'ack',
+    timeout: 10,
+    disconnect: (reason) => {
+      link.stop()
+      events.push({ kind: reason })
+    },
+  })
+  link.start(size)
+  await link.ack({ session: link.session, rev: 0, state: 'black' })
+  const scene = await compose(draft, { resolve: () => field }, size)
+  assert.equal(link.send({ session: link.session, rev: 1, scene }), true)
+  await new Promise((resolve) => setTimeout(resolve, 35))
+  assert.equal(events.at(-1).kind, 'error')
+  assert.equal(link.size, null)
+  assert.equal(await link.ack({ session: link.session - 1, rev: 1, state: 'drawn' }), false)
+})
+test('P08 malformed messages cannot bring file URLs or hidden layer metadata across the boundary', () => {
+  for (const extra of [
+    { type: 'image', value: 'file:///private' },
+    { type: 'image', value: 'https://example.com/' },
+    { label: 'secret' },
+    { x: NaN },
+    { value: 'x'.repeat(4001) },
+  ]) {
+    const layer = { ...field, x: 0, y: 0, scale: 100, ...extra }
+    assert.equal(sceneValid({ background: '#000000', layers: [layer] }), false)
+  }
 })

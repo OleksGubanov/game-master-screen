@@ -11,7 +11,7 @@ export function raster(input, limit = 1920, format = 'image/png') {
   g.drawImage(input, 0, 0, c.width, c.height)
   return c.toDataURL(format, 0.91)
 }
-// Map 26.1 uses a token allowlist. Cards 26.7 also has individual
+// Map 26.2 uses a token allowlist. Cards 26.8 also has individual
 // secret/unknown flags. Reject the projection if those grants disagree.
 export function permittedMap(store, m, media) {
   if (m?.public !== true || [m.image, m.terrain.source].some((key) => key && !media.has(key)))
@@ -24,7 +24,8 @@ export function permittedMap(store, m, media) {
       const [def, key] = ref.split('/')
       const block = node.blocks.find((b) => b.defId === def)
       const field = block?.fields.find((f) => f.key === key)
-      if (!field || block.secret || field.secret || field.unknown) return false
+      if (!field || block.secret || field.secret || field.unknown || field.links?.length)
+        return false
     }
   }
   return true

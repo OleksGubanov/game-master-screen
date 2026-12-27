@@ -1,0 +1,83 @@
+{
+  "deps": {
+    "demo": [
+      "gms.presentation",
+      "gms.presentation"
+    ],
+    "mvp": [
+      "gms.presentation",
+      "gms.presentation"
+    ],
+    "player": [
+      "gms.presentation"
+    ],
+    "gms.presentation": [
+      "application-host",
+      "map",
+      "cards",
+      "scenario",
+      "media-adapter",
+      "dock"
+    ]
+  },
+  "reverse": {
+    "gms.presentation": [
+      {
+        "client": "demo",
+        "id": "presentation.workspace"
+      },
+      {
+        "client": "mvp",
+        "id": "presentation.workspace"
+      },
+      {
+        "client": "demo",
+        "id": "presentation.frame"
+      },
+      {
+        "client": "mvp",
+        "id": "presentation.frame"
+      },
+      {
+        "client": "player",
+        "id": "presentation.receiver"
+      }
+    ],
+    "application-host": [
+      {
+        "client": "gms.presentation",
+        "id": "host.output"
+      }
+    ],
+    "map": [
+      {
+        "client": "gms.presentation",
+        "id": "map.public"
+      }
+    ],
+    "cards": [
+      {
+        "client": "gms.presentation",
+        "id": "cards.public"
+      }
+    ],
+    "scenario": [
+      {
+        "client": "gms.presentation",
+        "id": "scenario.public"
+      }
+    ],
+    "media-adapter": [
+      {
+        "client": "gms.presentation",
+        "id": "media.rendition"
+      }
+    ],
+    "dock": [
+      {
+        "client": "gms.presentation",
+        "id": "dock.content"
+      }
+    ]
+  }
+}

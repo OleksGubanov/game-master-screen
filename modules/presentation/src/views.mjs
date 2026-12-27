@@ -250,42 +250,7 @@ function sourceTools(api, l, item) {
   d.append(
     el('p', 'muted', types[item.type] + ' · ' + (granted ? 'Доступ разрешён' : 'Доступ закрыт')),
   )
-  if (item.type === 'map') {
-    d.append(
-      el(
-        'p',
-        '',
-        'Изменения учебного мира сразу видны на живой карте. Смена тумана отзывает прежний кадр.',
-      ),
-    )
-    d.append(
-      el(
-        'div',
-        'row wrapping',
-        button('Шаг Адель', 'move', p.move, 'Шаг Адель'),
-        button('Сменить туман', 'fog', p.fog, 'Туман'),
-        button('Сменить свет', 'light', p.light, 'Свет'),
-      ),
-    )
-  }
-  if (item.type === 'card') {
-    const input = el('textarea')
-    input.setAttribute('aria-label', 'Открытое описание')
-    input.value = p.fact()
-    input.maxLength = 600
-    d.append(
-      input,
-      button(
-        'Изменить факт',
-        'pencil',
-        () => {
-          if (input.value.trim()) p.edit(input.value)
-          d.close()
-        },
-        'Изменить факт',
-      ),
-    )
-  }
+  item.tools?.(d)
   if (item.type === 'video') {
     const trial = item.poster.cloneNode()
     trial.className = 'private-trial'
@@ -315,8 +280,7 @@ export function prepView(node, api, areaId) {
   const { sources } = p
   const context = (state.contexts[areaId] ??= {})
   let ticket = 0,
-    disposed = false,
-    screen
+    disposed = false
   node.className = 'pw-prep'
   const picker = el('input')
   picker.type = 'file'
@@ -349,7 +313,6 @@ export function prepView(node, api, areaId) {
   const current = () => draft().layers[index()]
   async function preview() {
     const key = ++ticket
-    screen = null
     const data = structuredClone(draft())
     if (!data.layers.some((l) => l.visible)) {
       view.replaceChildren(el('span', 'muted', 'Все слои скрыты'))
@@ -363,7 +326,6 @@ export function prepView(node, api, areaId) {
     try {
       const frame = await api.preview(data, { width: 1280, height: 720 })
       if (ticket !== key || disposed) return
-      screen = frame
       view.replaceChildren(frame)
     } catch {
       if (ticket === key) view.replaceChildren(el('span', 'muted', 'Не удалось построить кадр'))
@@ -389,7 +351,7 @@ export function prepView(node, api, areaId) {
   picker.onchange = async () => {
     try {
       if (!picker.files.length) return
-      const id = await p.import(picker.files[0])
+      await p.import(picker.files[0])
       api.refresh()
       notice('Файл в источниках. Выберите его для подготовки.')
     } catch (e) {
@@ -400,13 +362,15 @@ export function prepView(node, api, areaId) {
   }
   async function snapshot() {
     const l = structuredClone(current())
-    if (!screen || !sources.allowed(l)) return
+    if (!sources.allowed(l)) return
+    const origin = ticket
     try {
       const single = { ...l, x: 0, y: 0, scale: 100, visible: true }
       const frame = await api.preview(
         { layers: [single], background: '#000000' },
         { width: 1600, height: 900 },
       )
+      if (origin !== ticket || disposed) throw Error()
       await p.snapshot(l, frame)
       api.refresh()
       shelf.scrollTop = shelf.scrollHeight
