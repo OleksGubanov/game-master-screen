@@ -82,14 +82,20 @@ export function newView(d, a) {
 }
 export function copyResource(d, a, x) {
   ask(a, 'Название копии', x.name + ' · копия', (name) => {
-    const copy = { ...structuredClone(x), id: uid(), version: 1, name, native: false }
-    if (x.kind === 'node') copy.schema = fork(x.schema)
+    const copy = {
+      ...structuredClone(d.store.get('templates', x.id)),
+      id: uid(),
+      version: 1,
+      name,
+      native: false,
+    }
+    if (x.kind !== 'visualization') copy.schema = fork(x.schema)
     else {
       copy.layout.id = uid()
       copy.layout.name = name
     }
     d.store.transact('template.create', (tx) => tx.put('templates', copy), {
-      lane: x.kind === 'node' ? 'data' : 'layout',
+      lane: x.kind === 'visualization' ? 'layout' : 'data',
     })
   })
 }

@@ -14,6 +14,10 @@ import {
   normalize,
 } from '../core.mjs'
 import {
+  glyph,
+  toolButton,
+  popup,
+  ask,
   embedded,
   dismiss,
   context,
@@ -27,7 +31,7 @@ import {
   notice,
   attempt,
 } from './ui.mjs'
-import { zoom, panViewport } from './chrome.mjs'
+import { tagGraph } from './tag-graph.mjs'
 import { imageControl } from './identity.mjs'
 import { pickItem } from './picker.mjs'
 export const tagItems = (s) =>
@@ -83,13 +87,14 @@ export function choices(p, title, items, ids) {
   const head = el(box, 'summary'),
     search = input(box, '', 'Найти · ' + title),
     list = div(box, 'checklist')
+  let limit = 100
   function update() {
     head.textContent = title + ' · ' + selected.size
     list.replaceChildren()
-    for (const x of items
-      .filter((x) => normalize(x.name).includes(normalize(search.value)))
+    const matches = items
+      .filter((x) => normalize([x.name, x.aliases].join(' ')).includes(normalize(search.value)))
       .sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)))
-      .slice(0, 100)) {
+    for (const x of matches.slice(0, limit)) {
       const row = el(list, 'label', 'line'),
         check = el(row, 'input')
       check.type = 'checkbox'
@@ -101,23 +106,39 @@ export function choices(p, title, items, ids) {
         head.textContent = title + ' · ' + selected.size
       }
     }
+    if (matches.length > limit)
+      btn(
+        list,
+        'Показать ещё · ' + (matches.length - limit),
+        () => {
+          limit += 100
+          update()
+        },
+        'small',
+      )
   }
   search.oninput = update
   update()
   return () => [...selected]
 }
-function editTag(s, a, source) {
+function editTag(s, a, source, pack) {
   const t = source ? structuredClone(source) : tagNode(''),
     b = identity(t)
   form(
     a,
     source ? 'Изменить тег' : 'Создать тег',
     (p) => {
-      const fields = b.fields.map((f) => input(p, f.value, f.label))
-      const icon = input(p, b.appearance?.icon, 'Значок'),
-        color = input(p, t.color, 'Цвет')
+      const fields = b.fields.map((f) => {
+        const row = el(p, 'label', 'tag-label', f.label)
+        return input(row, f.value, f.label, f.key === 'summary' ? 'textarea' : 'input')
+      })
+      const row = div(p, 'tag-style')
+      const icon = input(el(row, 'label', 'tag-label', 'Значок'), b.appearance?.icon, 'Значок')
+      const color = input(el(row, 'label', 'tag-label', 'Цвет'), t.color, 'Цвет')
       color.type = 'color'
-      const image = imageControl(p, b.appearance)
+      const asset = el(p, 'details', 'options')
+      el(asset, 'summary', '', b.appearance?.image ? 'Изображение тега · 1' : 'Изображение тега')
+      const image = imageControl(asset, b.appearance)
       const items = tagItems(s).filter((x) => x.id !== t.id)
       const parents = choices(p, 'Разновидность', items, t.parents)
       const related = choices(p, 'Связанные теги', items, t.related)
@@ -153,7 +174,15 @@ function editTag(s, a, source) {
           ),
         ]
         if (source) ensure(s.get('tags', source.id) === source, 'Тег уже изменён')
-        s.transact('tag.save', (tx) => tx.put('tags', t))
+        s.transact('tag.save', (tx) => {
+          tx.put('tags', t)
+          if (pack) {
+            const current = tx.edit('packs', pack.id)
+            current.tags.push(t.id)
+            current.version++
+          }
+        })
+        if (a.tagCache?.[a.tagMode]) a.tagCache[a.tagMode].query = ''
         tagEditor(s, a, a.tagMode ?? 'Список', t.id)
       }
     },
@@ -196,8 +225,9 @@ function packDialog(s, a, source) {
 }
 function packs(s, a, p, id) {
   const reload = () => tagEditor(s, a, 'Наборы', id)
-  const row = div(p, 'line wrap')
-  btn(row, 'Новый набор', () => packDialog(s, a))
+  const row = div(p, 'collection-tools pack-select')
+  const cache = a.tagCache['Наборы']
+  btn(row, 'Новый набор', () => packDialog(s, a), 'small primary')
   btn(row, 'Импорт…', () => {
     const file = el(null, 'input')
     file.type = 'file'
@@ -263,34 +293,51 @@ function packs(s, a, p, id) {
   })
   const all = s.values('packs')
   const x = s.get('packs', id) ?? all[0]
-  if (!x) return
+  if (!x) {
+    div(p, 'empty', 'Создайте набор или импортируйте файл тегов.')
+    return
+  }
   id = x.id
   a.lastPack = id
   if (a.collection) {
     a.collection.selected = id
     a.collection.remember()
   }
-  select(
+  a.rememberTags?.()
+  const picker = select(
     row,
     all.map((x) => [x.id, x.name]),
     id,
     (next) => tagEditor(s, a, 'Наборы', next),
     'Набор',
   )
-  div(
-    p,
-    'muted',
-    'Группы упорядочивают теги. Перенос меняет группу, Ctrl создаёт вторую ссылку. Файл gms-tags-1 содержит наборы, теги, определения и словари.',
+  row.prepend(picker)
+  const area = div(p, 'pack-body')
+  const top = div(area, 'pack-heading')
+  const title = div(top, 'pack-title')
+  el(title, 'strong', '', x.name)
+  el(title, 'span', x.enabled ? 'accent' : 'muted', x.enabled ? 'Подключён' : 'Отключён')
+  el(title, 'span', 'muted', 'v' + x.version)
+  if (x.dependencies?.length) {
+    const links = div(top, 'pack-deps')
+    el(links, 'span', 'muted', 'Зависит от')
+    for (const dep of x.dependencies)
+      btn(links, s.get('packs', dep)?.name, () => tagEditor(s, a, 'Наборы', dep), 'small')
+  }
+  const tools = div(top, 'pack-actions')
+  btn(tools, 'Изменить', () => packDialog(s, a, x), 'small')
+  btn(
+    tools,
+    'В графе',
+    () => {
+      const prefs = (a.tagCache['Граф'] ??= {})
+      prefs.scope = 'pack/' + x.id
+      prefs.query = ''
+      prefs.camera = null
+      tagEditor(s, a, 'Граф', x.tags.includes(a.lastTag) ? a.lastTag : x.tags[0])
+    },
+    'small',
   )
-  div(
-    p,
-    'muted',
-    'Зависимости · ' +
-      (x.dependencies?.map((id) => s.get('packs', id)?.name ?? id).join(', ') || 'нет'),
-  )
-  const tools = div(p, 'line wrap')
-  div(tools, 'muted', 'Версия ' + x.version)
-  btn(tools, 'Изменить', () => packDialog(s, a, x))
   function change(fn, bump = true) {
     s.transact('pack.edit', (tx) => {
       const y = tx.edit('packs', id)
@@ -312,13 +359,126 @@ function packs(s, a, p, id) {
     setTimeout(() => URL.revokeObjectURL(link.href), 2000)
   })
 
+  const searchRow = div(area, 'pack-search')
+  const search = input(searchRow, cache.query, 'Найти в наборе')
+  search.type = 'search'
+  const used = new Set(x.groups.flatMap((g) => g.tags))
+  const ungrouped = btn(
+    searchRow,
+    'Без группы · ' + x.tags.filter((id) => !used.has(id)).length,
+    () => {
+      cache.ungrouped = !cache.ungrouped
+      filter()
+    },
+    'small',
+  )
+  const sections = div(area, 'pack-sections')
+  const contents = div(sections, 'pack-members')
+  const groups = div(sections, 'pack-groups')
+  const groupBar = div(groups, 'group-heading')
+  el(groupBar, 'strong', 'grow', 'Группы · ' + x.groups.length)
+  const addGroup = btn(
+    groupBar,
+    '＋ Группа',
+    (_, anchor) =>
+      ask(anchor, 'Название группы', '', (name) =>
+        change((y) => y.groups.push({ id: uid(), name, tags: [] })),
+      ),
+    'small',
+  )
+  addGroup.title = 'Группы упорядочивают теги, не меняя наследование'
+  const parts = []
   for (const group of [{ name: 'Состав', tags: x.tags }, ...x.groups]) {
-    const target = div(p, 'card')
-    div(target, 'eyebrow', group.name)
-    const line = div(target, 'line wrap')
+    const target = div(group.id ? groups : contents, 'card pack-section')
+    const header = div(target, 'group-heading')
+    el(header, 'strong', 'grow', group.name + ' · ' + group.tags.length)
+    if (group.id) {
+      toolButton(header, 'edit', 'Переименовать · ' + group.name, (_, button) =>
+        ask(button, 'Название группы', group.name, (name) =>
+          change((y) => (y.groups.find((g) => g.id === group.id).name = name)),
+        ),
+      )
+      toolButton(header, 'more', 'Действия группы · ' + group.name, (_, button) =>
+        menu(button, [
+          [
+            'Удалить группу…',
+            () => {
+              if (confirm('Удалить группу «' + group.name + '»? Все её теги останутся в наборе.'))
+                change((y) => (y.groups = y.groups.filter((g) => g.id !== group.id)))
+            },
+            'danger',
+          ],
+        ]),
+      )
+    } else
+      toolButton(header, 'add', 'Добавить тег в набор', (_, button) =>
+        pickItem(
+          s,
+          button,
+          'tag',
+          tagItems(s).filter((t) => !x.tags.includes(t.id)),
+          {
+            title: 'Добавить в набор',
+            pick: (key) => change((y) => y.tags.push(key)),
+          },
+        ),
+      )
+    const line = div(target, 'pack-items')
+    parts.push({ line, group, target })
+    const empty = div(
+      target,
+      'muted pack-empty',
+      group.id ? 'Перенесите сюда теги' : 'В наборе нет тегов',
+    )
+    empty.hidden = !!group.tags.length
+
     for (const key of group.tags) {
       const title = nameOf(s.get('tags', key))
-      const chip = el(line, 'span', 'tag', title)
+      const chip = el(line, 'span', 'tag')
+      chip.dataset.tag = key
+      chip.title = title
+      const link = btn(
+        chip,
+        title,
+        (_, anchor) =>
+          menu(anchor, [
+            [title],
+            [
+              'Открыть в графе',
+              () => {
+                const prefs = (a.tagCache['Граф'] ??= {})
+                prefs.scope = 'pack/' + x.id
+                prefs.query = ''
+                tagEditor(s, a, 'Граф', key)
+              },
+            ],
+            ['Показать в дереве', () => tagEditor(s, a, 'Дерево', key)],
+            ...x.groups
+              .filter((g) => !g.tags.includes(key))
+              .map((g) => [
+                'Добавить в «' + g.name + '»',
+                () => change((y) => y.groups.find((item) => item.id === g.id).tags.push(key)),
+              ]),
+            !group.id && [
+              'Убрать из набора…',
+              () => {
+                if (
+                  confirm(
+                    'Убрать тег «' + title + '» из набора и его групп? Тег останется в проекте.',
+                  )
+                )
+                  change((y) => {
+                    y.tags = y.tags.filter((id) => id !== key)
+                    for (const g of y.groups) g.tags = g.tags.filter((id) => id !== key)
+                  })
+              },
+              'danger',
+            ],
+          ]),
+        'pack-link',
+      )
+      link.style.setProperty('--tag-color', s.get('tags', key).color)
+      context(link, () => link.click())
       chip.draggable = true
       chip.ondragstart = (e) =>
         e.dataTransfer.setData('application/x-tag', JSON.stringify([key, group.id]))
@@ -336,11 +496,17 @@ function packs(s, a, p, id) {
         )
     }
     if (group.id) {
-      target.ondragover = (e) => e.preventDefault()
+      target.title = 'Перетаскивание переносит тег, Ctrl оставляет его в исходной группе'
+      target.ondragover = (e) => {
+        if (e.dataTransfer.types.includes('application/x-tag')) e.preventDefault()
+      }
       target.ondrop = (e) =>
         attempt(() => {
           e.preventDefault()
-          const [key, from] = JSON.parse(e.dataTransfer.getData('application/x-tag'))
+          const data = e.dataTransfer.getData('application/x-tag')
+          if (!data) return
+          const [key, from] = JSON.parse(data)
+          if (from === group.id) return
           ensure(x.tags.includes(key))
           change((y) => {
             if (from && !e.ctrlKey) {
@@ -369,6 +535,35 @@ function packs(s, a, p, id) {
       )
     }
   }
+  function filter() {
+    const term = normalize(search.value)
+    cache.query = search.value
+    ungrouped.classList.toggle('active', !!cache.ungrouped)
+    ungrouped.setAttribute('aria-pressed', !!cache.ungrouped)
+    for (const { line, group, target } of parts) {
+      let count = 0
+      for (const el of line.children) {
+        const tag = s.get('tags', el.dataset.tag)
+        const name = normalize(nameOf(tag) + ' ' + byKey(identity(tag), 'aliases').value)
+        el.hidden =
+          (!group.id && cache.ungrouped && used.has(tag.id)) ||
+          (!name.includes(term) && !normalize(group.name).includes(term))
+        if (!el.hidden) count++
+      }
+      const empty = target.querySelector('.pack-empty')
+      empty.hidden = count > 0
+      if (!count && group.tags.length) empty.textContent = 'Нет совпадений'
+    }
+    a.rememberTags?.()
+  }
+  search.oninput = filter
+  filter()
+  area.scrollTop = cache.id === id ? (cache.top ?? 0) : 0
+  area.onscroll = () => {
+    cache.id = id
+    cache.top = area.scrollTop
+    a.rememberTags?.()
+  }
 }
 export function tagEditor(s, a, mode = 'Граф', id) {
   const existing = a.closest('.dock')?.querySelector(':scope > .catalogue')
@@ -378,364 +573,453 @@ export function tagEditor(s, a, mode = 'Граф', id) {
     dismiss(existing)
   }
   const dock = a.collection
+  const owner = a.cardsOwner
+  const prefs = owner && ((owner.catalogs ??= {}).tags ??= {})
+  if (prefs) {
+    a.lastTag ??= prefs.lastTag
+    a.lastPack ??= prefs.lastPack
+  }
+  const remember = () => {
+    if (prefs) {
+      Object.assign(prefs, { lastTag: a.lastTag, lastPack: a.lastPack, cache: a.tagCache })
+      owner.remember()
+    }
+    dock?.remember()
+  }
+  a.rememberTags = remember
   a.tagMode = mode
-  if (mode !== 'Наборы') id ??= a.lastTag
+  a.tagCache ??= prefs?.cache ?? {}
+  const cache = (a.tagCache[mode] ??= {})
+  id ??= mode === 'Наборы' ? a.lastPack : a.lastTag
   const state = embedded(a, 'catalogue')
   state.permanent = !!dock
   if (dock) {
     dock.mode = mode
     dock.selected = id
-    dock.remember()
+    remember()
   }
   const { panel: p, close } = state
   p.dataset.mode = mode
-  const head = div(p, 'line wrap tag-nav')
-  el(head, 'h3', 'grow', 'Теги')
-  for (const m of ['Граф', 'Дерево', 'Список', 'Наборы'])
-    btn(
-      head,
-      m,
-      () => tagEditor(s, a, m, m === 'Наборы' ? a.lastPack : a.lastTag),
-      mode === m ? 'active' : '',
-    )
-  if (!dock) btn(head, '‹ Назад', close, 'small', 'Закрыть')
+  const head = div(p, 'tag-nav')
+  for (const [m, icon] of [
+    ['Граф', 'graph'],
+    ['Дерево', 'tree'],
+    ['Список', 'list'],
+    ['Наборы', 'packs'],
+  ]) {
+    const tab = btn(head, '', () => tagEditor(s, a, m), mode === m ? 'active' : '', m)
+    glyph(tab, icon)
+    el(tab, 'span', '', m)
+    tab.setAttribute('aria-pressed', mode === m)
+  }
+  if (!dock) toolButton(head, 'close', 'Закрыть', close)
+  let clearGraph
   const off = s.subscribe(null, (event) => {
-    if (!event.changes.some((c) => ['tags', 'packs'].includes(c.table))) return
+    if (!event.changes.some((c) => ['tags', 'packs', 'nodes', 'templates'].includes(c.table)))
+      return
     queueMicrotask(() => {
       if (p.isConnected && !p.hidden) tagEditor(s, a, mode, id)
+      else if (p.isConnected) p.dataset.refresh = 'true'
     })
   })
-  let clearGraph
+  const observer = new MutationObserver(() => {
+    if (!p.hidden && p.dataset.refresh && p.isConnected) tagEditor(s, a, mode, id)
+  })
+  observer.observe(p, { attributes: true, attributeFilter: ['hidden'] })
   state.cleanup = () => {
     off()
     clearGraph?.()
+    observer.disconnect()
   }
   if (mode === 'Наборы') return packs(s, a, p, id)
-  a.tagCache ??= {}
-  const cache = (a.tagCache[mode] ??= {})
-  const row = div(p, 'line'),
-    q = input(row, cache.query, 'Поиск тегов')
-  q.className = 'grow'
-  btn(row, 'Создать тег', () => editTag(s, a), 'primary')
-  const panel = div(p, 'split-catalog'),
-    list = div(panel, 'tag-list'),
-    detail = div(panel)
-  const all = s.values('tags'),
-    children = new Map()
+  const graph = mode === 'Граф',
+    tree = mode === 'Дерево'
+  const all = s.values('tags').sort((x, y) => nameOf(x).localeCompare(nameOf(y), 'ru'))
+  const lookup = (key) => s.get('tags', key)
+  const children = new Map(),
+    incoming = new Map()
   for (const t of all)
-    for (const key of t.parents) {
-      if (!children.has(key)) children.set(key, [])
-      children.get(key).push(t)
+    for (const [kind, index] of [
+      ['parents', children],
+      ['related', incoming],
+    ]) {
+      for (const key of t[kind]) {
+        if (!index.has(key)) index.set(key, [])
+        index.get(key).push(t)
+      }
     }
-  const associated = new Set(all.flatMap((t) => t.related))
-  const isolated = all.filter(
-    (t) => !t.parents.length && !t.related.length && !children.has(t.id) && !associated.has(t.id),
+  const related = (t) => [...new Set([...t.related.map(lookup), ...(incoming.get(t.id) ?? [])])]
+  const isolated = all.filter((t) => !t.parents.length && !children.has(t.id) && !related(t).length)
+  const row = div(p, 'collection-tools')
+  const q = input(row, cache.query, 'Поиск тегов')
+  q.type = 'search'
+  const scopes = [
+    ['local', 'Окружение'],
+    ['project', 'Весь проект'],
+    ...s.values('packs').map((x) => ['pack/' + x.id, 'Набор · ' + x.name]),
+  ]
+  if (!scopes.some(([key]) => key === cache.scope)) cache.scope = 'local'
+  const pack = () => s.get('packs', cache.scope?.split('/')[1])
+  if (graph) {
+    const scope = select(
+      row,
+      scopes,
+      cache.scope,
+      (value) => {
+        cache.scope = value
+        cache.camera = null
+        cache.scale = 1
+        const tags = pack()?.tags
+        q.value = cache.query = ''
+        if (tags && !tags.includes(id)) id = tags[0]
+        remember()
+        tagEditor(s, a, mode, id)
+      },
+      'Область графа',
+    )
+    scope.title = scope.selectedOptions[0].text
+  }
+  const collapsed = new Set(cache.closed ?? [])
+  if (tree) {
+    const toggle = toolButton(row, 'tree', 'Свернуть ветви', () => {
+      if (collapsed.size) collapsed.clear()
+      else for (const k of children.keys()) collapsed.add(k)
+      cache.closed = [...collapsed]
+      remember()
+      draw()
+    })
+    toggle.title = 'Свернуть или развернуть все ветви'
+  }
+  const create = btn(
+    row,
+    '',
+    () => editTag(s, a, undefined, graph ? pack() : undefined),
+    'primary new-tag',
+    'Создать тег',
   )
-  if (mode === 'Граф') {
-    panel.classList.add('graph-mode')
-    if (isolated.length)
-      btn(
-        row,
-        'Без связей · ' + isolated.length,
-        (_, anchor) =>
-          pickItem(
-            s,
-            anchor,
-            'tag',
-            isolated.map((t) => ({ id: t.id, name: nameOf(t) })),
-            {
-              title: 'Теги без связей',
-              pick: (key) => show(s.get('tags', key)),
-            },
-          ),
-        'small',
-      )
+  glyph(create, 'add')
+  el(create, 'span', '', 'Создать тег')
+  const panel = div(p, 'split-catalog ' + (graph ? 'graph-mode' : 'tag-browser'))
+  const list = div(panel, 'tag-list')
+  const detail = div(panel, 'tag-detail')
+  const foot = div(p, 'collection-foot tag-foot')
+  const change = (source, kind, old, next) => {
+    ensure(lookup(source.id) === source, 'Тег уже изменён')
+    s.transact('tag.save', (tx) => {
+      const tag = tx.edit('tags', source.id)
+      if (old) tag[kind] = tag[kind].filter((k) => k !== old)
+      if (next && !tag[kind].includes(next)) tag[kind].push(next)
+    })
+  }
+  function choose(anchor, kind, old, source) {
+    pickItem(
+      s,
+      anchor,
+      'relation',
+      tagItems(s).filter((t) => t.id !== source.id && !source[kind].includes(t.id)),
+      {
+        title: kind === 'parents' ? 'Выберите родителя' : 'Выберите ассоциацию',
+        pick: (key) => change(source, kind, old, key),
+      },
+    )
+  }
+  const edit = (t) => editTag(s, a, t)
+  function relation(anchor, t) {
+    menu(anchor, [
+      ['Родитель', () => choose(anchor, 'parents', null, t)],
+      ['Ассоциация', () => choose(anchor, 'related', null, t)],
+    ])
+  }
+  function remove(t) {
+    const users = tagUsers(s, t.id)
+    ensure(!users.length, 'Сначала снимите назначения и ссылки в зависимостях')
+    if (confirm('Удалить тег «' + nameOf(t) + '» из проекта?'))
+      s.transact('tag.remove', (tx) => tx.remove('tags', t.id))
+  }
+  function graphFor(t) {
+    const prefs = (a.tagCache['Граф'] ??= {})
+    prefs.scope = 'local'
+    prefs.query = ''
+    tagEditor(s, a, 'Граф', t.id)
+  }
+  function commands(b, t, e) {
+    menu(
+      b,
+      [
+        [nameOf(t)],
+        ['Изменить тег', () => edit(t)],
+        !graph && ['Показать в графе', () => graphFor(t)],
+        ['Добавить родителя', () => choose(b, 'parents', null, t)],
+        ['Добавить ассоциацию', () => choose(b, 'related', null, t)],
+        [
+          'Добавить в набор…',
+          () =>
+            pickItem(
+              s,
+              b,
+              'packs',
+              s.values('packs').filter((x) => !x.tags.includes(t.id)),
+              {
+                title: 'Добавить в набор',
+                pick: (key) =>
+                  s.transact('pack.edit', (tx) => {
+                    const x = tx.edit('packs', key)
+                    x.tags.push(t.id)
+                    x.version++
+                  }),
+              },
+            ),
+        ],
+        ['Удалить тег', () => remove(t), 'danger'],
+      ],
+      e,
+    )
+  }
+  function chooseResult(t) {
+    if (graph) {
+      q.value = cache.query = ''
+      draw()
+    }
+    show(t)
   }
   function show(t) {
     clearGraph?.()
-    for (const link of list.children) link.classList.toggle('active', link.dataset.id === t.id)
-    id = t.id
-    a.lastTag = t.id
-    if (dock) {
-      dock.selected = id
-      dock.remember()
-    }
     detail.replaceChildren()
+    foot.replaceChildren()
+    if (!t) {
+      div(detail, 'empty', all.length ? 'Теги не найдены' : 'Создайте первый тег')
+      return
+    }
+    id = a.lastTag = t.id
+    if (dock) dock.selected = id
+    remember()
+    for (const link of list.querySelectorAll('[data-id]'))
+      link.classList.toggle('active', link.dataset.id === id)
     const b = identity(t)
-    const bar = div(detail, 'line wrap')
-    el(bar, 'strong', 'grow', nameOf(t)).style.borderBottom = '3px solid ' + t.color
-    btn(bar, 'Изменить', () => editTag(s, a, t))
-    div(detail, 'muted', byKey(b, 'aliases').value)
-    div(detail, 'prose', byKey(b, 'summary').value)
-    if (b.appearance?.image) el(detail, 'img', 'tagpic').src = b.appearance.image
-    const parents = t.parents.map((k) => s.get('tags', k)),
-      kids = children.get(id) ?? []
-    if (mode === 'Граф') {
-      const linkTo = (anchor, kind, old, source = t) => {
-        const choices = tagItems(s).filter(
-          (x) => x.id !== source.id && !source[kind].includes(x.id),
-        )
-        pickItem(s, anchor, 'relation', choices, {
-          title: kind === 'parents' ? 'Выберите родителя' : 'Выберите ассоциацию',
-          pick: (key) => {
-            s.transact('tag.save', (tx) => {
-              const tag = tx.edit('tags', source.id)
-              if (old) tag[kind] = tag[kind].filter((x) => x !== old)
-              tag[kind].push(key)
-            })
-          },
-        })
-      }
-      const relation = (anchor) =>
-        menu(anchor, [
-          ['Родитель', () => linkTo(anchor, 'parents')],
-          ['Ассоциация', () => linkTo(anchor, 'related')],
-        ])
-      btn(bar, '＋ Связь', (_, a) => relation(a), 'small')
-      const box = div(detail, 'graph-wrap')
-      const viewport = div(box, 'graph')
-      const graph = div(viewport, 'network')
-      const lines = []
-      function branch(items, cls) {
-        if (!items.length) return
-        const group = div(graph, cls)
-        for (const node of items) {
-          const b = btn(group, nameOf(node), () => show(node), node === t ? 'active' : 'small')
-          b.title = nameOf(node)
-          b.dataset.tag = node.id
-          context(b, () =>
-            menu(b, [
-              node !== t && ['Выбрать', () => show(node)],
-              ['Изменить тег', () => editTag(s, a, node)],
-              ['Добавить родителя', () => linkTo(b, 'parents', null, node)],
-              ['Добавить ассоциацию', () => linkTo(b, 'related', null, node)],
-            ]),
-          )
-          if (node !== t) lines.push([b, node, cls])
-        }
-      }
-      branch(parents, 'ancestors')
-      branch([t], 'selected-tag')
-      branch(kids, 'descendants')
-      branch(
-        t.related.map((k) => s.get('tags', k)),
-        'related',
-      )
-      if (!lines.length) {
-        const group = div(graph, 'neighbors')
-        if (isolated.includes(t)) div(group, 'muted', 'У тега пока нет связей')
-        for (const incoming of all.filter((x) => x.related.includes(t.id))) {
-          const link = btn(group, nameOf(incoming), () => show(incoming), 'small')
-          link.title = 'Ассоциация с этим тегом'
-        }
-        btn(group, 'Связать с тегом', (_, anchor) => relation(anchor), 'small')
-      }
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-      graph.prepend(svg)
-      const main = graph.querySelector('.selected-tag button')
-      function connections() {
-        svg.replaceChildren()
-        const center = (b) => [b.offsetLeft + b.offsetWidth / 2, b.offsetTop + b.offsetHeight / 2]
-        for (const [button, node, cls] of lines) {
-          const isChild = cls === 'descendants',
-            assoc = cls === 'related'
-          const from = isChild ? button : main,
-            to = isChild ? main : button
-          const src = isChild ? node : t,
-            dest = isChild ? t : node
-          const kind = assoc ? 'related' : 'parents'
-          const [x1, y1] = center(from),
-            [x2, y2] = center(to)
-          const start = y1 - from.offsetHeight / 2,
-            end = y2 + to.offsetHeight / 2
-          const middle = (start + end) / 2
-          const path = document.createElementNS(svg.namespaceURI, 'path')
-          path.setAttribute(
-            'd',
-            assoc
-              ? 'M' +
-                  x1 +
-                  ' ' +
-                  y1 +
-                  ' H10 V' +
-                  (y2 - to.offsetHeight / 2 - 13) +
-                  ' H' +
-                  x2 +
-                  ' V' +
-                  y2
-              : 'M' +
-                  x1 +
-                  ' ' +
-                  start +
-                  ' C' +
-                  x1 +
-                  ' ' +
-                  middle +
-                  ' ' +
-                  x2 +
-                  ' ' +
-                  middle +
-                  ' ' +
-                  x2 +
-                  ' ' +
-                  end +
-                  ' m-5 7 l5 -7 5 7',
-          )
-          path.setAttribute('class', assoc ? 'edge assoc' : 'edge')
-          const label = nameOf(src) + (assoc ? ' ↔ ' : ' → ') + nameOf(dest)
-          const hit = path.cloneNode()
-          hit.setAttribute('class', 'edge-hit')
-          hit.setAttribute('tabindex', '0')
-          hit.setAttribute('role', 'button')
-          hit.setAttribute('aria-label', label)
-          const actions = (e) => {
-            for (const x of svg.children) x.classList.remove('highlight')
-            path.classList.add('highlight')
-            menu(
-              main,
-              [
-                [label],
-                ['Изменить связь…', () => linkTo(main, kind, dest.id, src)],
-                [
-                  'Убрать связь',
-                  () => {
-                    s.transact('tag.save', (tx) => {
-                      const tag = tx.edit('tags', src.id)
-                      tag[kind] = tag[kind].filter((k) => k !== dest.id)
-                    })
-                  },
-                  'danger',
-                ],
-              ],
-              e,
+    const bar = div(detail, 'tag-heading')
+    const title = el(bar, 'strong', '', nameOf(t))
+    title.style.setProperty('--tag-color', t.color)
+    title.title = nameOf(t)
+    context(title, (e) => commands(title, t, e))
+    toolButton(bar, 'edit', 'Изменить', () => edit(t))
+    btn(bar, '＋ Связь', (_, anchor) => relation(anchor, t), 'small tag-connect')
+    toolButton(bar, 'more', 'Действия тега', (_, anchor) => commands(anchor, t))
+    const parents = t.parents.map(lookup),
+      kids = children.get(t.id) ?? [],
+      associations = related(t)
+    const metadata = (where) => {
+      const aliases = byKey(b, 'aliases').value
+      const description = byKey(b, 'summary').value
+      if (b.appearance?.image) el(where, 'img', 'tagpic').src = b.appearance.image
+      if (aliases) div(where, 'muted', aliases)
+      if (description) div(where, 'prose', description)
+    }
+    if (graph) {
+      const local = cache.scope === 'local'
+      const items = local
+        ? [...new Set([t, ...parents, ...kids, ...associations])]
+        : (pack()?.tags.map(lookup) ?? all)
+      const scope = div(foot, 'graph-info')
+      if (isolated.length)
+        btn(
+          scope,
+          'Без связей · ' + isolated.length,
+          (_, anchor) => {
+            pickItem(
+              s,
+              anchor,
+              'tag',
+              isolated.map((t) => ({ id: t.id, name: nameOf(t) })),
+              {
+                title: 'Теги без связей',
+                pick: (key) => {
+                  if (pack() && !pack().tags.includes(key)) graphFor(lookup(key))
+                  else chooseResult(lookup(key))
+                },
+              },
             )
-          }
-          hit.onclick = actions
-          hit.oncontextmenu = (e) => {
-            e.preventDefault()
-            actions(e)
-          }
-          hit.onkeydown = (e) => {
-            if (['Enter', ' '].includes(e.key)) {
-              e.preventDefault()
-              actions()
-            }
-          }
-          svg.append(hit, path)
+          },
+          'small',
+        )
+      if (items.length) {
+        cache.scale ??= a.graphScale
+        clearGraph = tagGraph(detail, foot, {
+          items,
+          selected: t,
+          local,
+          change,
+          edit,
+          show,
+          choose,
+          cache,
+          remember,
+          relation: (anchor) => relation(anchor, t),
+        })
+      } else div(detail, 'empty', 'В этом наборе нет тегов')
+    } else {
+      const content = div(detail, 'tag-facts')
+      metadata(content)
+      btn(content, 'Показать в графе', () => graphFor(t), 'small')
+      for (const [name, items] of [
+        ['Родители', parents],
+        ['Дочерние теги', kids],
+        ['Ассоциации', associations],
+      ]) {
+        if (!items.length) continue
+        el(content, 'h4', '', name)
+        const links = div(content, 'line wrap')
+        for (const linked of items) {
+          const x = btn(
+            links,
+            nameOf(linked),
+            () => {
+              q.value = cache.query = ''
+              draw()
+              show(linked)
+              list.querySelector('.active')?.scrollIntoView({ block: 'nearest' })
+            },
+            'small',
+          )
+          x.style.borderLeft = '3px solid ' + linked.color
+          context(x, (e) => commands(x, linked, e))
         }
       }
-      const observer = new ResizeObserver(connections)
-      observer.observe(graph)
-      clearGraph = () => observer.disconnect()
-      panViewport(viewport, (x, y) => viewport.scrollBy(-x, -y))
-      zoom(
-        box,
-        graph,
-        a.graphScale ?? 1,
-        (x) => {
-          a.graphScale = x
-          dock?.remember()
-        },
-        {
-          viewport,
-          fit: () =>
-            Math.min(
-              1,
-              viewport.clientWidth / graph.offsetWidth,
-              viewport.clientHeight / graph.offsetHeight,
-            ),
-        },
+      const memberships = s.values('packs').filter((x) => x.tags.includes(t.id))
+      if (memberships.length) el(content, 'h4', '', 'Наборы')
+      for (const pack of memberships)
+        btn(content, pack.name, () => tagEditor(s, a, 'Наборы', pack.id), 'small')
+      el(
+        foot,
+        'span',
+        'catalog-count',
+        new Set(Array.from(list.querySelectorAll('[data-id]'), (el) => el.dataset.id)).size +
+          ' / ' +
+          all.length,
       )
-      requestAnimationFrame(() => {
-        if (!p.hidden && viewport.isConnected) {
-          const previous = cache.camera?.id === t.id ? cache.camera : null
-          viewport.onscroll = () => {
-            cache.camera = { id: t.id, x: viewport.scrollLeft, y: viewport.scrollTop }
-            dock?.remember()
-          }
-          viewport.scrollLeft = previous?.x ?? (viewport.scrollWidth - viewport.clientWidth) / 2
-          viewport.scrollTop =
-            previous?.y ??
-            Math.max(0, main.offsetTop * (a.graphScale ?? 1) - viewport.clientHeight / 2)
+    }
+    const users = tagUsers(s, t.id)
+    const usage = btn(
+      foot,
+      'Связано · ' + users.length,
+      (_, anchor) => {
+        const { panel } = popup(anchor, 'usage')
+        el(panel, 'h3', '', nameOf(t))
+        metadata(panel)
+        el(panel, 'div', 'eyebrow', 'Где используется · ' + users.length)
+        const search = input(panel, '', 'Поиск зависимостей')
+        const results = div(panel, 'usage-list')
+        function filter() {
+          results.replaceChildren()
+          for (const name of users)
+            if (normalize(name).includes(normalize(search.value))) div(results, 'prose', name)
+          if (!results.childElementCount)
+            div(results, 'muted', users.length ? 'Нет совпадений' : 'Нет зависимостей')
         }
-      })
-      div(
-        detail,
-        'muted legend',
-        '↑ к родителю · пунктир — ассоциация · нажмите на линию для правки',
-      )
-    } else
-      div(detail, 'muted', 'Разновидность · ' + (parents.map(nameOf).join(', ') || 'корневой тег'))
-    if (t.related.length)
-      div(detail, 'muted', 'Связи · ' + t.related.map((k) => nameOf(s.get('tags', k))).join(', '))
-    const users = tagUsers(s, id)
-    div(detail, 'eyebrow', 'Зависимости · ' + users.length)
-    div(detail, 'tag-list', users.join(' · ') || 'Тег свободен')
-    btn(
-      detail,
-      'Удалить тег',
-      () => {
-        ensure(!users.length, 'Сначала снимите назначения и ссылки в зависимостях')
-        if (confirm('Удалить тег «' + nameOf(t) + '» из проекта?')) {
-          s.transact('tag.remove', (tx) => tx.remove('tags', t.id))
-          tagEditor(s, a, mode)
-        }
+        search.oninput = filter
+        filter()
       },
-      'danger',
+      'small tag-usage',
+      'Где используется',
     )
+    usage.title = 'Описание и места использования'
+    if (graph) foot.insertBefore(usage, foot.children[1] ?? null)
   }
   function draw() {
     list.replaceChildren()
-    if (mode === 'Граф' && !q.value) return
-    const seen = new Set(),
-      pending = all
-        .filter((t) => mode !== 'Дерево' || q.value || !t.parents.length)
-        .reverse()
-        .map((t) => [t, 0])
+    const query = normalize(q.value)
+    if (graph && !query) return
+    const seen = new Set()
+    const matches = graph && pack() ? pack().tags.map(lookup) : all
+    const pending = matches
+      .filter((t) => !tree || query || !t.parents.length)
+      .map((t) => [t, 0])
+      .reverse()
     while (pending.length) {
       const [t, depth] = pending.pop(),
         b = identity(t)
-      if (!normalize(nameOf(t) + ' ' + byKey(b, 'aliases').value).includes(normalize(q.value)))
-        continue
-      const link = btn(
-        list,
+      if (!normalize(nameOf(t) + ' ' + byKey(b, 'aliases').value).includes(query)) continue
+      const line = div(list, 'tag-row')
+      line.style.paddingLeft = Math.min(depth, 6) * 12 + 'px'
+      const hasChildren = tree && !query && children.has(t.id) && !seen.has(t.id)
+      const branch = btn(line, '', () => chooseResult(t), 'small tag-entry')
+      branch.dataset.id = t.id
+      branch.style.setProperty('--tag-color', t.color)
+      branch.classList.toggle('active', t.id === id)
+      el(
+        branch,
+        'span',
+        'tag-entry-name',
         (b.appearance?.icon ?? '') + ' ' + nameOf(t) + (seen.has(t.id) ? ' ↗' : ''),
-        () => {
-          if (mode === 'Граф') {
-            q.value = cache.query = ''
-            draw()
-          }
-          show(t)
-        },
-        'small',
       )
-      link.dataset.id = t.id
-      link.classList.toggle('active', t.id === id)
-      context(link, () => editTag(s, a, t))
-      link.style.marginLeft = Math.min(depth, 8) * 12 + 'px'
-      link.style.borderLeft = '3px solid ' + t.color
+      if (!tree && !graph && t.parents.length)
+        el(branch, 'small', '', t.parents.map((key) => nameOf(lookup(key))).join(' · '))
+      context(branch, (e) => commands(branch, t, e))
+      if (hasChildren) {
+        const toggle = btn(
+          line,
+          collapsed.has(t.id) ? '▸' : '▾',
+          () => {
+            if (collapsed.has(t.id)) collapsed.delete(t.id)
+            else collapsed.add(t.id)
+            cache.closed = [...collapsed]
+            remember()
+            draw()
+          },
+          'small branch-toggle',
+          'Ветвь · ' + nameOf(t),
+        )
+        toggle.setAttribute('aria-expanded', !collapsed.has(t.id))
+      }
       if (seen.has(t.id)) continue
       seen.add(t.id)
-      if (mode === 'Дерево' && !q.value)
-        for (const child of children.get(t.id) ?? []) pending.push([child, depth + 1])
+      if (hasChildren && !collapsed.has(t.id))
+        for (const child of children.get(t.id).slice().reverse()) pending.push([child, depth + 1])
     }
+    if (!list.childElementCount) div(list, 'muted', 'Нет совпадений')
   }
   draw()
-  if (!all.length) div(detail, 'empty', 'Пока нет тегов. Создайте первый тег.')
+  const initial = graph && pack() ? pack().tags.map(lookup) : all
+  if (graph && pack() && !initial.length) {
+    div(detail, 'empty', 'Набор пуст. Создайте тег или добавьте существующий в «Наборах».')
+  } else
+    show(
+      initial.find((t) => t.id === id) ?? initial.find((t) => t.parents.length > 1) ?? initial[0],
+    )
+  list.scrollTop = cache.top ?? 0
+  list.onscroll = () => {
+    cache.top = list.scrollTop
+    remember()
+  }
   q.oninput = () => {
     cache.query = q.value
-    dock?.remember()
+    remember()
     draw()
-    const found = s.get(
-      'tags',
-      mode === 'Граф' && !q.value ? id : list.firstElementChild?.dataset.id,
-    )
-    if (found) show(found)
-    else {
-      clearGraph?.()
-      detail.replaceChildren()
-      div(detail, 'empty', 'Теги не найдены')
+    if (!graph) show(lookup(list.querySelector('[data-id]')?.dataset.id))
+  }
+  q.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      e.preventDefault()
+      e.stopPropagation()
+      const row = list.querySelector('[data-id]')
+      if (e.key === 'Enter') row?.click()
+      else row?.focus()
+    }
+    if (e.key === 'Escape' && q.value) {
+      e.preventDefault()
+      e.stopPropagation()
+      q.value = cache.query = ''
+      draw()
+      show(lookup(id))
+      remember()
     }
   }
-  if (all.length) show(s.get('tags', id) ?? all.find((t) => t.parents.length > 1) ?? all[0])
+  list.onkeydown = (e) => {
+    if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return
+    const links = [...list.querySelectorAll('[data-id]')]
+    const index = links.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)
+    e.preventDefault()
+    e.stopPropagation()
+    if (index < 0) q.focus()
+    else links[index]?.focus()
+  }
 }

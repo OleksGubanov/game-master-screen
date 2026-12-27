@@ -1174,14 +1174,6 @@ textarea.run {
   height: 100%;
   background: var(--resource, var(--accent));
 }
-@media (max-width: 610px) {
-  .split-catalog {
-    grid-template-columns: 1fr;
-  }
-  .tag-list {
-    max-height: 25dvh;
-  }
-}
 @media (max-width: 980px) {
   .storage {
     display: none;
@@ -1813,13 +1805,6 @@ button.bare,
     height: calc(100cqh - 172px);
     min-height: 88px;
   }
-  .embedded .split-catalog {
-    display: block;
-  }
-  .embedded .split-catalog > .tag-list {
-    max-height: 22cqh;
-    margin-bottom: 10px;
-  }
 }
 .network {
   position: relative;
@@ -2025,18 +2010,6 @@ main[data-axis='column'] .split-grip:is(:hover, :active, :focus-visible):before 
   max-height: 100%;
   width: 100%;
 }
-.embedded.resources > * {
-  flex-shrink: 0;
-}
-.embedded.resources > .resource-scroll {
-  min-height: 88px;
-}
-.embedded.resources > select,
-.resources .line:first-child select {
-  width: 100%;
-  max-width: 100%;
-  flex: 1;
-}
 .resource-list {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -2091,13 +2064,6 @@ main[data-axis='column'] .split-grip:is(:hover, :active, :focus-visible):before 
   .resource-row strong {
     max-width: 100%;
   }
-  .embedded.resources .line.wrap {
-    gap: 4px;
-  }
-  .embedded.resources .line.wrap button {
-    font-size: 12px;
-    padding: 4px;
-  }
 }
 .embedded.catalogue {
   display: flex;
@@ -2120,10 +2086,7 @@ main[data-axis='column'] .split-grip:is(:hover, :active, :focus-visible):before 
 .graph-mode > .tag-list:empty {
   display: none;
 }
-.graph-mode > .tag-list {
-  max-height: min(17cqh, 120px);
-  margin-bottom: 8px;
-}
+
 .graph-wrap {
   position: relative;
   margin-block: 8px;
@@ -2359,12 +2322,6 @@ main[data-axis='column'] .split-grip:is(:hover, :active, :focus-visible):before 
     bottom: auto;
   }
 }
-.embedded.resources > select {
-  flex: none;
-}
-.embedded.resources .resource-scroll {
-  flex: 1 0 106px;
-}
 .zoom-panel {
   top: auto;
   bottom: calc(100% + 4px);
@@ -2400,36 +2357,6 @@ main[data-axis='column'] .split-grip:is(:hover, :active, :focus-visible):before 
   left: 85.355%;
   top: 85.355%;
 }
-@container dock (max-height:300px) and (max-width:400px) {
-  .resources .zoom {
-    position: relative;
-    inset: auto;
-    order: -1;
-    float: none;
-    align-self: flex-end;
-  }
-  .resources .percent {
-    height: 25px;
-  }
-  .resources .zoom .zoom-panel {
-    top: 100%;
-    bottom: auto;
-  }
-  .resources .line:first-child {
-    margin-top: -35px;
-    margin-right: 44px;
-    min-height: 31px;
-  }
-  .resources .line:first-child button {
-    padding: 2px;
-    font-size: 11px;
-  }
-  .dock > .embedded.resources {
-    padding: 5px;
-    gap: 5px;
-  }
-}
-
 .design-scope {
   border-radius: 9px;
   padding: 5px 8px;
@@ -2474,6 +2401,10 @@ main.spatial-host {
   overflow: auto;
   max-height: 32vh;
 }
+.usage-list button.prose {
+  width: 100%;
+  text-align: left;
+}
 .usage-list .prose {
   padding: 5px;
   border-bottom: 1px solid var(--line);
@@ -2515,4 +2446,1002 @@ main.spatial-host {
 .schema-designer .content {
   container: card / inline-size;
   min-width: 0;
+}
+
+/* Text links remain discoverable without a permanent formatting toolbar. */
+.caption:has(.link-tool) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.link-tool {
+  padding: 1px 6px;
+  font-size: 12px;
+  color: var(--accent);
+  border-color: transparent;
+  background: transparent;
+}
+
+.plain-input textarea {
+  display: block;
+}
+.prose .run {
+  max-width: 100%;
+  field-sizing: content;
+}
+.context-pair small {
+  white-space: nowrap;
+}
+
+/* Shared, pinned controls for the card library and tag workspace */
+.glyph {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+button.tool-button {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  min-width: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 7px;
+}
+button.tool-button:is(
+    :hover,
+    :focus-visible,
+    .active,
+    [aria-pressed='true'],
+    [aria-expanded='true']
+  ) {
+  background: var(--raised);
+  color: var(--accent);
+}
+.tool-button[aria-pressed='true'] .glyph {
+  fill: currentColor;
+}
+button.tool-button.primary {
+  color: var(--on);
+  background: var(--accent);
+}
+.dock > .embedded:is(.catalogue, .resources) {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.collection-nav,
+.tag-nav,
+.collection-tools,
+.catalog-filter,
+.collection-foot,
+.library-sections {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--surface);
+}
+.collection-nav,
+.tag-nav {
+  min-height: 38px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.collection-nav .library-sections {
+  flex: 1;
+}
+.collection-nav .library-sections button,
+.tag-nav button:not(.tool-button) {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 550;
+  padding: 6px;
+  border: none;
+  border-radius: 6px;
+  color: var(--muted);
+  background: none;
+  white-space: nowrap;
+}
+.collection-nav .library-sections button:is(:hover, .active),
+.tag-nav button:not(.tool-button):is(:hover, .active) {
+  background: var(--soft);
+  color: var(--accent);
+}
+.collection-nav .section-picker {
+  width: 23px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0;
+  height: 30px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.section-picker option {
+  font-size: 14px;
+  background: var(--surface);
+  color: var(--text);
+}
+.collection-tools,
+.catalog-filter,
+.collection-foot {
+  padding: 6px 9px;
+}
+.collection-tools {
+  border-bottom: 1px solid var(--line);
+}
+.collection-tools input,
+.collection-tools select,
+.catalog-filter select,
+.collection-foot select {
+  height: 30px;
+  width: 0;
+  flex: 1;
+  padding: 3px 7px;
+  font-size: 12px;
+  background: var(--bg);
+}
+.collection-tools input {
+  margin-right: 4px;
+}
+.catalog-filter {
+  padding-top: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.collection-foot {
+  min-height: 33px;
+  padding-block: 3px;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.catalog-count {
+  white-space: nowrap;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.collection-foot select {
+  max-width: 280px;
+  height: 26px;
+  margin-left: auto;
+}
+.resources .collection-foot .zoom {
+  position: relative;
+  inset: auto;
+  order: 0;
+  margin-left: auto;
+  align-self: center;
+}
+.collection-foot .zoom .percent {
+  height: 25px;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.resources .collection-foot .zoom .zoom-panel {
+  right: 0;
+  top: auto;
+  bottom: calc(100% + 6px);
+  width: min(275px, 100cqw - 24px);
+}
+.resources .library-body {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+}
+.resources .library-body .resource-scroll {
+  height: 100%;
+  overflow: auto;
+  padding: 9px;
+  scrollbar-width: thin;
+}
+.library-body .resource-list {
+  gap: 7px;
+  padding: 0;
+}
+.resource-list.tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr));
+}
+.resource-list .empty {
+  grid-column: 1/-1;
+}
+.resource-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.resource-item:hover,
+.resource-item:focus-within {
+  border-color: var(--accent);
+}
+.resource-item .resource-row {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  padding: 9px;
+  background: none;
+  align-items: center;
+  border-radius: 0;
+}
+.resource-item .resource-row:hover {
+  background: var(--raised);
+}
+.resource-info {
+  flex: 1;
+  max-width: 100%;
+}
+.resource-item .resource-info strong,
+.resource-item .resource-info .muted {
+  display: -webkit-box;
+  line-height: 1.4;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.resource-item .resource-info .muted {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.resource-quick {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 3px;
+}
+.resource-quick .tool-button {
+  width: 28px;
+  height: 27px;
+  flex-basis: 28px;
+}
+.resource-item .view-sample {
+  position: relative;
+  height: 48px;
+  width: 62px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.resource-item .view-sample .content {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 420px;
+  height: max-content;
+  max-width: none;
+  zoom: 1;
+  padding: 8px;
+}
+.resource-list.tiles .resource-item {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 0;
+}
+.tiles .resource-item .resource-row {
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px 8px 6px;
+}
+.tiles .resource-item .view-sample,
+.schema-sample {
+  height: 108px;
+  width: 100%;
+  border-radius: 6px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.tiles .resource-quick {
+  border-top: 1px solid var(--line);
+  justify-content: flex-end;
+  padding: 2px 6px;
+}
+.tiles .resource-quick button:first-child {
+  margin-right: auto;
+}
+.tiles .resource-item .resource-info .muted {
+  -webkit-line-clamp: 1;
+}
+.schema-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.schema-part {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.schema-part .glyph {
+  color: var(--accent);
+  width: 13px;
+}
+.schema-part span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.format-paper {
+  align-self: center;
+  margin: 10px;
+  height: 52px;
+  background: var(--soft);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+}
+@container dock (max-width: 458px) {
+  .collection-nav .library-sections {
+    display: none;
+  }
+  .collection-nav .section-picker {
+    min-width: 0;
+    width: 0;
+    flex: 1;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 650;
+    padding: 3px 4px;
+  }
+  .collection-tools {
+    gap: 1px;
+    padding-inline: 6px;
+  }
+  .resource-list.tiles {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+  }
+  .resource-list:not(.tiles) .resource-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .resource-list:not(.tiles) .resource-quick {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@container dock (max-width: 255px) {
+  .collection-tools {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 3px 5px;
+  }
+  .collection-tools input {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+  .collection-tools .tool-button {
+    height: 25px;
+  }
+  .catalog-filter {
+    flex-wrap: wrap;
+  }
+  .catalog-filter select {
+    flex-basis: 64px;
+  }
+  .resource-list:not(.tiles) .resource-item .view-sample {
+    display: none;
+  }
+  .resource-list:not(.tiles) .resource-item {
+    display: block;
+  }
+  .resource-list:not(.tiles) .resource-quick {
+    display: flex;
+    justify-content: flex-end;
+  }
+}
+@container dock (max-height:250px) {
+  .resources .collection-foot {
+    min-height: 24px;
+    padding-block: 1px;
+  }
+  .collection-nav,
+  .tag-nav {
+    padding-block: 1px;
+    min-height: 30px;
+  }
+  .collection-tools {
+    padding-block: 2px;
+  }
+  .catalog-filter:not([hidden]) {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 35px;
+    z-index: 6;
+  }
+}
+
+/* Keep navigation outside all scrolling regions, including a single narrow dock. */
+.tag-nav button:not(.tool-button),
+.new-tag,
+.schema-part {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.schema-part {
+  justify-content: flex-start;
+}
+.tag-nav .glyph,
+.new-tag .glyph {
+  width: 15px;
+  height: 15px;
+}
+.tag-nav .tool-button {
+  margin-left: 5px;
+}
+.catalogue .collection-tools select {
+  flex: 0 1 138px;
+  min-width: 88px;
+}
+.new-tag {
+  font-size: 12px;
+  height: 30px;
+  padding: 4px 9px;
+  white-space: nowrap;
+  margin-left: 3px;
+}
+.catalogue .split-catalog {
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+  position: relative;
+  overflow: hidden;
+}
+.tag-detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.graph-mode .tag-detail {
+  height: 100%;
+}
+.tag-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.tag-heading strong,
+.tag-entry-name {
+  flex: 1;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.tag-heading strong:before,
+.tag-entry-name:before,
+.network [data-tag]:before {
+  content: '';
+  display: inline-block;
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  background: var(--tag-color);
+  flex: none;
+}
+.tag-heading .tag-connect {
+  padding: 4px 7px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.catalogue .tag-list {
+  max-height: none;
+  scrollbar-width: thin;
+  gap: 1px;
+  padding: 6px;
+}
+.tag-browser {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.tag-browser .tag-list {
+  border-right: 1px solid var(--line);
+}
+.tag-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.tag-row .tag-entry {
+  flex: 1;
+  text-align: left;
+  padding: 7px 8px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  background: none;
+  border: none;
+}
+.tag-entry-name {
+  font-size: 13px;
+}
+.tag-row .tag-entry:hover {
+  background: var(--raised);
+}
+.tag-row .tag-entry.active {
+  background: var(--soft);
+  color: var(--accent);
+}
+.tag-row .branch-toggle {
+  font-size: 16px;
+  padding: 0;
+  width: 23px;
+  flex: none;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+}
+.tag-entry small {
+  display: block;
+  color: var(--muted);
+  padding-left: 15px;
+}
+.tag-facts {
+  flex: 1;
+  overflow: auto;
+  padding: 12px;
+  scrollbar-width: thin;
+}
+.tag-facts h4 {
+  font-weight: 550;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 14px 0 5px;
+}
+.tag-facts .tagpic {
+  float: right;
+  width: 54px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.tag-facts button {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.catalogue .graph-mode > .tag-list:not(:empty) {
+  position: absolute;
+  top: 0;
+  left: 7px;
+  z-index: 7;
+  width: min(330px, 100% - 14px);
+  max-height: 80%;
+  background: var(--card);
+  border-radius: 0 0 9px 9px;
+  box-shadow: 0 8px 16px var(--shadow);
+  border: 1px solid var(--line);
+}
+.tag-detail .graph-wrap {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+}
+.tag-detail .graph {
+  height: 100%;
+  padding: 0;
+  scrollbar-width: thin;
+  border: 0;
+  border-radius: 0;
+}
+.tag-detail .network {
+  gap: 36px;
+  padding: 22px 14px;
+  grid-auto-rows: max-content;
+  align-content: center;
+}
+.tag-detail .network > div {
+  align-items: center;
+  padding: 0;
+  gap: 15px;
+}
+.tag-detail .network button[data-tag] {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 178px;
+  margin: 0;
+  border-radius: 9px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.34;
+  font-size: 12px;
+  padding: 7px 11px;
+  box-shadow: 0 3px 8px var(--shadow);
+}
+.tag-detail .network button[data-tag]:before {
+  content: '';
+}
+.tag-detail .network button[data-tag]:is(.active, :hover, :focus-visible) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--soft);
+}
+.tag-detail .network button.active {
+  font-weight: 650;
+  font-size: 13px;
+}
+.tag-detail .network .neighbors {
+  gap: 6px;
+}
+.tag-detail .network svg .edge {
+  stroke-width: 1.6;
+}
+.tag-foot {
+  gap: 3px;
+  padding: 3px 7px;
+  justify-content: flex-start;
+}
+.tag-foot .small {
+  white-space: nowrap;
+  font-size: 11px;
+  padding: 3px 5px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+}
+.tag-foot button:hover {
+  color: var(--accent);
+  background: var(--raised);
+}
+.tag-foot .tag-usage {
+  margin-right: auto;
+}
+.tag-foot .zoom {
+  position: relative;
+  inset: auto;
+}
+.tag-foot .zoom .zoom-panel {
+  right: 0;
+  top: auto;
+  bottom: calc(100% + 6px);
+  width: min(275px, 100cqw - 24px);
+}
+@container dock (max-width: 490px) {
+  .tag-nav .glyph {
+    display: none;
+  }
+  .tag-nav button.tool-button .glyph {
+    display: block;
+  }
+  .tag-nav {
+    padding-inline: 5px;
+    gap: 2px;
+  }
+  .collection-tools .new-tag {
+    padding: 4px 6px;
+  }
+  .catalogue .collection-tools select {
+    flex-basis: 110px;
+  }
+  .new-tag span {
+    display: none;
+  }
+  .tag-usage {
+    padding-inline: 2px;
+  }
+  .catalogue .tag-browser {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .embedded .tag-browser > .tag-list {
+    max-height: none;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+@container dock (max-width:315px) {
+  .tag-nav button span {
+    display: none;
+  }
+  .tag-nav button .glyph {
+    display: block;
+  }
+  .tag-nav button:not(.tool-button) {
+    padding-inline: 1px;
+  }
+  .tag-foot {
+    flex-wrap: wrap;
+    padding-inline: 2px;
+  }
+  .tag-foot .small {
+    font-size: 10px;
+    padding-inline: 3px;
+  }
+  .tag-heading {
+    padding: 2px 4px;
+    gap: 0;
+  }
+  .tag-heading strong {
+    font-size: 12px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .tag-heading strong:before {
+    display: none;
+  }
+  .tag-heading .tag-connect {
+    font-size: 11px;
+    padding: 2px;
+  }
+  .tag-heading .tool-button {
+    flex-basis: 22px;
+    width: 22px;
+  }
+}
+@container dock (max-width:255px) {
+  .catalogue .tag-foot .graph-info {
+    display: none;
+  }
+  .catalogue .collection-tools {
+    gap: 2px;
+  }
+  .catalogue .collection-tools select {
+    flex: 1;
+  }
+  .tag-detail .network {
+    padding: 10px;
+  }
+}
+@container dock (max-height:300px) {
+  .tag-heading {
+    padding-block: 0;
+  }
+  .tag-nav {
+    min-height: 27px;
+  }
+  .tag-detail .network {
+    gap: 19px;
+    padding: 10px;
+  }
+  .tag-detail .network button[data-tag] {
+    padding: 4px 7px;
+  }
+  .tag-foot {
+    min-height: 27px;
+    padding-block: 0;
+  }
+}
+.catalogue .pack-select select {
+  flex: 1;
+}
+.pack-select button,
+.pack-actions button,
+.pack-search button,
+.pack-section > button {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.catalogue .pack-body {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 10px;
+  scrollbar-width: thin;
+}
+.pack-heading {
+  display: grid;
+  gap: 8px;
+}
+.pack-title,
+.pack-deps,
+.pack-actions,
+.group-heading,
+.pack-search,
+.pack-items {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pack-title span,
+.pack-deps,
+.pack-empty {
+  font-size: 12px;
+}
+.pack-title strong {
+  font-size: 16px;
+  flex: 1;
+}
+.pack-search {
+  padding-block: 10px;
+}
+.pack-search input {
+  flex: 1 1 92px;
+  width: 0;
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.pack-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.pack-section.card {
+  margin: 0 0 8px;
+  padding: 9px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.group-heading {
+  margin-bottom: 6px;
+  min-height: 28px;
+  font-size: 13px;
+  gap: 3px;
+}
+.pack-items {
+  gap: 5px;
+}
+.pack-items .tag {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 4px 0 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.pack-items .tag:hover {
+  border-color: var(--accent);
+}
+.pack-items .tag button {
+  margin: 0;
+  border: 0;
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  padding: 3px;
+}
+.pack-items .tag .pack-link {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text);
+  background: none;
+  text-align: left;
+  padding: 5px 4px 5px 7px;
+}
+.pack-link:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: var(--tag-color);
+  border-radius: 50%;
+  flex: none;
+}
+.pack-section > button {
+  margin-top: 6px;
+  color: var(--accent);
+  background: none;
+  border: none;
+}
+@container dock (max-width: 510px) {
+  .pack-sections {
+    grid-template-columns: 1fr;
+  }
+  .pack-select button {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+}
+@container dock (max-width:310px) {
+  .catalogue .pack-select {
+    flex-wrap: wrap;
+  }
+  .catalogue .pack-select select {
+    flex: 1 1 100%;
+  }
+}
+.preview-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block: 8px;
+}
+.preview-controls select {
+  flex: 1 1 120px;
+  width: 0;
+}
+.view-preview .content {
+  container: card / inline-size;
+}
+.network .island-label {
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.tag-detail .network .island-label {
+  margin-block: -12px;
+  padding-top: 8px;
+}
+.collection-nav .section-picker {
+  height: 26px;
+}
+.link-tool::before {
+  content: '↗︎ ';
+}
+.embedded.form .tag-label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tag-style {
+  display: grid;
+  grid-template-columns: 1fr 84px;
+  gap: 8px;
+  align-items: end;
+}
+.tag-style input[type='color'] {
+  width: 100%;
+  padding: 3px;
+}
+.tag-heading strong:before {
+  margin-top: 1px;
+}
+@container dock (max-height:245px) {
+  .tag-heading strong {
+    font-size: 11px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    display: block;
+  }
+  .tag-heading strong:before {
+    margin-right: 4px;
+  }
+  .catalogue :is(.tag-nav, .collection-tools, .tag-heading, .tag-foot) :is(button, input, select),
+  .resources :is(.collection-nav, .collection-tools, .collection-foot) :is(button, input, select) {
+    min-height: 24px;
+    height: 24px;
+    padding-block: 0;
+  }
+  .tag-nav .tool-button {
+    margin-left: 0;
+  }
+  .catalogue .tag-browser {
+    overflow: auto;
+    grid-template-rows: minmax(56px, 1fr) minmax(92px, 1fr);
+  }
 }

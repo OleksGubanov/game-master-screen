@@ -269,9 +269,40 @@ export function* allFields(n) {
     for (const record of b.records ?? []) yield* record.fields
   }
 }
+// Plain text keeps its scalar value for existing consumers and block schemas.
+// Spans use the same UTF-16 offsets as textarea selectionStart/selectionEnd.
+export function textParts(f) {
+  const parts = []
+  let at = 0
+  for (const { start, end, ref } of f.links ?? []) {
+    parts.push(f.value.slice(at, start), ref)
+    at = end
+  }
+  parts.push(f.value.slice(at))
+  return parts
+}
+const spanLabel = (r) => r.label || r.fallback || '\uFFFC'
+export function writeTextParts(f, parts) {
+  ensure(f.type === 'text')
+  const links = []
+  let value = ''
+  for (const part of parts) {
+    if (typeof part === 'string') value += part
+    else {
+      ensure(validRef(part), 'Неверная ссылка в тексте')
+      const start = value.length
+      value += spanLabel(part)
+      links.push({ start, end: value.length, ref: part })
+    }
+  }
+  f.value = value
+  if (links.length) f.links = links
+  else delete f.links
+}
 export function* references(n) {
   for (const f of allFields(n)) {
     if (f.type === 'node' && f.value) yield f.value
+    if (f.type === 'text' && f.links) for (const span of f.links) yield span.ref
     if (f.type === 'rich') for (const part of f.value) if (part.kind === 'node') yield part
   }
 }
@@ -280,6 +311,23 @@ function validateField(f, s, r) {
     validId(f.key) && named(f.label) && r.types.get(f.type)?.validate(f.value, f, s),
     'Проверьте поле «' + f.label + '»',
   )
+  if (f.links !== undefined) {
+    ensure(f.type === 'text' && Array.isArray(f.links), 'Неверная разметка текста')
+    let at = 0
+    for (const { start, end, ref } of f.links) {
+      ensure(
+        validRef(ref) &&
+          Number.isSafeInteger(start) &&
+          Number.isSafeInteger(end) &&
+          start >= at &&
+          end > start &&
+          end <= f.value.length &&
+          f.value.slice(start, end) === spanLabel(ref),
+        'Нарушены границы ссылки в тексте',
+      )
+      at = end
+    }
+  }
   if (f.unknown !== undefined) ensure(typeof f.unknown === 'boolean')
   if (['term', 'multi'].includes(f.type)) ensure(validId(f.domain))
 }
@@ -523,6 +571,7 @@ export function fork(source) {
     if (obj.createdAt) obj.createdAt = obj.updatedAt = now()
     for (const child of obj.blocks ?? obj.fields ?? []) visit(child)
     if (obj.records) for (const row of obj.records) visit(row)
+    if (obj.type === 'text' && obj.links) for (const { ref } of obj.links) fresh(ref)
     if (obj.type === 'rich') for (const p of obj.value) if (p.kind === 'node') fresh(p)
     if (obj.type === 'node' && obj.value) fresh(obj.value)
     for (const v of obj.views ?? []) {
@@ -553,6 +602,7 @@ export function template(name, obj, r = defaults(), native = false) {
     for (const b of schema.blocks ?? [schema])
       for (const f of b.fields) {
         delete f.unknown
+        delete f.links
         if (isResource(b) && ['hp', 'max', 'temp'].includes(f.key)) {
           f.value =
             f.key === 'temp'

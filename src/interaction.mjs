@@ -31,6 +31,7 @@ function begin(d, key, prepare) {
     '.inline-form input,.inline-form textarea,.inline-form select',
   )
   target?.focus()
+  return true
 }
 function editProxy(d) {
   const proxy = Object.create(d)
@@ -45,6 +46,11 @@ function editProxy(d) {
     if (!key) d.render()
   }
   proxy.open = (...args) => d.open(...args)
+  proxy.finishReference = () => {
+    d.inline = null
+    d.render()
+  }
+  proxy.openReference = (...args) => d.openReference(...args)
   return proxy
 }
 function controls(d, p) {
@@ -82,13 +88,45 @@ export function valueInteraction(d, p, f, item, mode, render) {
     controls(d, form)
     return
   }
+  // A selection in the displayed card can enter the same field editor
+  // directly. The caret belongs to this exact occurrence, even in a mirror.
+  const linkable =
+    f.type === 'rich' || (f.type === 'text' && !['name', 'aliases', 'date'].includes(f.key))
+  function startLink(i, a, b, point, picker, value) {
+    if (
+      !begin(
+        d,
+        key,
+        value === undefined
+          ? undefined
+          : (n) => {
+              n.blocks.flatMap((b) => b.fields).find((x) => x.id === f.id).value = value
+            },
+      )
+    )
+      return
+    const area = [...d.body.querySelectorAll('.inline-form [data-rich]')].find(
+      (x) => x.dataset.rich === f.id && +x.dataset.part === i,
+    )
+    if (!area) return
+    area.focus()
+    area.setSelectionRange(a, b)
+    area.linkSelection(point, picker)
+  }
   if (
     mode === 'always' &&
+    !f.links &&
     ['boolean', 'integer', 'number', 'term', 'multi', 'text'].includes(f.type)
   ) {
     const b = d.model.blocks.find((x) => x.fields.includes(f))
     const commit = (value) =>
-      d.store.dispatch('field', { id: d.target, block: b.id, field: f.id, before: f.value, value })
+      d.store.dispatch('field', {
+        id: d.target,
+        block: b.id,
+        field: f.id,
+        before: f.value,
+        value,
+      })
     if (['term', 'multi'].includes(f.type)) {
       const temp = structuredClone(f)
       const proxy = Object.create(d)
@@ -131,6 +169,18 @@ export function valueInteraction(d, p, f, item, mode, render) {
           throw e
         }
       })
+    if (linkable) {
+      const link = (e, picker) => {
+        e.preventDefault()
+        e.stopPropagation()
+        startLink(0, input.selectionStart, input.selectionEnd, e, picker, input.value)
+      }
+      input.oncontextmenu = (e) => link(e, false)
+      input.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') link(e, true)
+        if (e.shiftKey && e.key === 'F10') link(e, false)
+      })
+    }
     input.onkeydown = (e) => {
       if (e.key === 'Enter' && (f.type !== 'text' || e.ctrlKey)) input.blur()
       if (e.key === 'Escape') {
@@ -142,6 +192,27 @@ export function valueInteraction(d, p, f, item, mode, render) {
   }
   render(d, p, f, item, false)
   if (mode !== 'read' && !d.store.registry.types.get(f.type).readonly) {
+    if (linkable) {
+      const text = p.querySelector('.prose,.value')
+      if (text)
+        text.addEventListener('contextmenu', (e) => {
+          const selection = getSelection()
+          if (!selection.rangeCount || selection.isCollapsed) return
+          const r = selection.getRangeAt(0)
+          const target = r.startContainer
+          if (
+            target !== r.endContainer ||
+            target.nodeType !== Node.TEXT_NODE ||
+            !text.contains(target) ||
+            target.parentElement.closest('.chip')
+          )
+            return
+          const part = Number(target.parentElement.dataset.textPart ?? 0)
+          e.preventDefault()
+          e.stopPropagation()
+          startLink(part, r.startOffset, r.endOffset, e, false)
+        })
+    }
     const pen = btn(
       p.querySelector('.caption') ?? p,
       '✎',

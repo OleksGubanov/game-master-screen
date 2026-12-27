@@ -4,7 +4,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const src = process.env.ATLAS ?? 'test-results/frames'
-const target = process.env.REPORT ?? 'docs/audit/26.7.0'
+const target = process.env.REPORT ?? 'docs/audit/26.8.0'
 const sha = process.env.REVISION
 assert.match(sha ?? '', /^[a-f0-9]{40}$/)
 const build = (await readFile('dist/nexus/index.html', 'utf8')).match(
@@ -12,7 +12,7 @@ const build = (await readFile('dist/nexus/index.html', 'utf8')).match(
 )[1]
 const frames = (
   await Promise.all(
-    ['matrix', 'actions', 'tools', 'embedded', 'spatial'].map(async (folder) =>
+    ['matrix', 'actions', 'tools', 'embedded', 'spatial', 'refinement'].map(async (folder) =>
       JSON.parse(await readFile(src + '/' + folder + '/index.json', 'utf8')),
     ),
   )
@@ -47,13 +47,15 @@ const titles = {
   drag: 'Перестановка и группы',
   'definition-edit': 'Совместимое изменение схемы',
   rich: 'Ссылки и текст',
+  text: 'Ссылки в обычном тексте',
+  organize: 'Библиотека и классификация',
   external: 'Изолированное подключение',
   'data-tools': 'Команды редактора данных',
 }
 await mkdir(target + '/sheets', { recursive: true })
 const url = 'https://github.com/OleksGubanov/game-master-screen/commit/' + sha
 let md =
-  '# Object Cards 26.7.0 · Визуальная приёмка\n\n[' +
+  '# Object Cards 26.8.0 · Визуальная приёмка\n\n[' +
   sha.slice(0, 12) +
   '](' +
   url +
@@ -111,7 +113,7 @@ try {
         ctx.fillText(title, 20, 31, width - 40)
         ctx.fillStyle = '#b9c6d5'
         ctx.font = '14px system-ui'
-        ctx.fillText('26.7.0   /   ' + sha.slice(0, 12) + '   /   ' + build, 20, 56)
+        ctx.fillText('26.8.0   /   ' + sha.slice(0, 12) + '   /   ' + build, 20, 56)
         for (const [i, r] of renders.entries()) {
           const [x, y, cell] = coords[i]
           const img = new Image()

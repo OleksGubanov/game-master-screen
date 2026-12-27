@@ -1,6 +1,6 @@
 {
   "id": "gms.object-cards",
-  "version": "26.7.0",
+  "version": "26.8.0",
   "status": "development",
   "branch": "feature/object-cards",
   "entry": { "core": "core.mjs", "workspace": "src/workspace.mjs", "demo": "demo.mjs" },
@@ -24,7 +24,7 @@
     "mechanic.bind": ["defId", "enabled"],
     "health": ["id", "block", "delta"],
     "resource": ["id", "block", "action", "amount?"],
-    "field": ["id", "block", "record?", "field", "before?", "value?", "unknown?"],
+    "field": ["id", "block", "record?", "field", "before?", "beforeLinks?", "value?", "links?", "unknown?"],
     "record": ["id", "block", "action", "record?", "index?"],
     "relation.create": ["id", "from", "to", "directed", "meaning"],
     "relation.remove": ["id"]

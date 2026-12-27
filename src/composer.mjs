@@ -29,7 +29,6 @@ import {
 } from '../core.mjs'
 import {
   node,
-  reference,
   uid,
   slot,
   group,
@@ -81,7 +80,10 @@ export function chooseTemplate(d, a, kind, use) {
   const items = d.store
     .values('templates')
     .filter((t) => t.kind === kind)
-    .map((t) => ({ ...t, detail: (t.native ? 'Встроенный' : 'Мой шаблон') + ' · v' + t.version }))
+    .map((t) => ({
+      ...t,
+      detail: (t.native ? 'Встроенный' : 'Мой шаблон') + ' · v' + t.version,
+    }))
   pickItem(d.store, a, 'template', items, {
     title: 'Шаблоны',
     pick: (id) => use(d.store.get('templates', id)),
@@ -699,7 +701,11 @@ function renderField(d, p, f, item, editable) {
     m.max = Math.max(20, f.value)
     m.value = f.value
   }
-  if (f.type === 'rich') return richText(d, p, f, editable)
+  if (
+    f.type === 'rich' ||
+    (f.type === 'text' && (f.links || (editable && !['name', 'aliases', 'date'].includes(f.key))))
+  )
+    return richText(d, p, f, editable, label)
   if (f.type === 'node') {
     if (f.value) chip(d, p, f.value, f, 0, editable)
     else if (!editable) div(p, 'muted', '—')
@@ -767,45 +773,6 @@ function renderField(d, p, f, item, editable) {
   }
   if (f.type === 'date') control.type = 'date'
   control.dataset.field = f.id
-  if (
-    !d.inline &&
-    !d.model.blocks.some((b) => b.fields.includes(f) && d.store.get('definitions', b.defId)) &&
-    f.type === 'text' &&
-    !['name', 'summary', 'aliases'].includes(f.key) &&
-    !d.model.blocks.some(
-      (b) => b.records && (b.fields.includes(f) || b.records.some((r) => r.fields.includes(f))),
-    )
-  ) {
-    control.addEventListener('contextmenu', (e) => {
-      const a = control.selectionStart,
-        b = control.selectionEnd
-      if (a === b) return
-      e.preventDefault()
-      e.stopPropagation()
-      const text = control.value,
-        label = text.slice(a, b)
-      const link = (r) => {
-        f.type = 'rich'
-        f.value = [text.slice(0, a), r, text.slice(b)]
-      }
-      menu(
-        control,
-        [
-          ['Связать с узлом…', () => linkAt(d, control, link, label)],
-          label.trim() && [
-            'Создать узел из выделения',
-            () =>
-              d.edit(() => {
-                const n = node(label.trim())
-                d.draft.state.extra.push(['nodes', n])
-                link(reference(n))
-              }),
-          ],
-        ],
-        e,
-      )
-    })
-  }
   control.oninput = () =>
     d.edit(
       () => {
@@ -946,6 +913,7 @@ function renderBlock(d, p, b, item, editable, outer) {
           policy(d, mode, c.policy),
           (ctx, host, field, slot, edit) => {
             if (edit) renderField(ctx, host, field, slot, true)
+            else if (field.links) richText(ctx, host, field, false)
             else if (field.key !== 'name' && field.value)
               div(host, field.key === 'aliases' ? 'accent' : 'prose', field.value)
           },
@@ -955,8 +923,9 @@ function renderBlock(d, p, b, item, editable, outer) {
       return
     }
     if (aliases) div(p, 'accent', aliases)
-    const summary = byKey(b, 'summary').value
-    if (summary) div(p, 'prose', summary)
+    const summary = byKey(b, 'summary')
+    if (summary.links) richText(d, p, summary, false)
+    else if (summary.value) div(p, 'prose', summary.value)
     return
   }
   renderTree(d, p, b, visual, false, editable, item.renderer, mode)
@@ -997,11 +966,29 @@ function sampleInputs(store, t) {
   }
   return { ctx, owner }
 }
-export function renderSample(store, p, t) {
+export function renderSample(store, p, t, object, allowed, navigation) {
   const { ctx, owner } = sampleInputs(store, t)
+  let example = owner
+  if (object) {
+    const model = store.resolve(object, allowed)
+    ensure(model && t.level === 'node', 'Образец недоступен')
+    ctx.model = model
+    ctx.target = model.id
+    ctx.allowed = allowed
+    ctx.app = navigation?.app ?? {}
+    ctx.peers = []
+    ctx.openReference = navigation?.visit
+    example = model
+    if (navigation?.current) {
+      const v = model.views.find((v) => v.id === navigation.current.view) ?? model.views[0]
+      if (!v) return div(p, 'empty', 'У объекта нет видов')
+      theme(p, v.theme)
+      return renderTree(ctx, p, model, v, false, false, null, 'read')
+    }
+  }
   theme(p, t.layout.theme)
   if (!t.layout.root.children.length) return div(p, 'empty', 'Пустой вид')
-  renderTree(ctx, p, owner, project(t, owner), false, false, null, 'read')
+  renderTree(ctx, p, example, project(t, example), false, false, null, 'read')
 }
 
 // An unbound constructor shares the same menus, gesture planner and renderer.

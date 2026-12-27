@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { posix as path } from 'node:path'
 import { pathToFileURL } from 'node:url'
 const read = (path) => readFileSync(path, 'utf8')
-export const indexFile = 'docs/audit/26.7.0/dependencies.json'
+export const indexFile = 'docs/audit/26.8.0/dependencies.json'
 export function dependencyIndex(manifest) {
   const sources = [
     'core.mjs',

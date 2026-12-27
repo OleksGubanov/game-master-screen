@@ -19,7 +19,7 @@ import { preferences } from './output.mjs'
 // A registered collection uses the same UI as a temporary workspace, with
 // navigation owned by the instance. It never owns a shadow object editor.
 class CollectionDock {
-  constructor(tool, { id, store, host, container, mode }) {
+  constructor(tool, { id, store, host, container, mode, graphScope }) {
     ensure(!store.readOnly && !host.player, 'Требуется доступ мастера')
     this.app = host
     this.id = id
@@ -35,6 +35,8 @@ class CollectionDock {
     this.header = el(this.root, 'div', 'dockhead')
     this.header.hidden = true
     this.header.collection = this
+    if (tool.id === 'classification' && graphScope === 'project')
+      this.header.tagCache = { Граф: { scope: 'project' } }
     this.mode = mode ?? tool.initialMode
     this.root.addEventListener('pointerdown', () => host.activate?.(this), true)
     this.root.addEventListener('focusin', () => host.activate?.(this))
@@ -167,7 +169,10 @@ export function spatialContents({ store, host, initial = () => ({}), surface = '
             }
             const api = meta.factory(scope)
             scope.dock.areaId = areaId
-            scope.dock.caption = meta.title + ' · ' + areaId.slice(0, 8)
+            const used = new Set(host.docks.map((x) => x.caption))
+            let number = 1
+            while (used.has(meta.title + ' · ' + number)) number++
+            scope.dock.caption = meta.title + ' · ' + number
             scope.dock.root.dataset.type = scope.dock.type
             live.set(container, { api, dock: scope.dock })
             host.docks.push(scope.dock)

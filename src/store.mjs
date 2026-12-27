@@ -34,6 +34,15 @@ export function replay(current, from, to) {
     )
     return from.map((x, i) => replay(current[i], x, to[i]))
   }
+  // A reference range and the text it indexes are one edit, even when
+  // a concurrent author kept the same visible label but changed its target.
+  if (from.type === 'text' && (from.links || to.links || current.links)) {
+    const pair = (x) => [x.value, x.links]
+    ensure(
+      same(pair(from), pair(to)) || same(pair(from), pair(current)),
+      'Текст или ссылки изменены в другом доке',
+    )
+  }
   const result = { ...current }
   for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
     if (same(from[key], to[key])) continue

@@ -13,7 +13,7 @@ import {
   applySheet,
   recommended,
 } from '../core.mjs'
-import { div, btn, input, el, form, ask, menu, popup, select } from './ui.mjs'
+import { div, btn, input, el, form, ask, menu, popup, select, notice } from './ui.mjs'
 import { pickItem } from './picker.mjs'
 import { choices, tagItems } from './tag-editor.mjs'
 import { guardInline } from './interaction.mjs'
@@ -163,20 +163,33 @@ export function showUsers(a, users) {
   const results = div(panel, 'usage-list')
   function draw() {
     results.replaceChildren()
-    for (const name of users)
-      if (name.toLocaleLowerCase().includes(search.value.toLocaleLowerCase()))
-        div(results, 'prose', name)
+    for (const item of users) {
+      const name = typeof item === 'string' ? item : item.name
+      if (!name.toLocaleLowerCase().includes(search.value.toLocaleLowerCase())) continue
+      if (item.open) btn(results, name, item.open, 'prose', 'Показать на объекте · ' + name)
+      else div(results, 'prose', name)
+    }
     if (!results.childElementCount)
       div(results, 'muted', users.length ? 'Нет совпадений' : 'Пока нет подключений')
   }
   search.oninput = draw
+  search.onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      e.stopPropagation()
+      results.querySelector('button')?.click()
+    }
+  }
   draw()
 }
-export function consumers(d, id) {
+export function consumers(d, id, preview) {
   const s = d.store,
     out = []
   for (const n of s.values('nodes'))
-    if ([n, ...n.blocks].some((o) => o.views.some((v) => v.shared === id))) out.push(nameOf(n))
+    if ([n, ...n.blocks].some((o) => o.views.some((v) => v.shared === id))) {
+      if (!s.resolve(n.id, d.allowed)) out.push('Недоступный объект')
+      else out.push(preview ? { name: nameOf(n), open: () => preview(n.id) } : nameOf(n))
+    }
   for (const t of s.values('templates')) {
     if (
       t.kind === 'visualization'

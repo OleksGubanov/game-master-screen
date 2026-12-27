@@ -1,5 +1,5 @@
 import { popup, el, div, btn, notice, close } from './ui.mjs'
-export const version = '26.7.0'
+export const version = '26.8.0'
 const build = document.querySelector('meta[name=nexus-build]').content
 let installer
 window.addEventListener('beforeinstallprompt', (event) => {
@@ -49,7 +49,11 @@ export function about(anchor) {
     ],
     [
       'Текст',
-      'Выделите текст и нажмите Ctrl+B, Ctrl+I, Ctrl+U или Ctrl+K. Нажмите значок под текстом, чтобы ещё раз вставить ссылку.',
+      'В описании или текстовом поле выделите фразу и нажмите Ctrl+K. В карточке нажмите правой кнопкой по выделению. Щелчок по ссылке откроет объект, стрелка вернёт к исходному тексту. В форматируемом тексте доступны Ctrl+B, Ctrl+I, Ctrl+U.',
+    ],
+    [
+      'Библиотека и классификация',
+      'В SpatialDock выберите «Каталоги рядом». В библиотеке нажмите глаз у вида и выберите пример объекта. В классификации переключайте граф, дерево, список и наборы. Для применения вида к карточке выберите раскладку «Библиотека и теги».',
     ],
     [
       'Редактирование',

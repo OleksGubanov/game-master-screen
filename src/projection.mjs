@@ -1,4 +1,4 @@
-import { byKey, designation } from './model.mjs'
+import { byKey, designation, textParts } from './model.mjs'
 import { validImage } from './functions.mjs'
 
 // This runs in the GM process. Grants and world IDs never cross the boundary.
@@ -24,8 +24,8 @@ export function publicFrame(store, grant, renditions) {
     let value
     if (['integer', 'number', 'text', 'date', 'boolean'].includes(f.type)) value = f.value
     if (f.type === 'node') value = link(f.value) || undefined
-    if (f.type === 'rich')
-      value = f.value
+    if (f.type === 'rich' || (f.type === 'text' && f.links))
+      value = (f.type === 'rich' ? f.value : textParts(f))
         .map((part) =>
           typeof part === 'string'
             ? part

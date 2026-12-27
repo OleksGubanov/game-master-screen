@@ -45,6 +45,7 @@ export function sheet(name, owner, visual, registry = defaults()) {
         } else {
           definition = fork(obj)
           delete definition.unknown
+          delete definition.links
           definition.value = structuredClone(registry.types.get(obj.type).initial)
         }
         schema.push({ ...ref, optional: s.optional ?? !!obj.optional, definition })

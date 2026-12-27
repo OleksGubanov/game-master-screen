@@ -1,5 +1,7 @@
 import { appearance, avatar } from './identity.mjs'
 import {
+  textParts,
+  writeTextParts,
   referenceHost,
   directTags,
   nameOf,
@@ -9,7 +11,7 @@ import {
   uid,
   node,
 } from '../core.mjs'
-import { el, div, btn, menu, context, notice, ask, close } from './ui.mjs'
+import { el, div, btn, menu, context, notice, ask, close, attempt } from './ui.mjs'
 import { pickNode } from './picker.mjs'
 export const payload = 'application/x-nexus-node'
 export function resolve(d, id) {
@@ -69,17 +71,32 @@ export function chip(d, p, r, field, index, editable) {
   a.role = 'button'
   a.draggable = !!n
   const open = (dock = d, view = r.view) => {
-    if (!n || !d.store.get('nodes', n.id)) return notice('Сохраните узел или проверьте доступ')
-    dock.open(n.id, view, 'viewer')
+    if (!n) return notice('Цель недоступна')
+    if (!d.store.get('nodes', n.id)) {
+      if (!d.editing || !d.draft?.dirty) return notice('Сохраните узел или проверьте доступ')
+      if (!confirm('Сохранить черновик вместе с новым узлом «' + nameOf(n) + '» и перейти к нему?'))
+        return
+      if (d.inline) {
+        d.draft.save(d.store)
+        d.finishReference?.()
+      } else d.save()
+    }
+    if (!dock.store.resolve(n.id, dock.allowed)) return notice('Цель недоступна в этом доке')
+    // Use the target's own primary card on an unconfigured reference. Never
+    // carry over an unrelated source sheet or assign a sheet to the target.
+    const visual = n.views.find((v) => v.id === view) ?? n.views[0]
+    if (dock.openReference) dock.openReference(n.id, visual?.id)
+    else dock.open(n.id, visual?.id, 'viewer')
   }
   a.onclick = (e) => {
     e.stopPropagation()
-    open()
+    attempt(() => open())
   }
   a.onkeydown = (e) => {
     if (['Enter', ' '].includes(e.key)) {
       e.preventDefault()
-      open()
+      e.stopPropagation()
+      attempt(() => open())
     }
   }
   a.addEventListener('copy', (e) => {
@@ -123,8 +140,8 @@ export function chip(d, p, r, field, index, editable) {
     rich ||
     !d.model.blocks.some(
       (b) =>
-        b.records &&
-        (b.fields.includes(field) || b.records.some((row) => row.fields.includes(field))),
+        (b.records || d.store.get('definitions', b.defId)) &&
+        (b.fields.includes(field) || b.records?.some((row) => row.fields.includes(field))),
     )
   const replace = (value) => {
     if (rich) {
@@ -177,7 +194,7 @@ export function chip(d, p, r, field, index, editable) {
           'Подпись…',
           () => {
             const v = prompt('Пустая строка возвращает имя узла', r.label)
-            if (v !== null) d.edit(() => (r.label = v))
+            if (v !== null) d.edit(() => replace({ ...r, label: v }))
           },
         ],
         editable && [
@@ -266,8 +283,27 @@ const formatting = [
   ['underline', 'Ч', 'Подчеркнуть'],
   ['strike', 'З', 'Зачеркнуть'],
 ]
-export function richText(d, p, f, editable) {
-  const line = div(p, 'prose')
+export function richText(d, p, field, editable, caption) {
+  // Use the same occurrence editor for rich fields and annotated strings.
+  // Keep plain values and shared definition types intact, including records.
+  const plainField = field.type === 'text'
+  let strings = plainField ? textParts(field) : null
+  const f = plainField
+    ? {
+        id: field.id,
+        type: 'rich',
+        label: field.label,
+        get value() {
+          return strings
+        },
+        set value(parts) {
+          strings = parts
+          writeTextParts(field, parts)
+        },
+      }
+    : field
+  const bare = plainField && !field.links
+  const line = div(p, bare ? 'plain-input' : 'prose')
   const parts = normalize(f.value)
   const runs = []
   let caret = { i: 0, a: 0, b: 0 }
@@ -276,7 +312,7 @@ export function richText(d, p, f, editable) {
   }
   const focus = (i, offset) => {
     queueMicrotask(() => {
-      const area = [...d.body.querySelectorAll('.run')].find(
+      const area = [...d.body.querySelectorAll('[data-rich]')].find(
         (x) => x.dataset.rich === f.id && +x.dataset.part === i,
       )
       if (area) {
@@ -318,7 +354,19 @@ export function richText(d, p, f, editable) {
     const next = marks.includes(mark) ? marks.filter((m) => m !== mark) : [...marks, mark]
     d.edit(() => replace(caret, run(textOf(part).slice(a, b), next)))
   }
-  const tray = editable ? div(p, 'tray line wrap') : null
+  const tray = editable && !plainField ? div(p, 'tray line wrap') : null
+  const connect = (anchor, range) => {
+    const label = textOf(parts[range.i]).slice(range.a, range.b)
+    linkAt(
+      d,
+      anchor,
+      (r) => {
+        if (label && label !== r.fallback) r.label = label
+        replace(range, r)
+      },
+      label,
+    )
+  }
   function actions(area, range, point) {
     const name = textOf(parts[range.i]).slice(range.a, range.b)
     const host = referenceHost({
@@ -329,7 +377,7 @@ export function richText(d, p, f, editable) {
       transact: (fn) => d.edit(fn),
     })
     host.showContextMenu([
-      ['Связать с узлом…', () => linkAt(d, area, (r) => replace(range, r), name)],
+      ['Связать с узлом…', () => connect(area, range)],
       name.trim() && [
         'Создать узел из выделения',
         () =>
@@ -344,7 +392,15 @@ export function richText(d, p, f, editable) {
           'Вставить ссылку',
           () => d.edit(() => replace(range, { ...d.app.clipboard, id: uid() })),
         ],
-      ...formatting.map(([key, _, name]) => [name, () => format(key)]),
+      ...(plainField ? [] : formatting.map(([key, _, name]) => [name, () => format(key)])),
+      name && ['Копировать текст', () => navigator.clipboard.writeText(name)],
+      name && [
+        'Вырезать текст',
+        async () => {
+          await navigator.clipboard.writeText(name)
+          if (area.isConnected) d.edit(() => replace(range, ''))
+        },
+      ],
     ])
   }
   for (const [i, x] of parts.entries()) {
@@ -354,11 +410,14 @@ export function richText(d, p, f, editable) {
     }
     const marks = (x.marks ?? []).join(' ')
     if (!editable) {
-      el(line, 'span', marks, textOf(x))
+      el(line, 'span', marks, textOf(x)).dataset.textPart = i
       continue
     }
-    const area = el(line, 'textarea', 'run ' + marks)
-    area.rows = 1
+    const area = el(line, 'textarea', bare ? '' : 'run ' + marks)
+    if (bare) {
+      area.dataset.field = f.id
+      area.placeholder = f.label
+    } else area.rows = 1
     area.value = textOf(x)
     area.setAttribute('aria-label', f.label)
     area.dataset.rich = f.id
@@ -377,11 +436,15 @@ export function richText(d, p, f, editable) {
         area,
       )
     }
+    area.linkSelection = (point, picker = false) => {
+      remember(i, area)
+      if (picker) connect(area, { ...caret })
+      else actions(area, { ...caret }, point)
+    }
     area.oncontextmenu = (e) => {
       e.stopPropagation()
       e.preventDefault()
-      remember(i, area)
-      actions(area, { ...caret }, e)
+      area.linkSelection(e)
     }
     area.onkeydown = (e) => {
       remember(i, area)
@@ -393,14 +456,15 @@ export function richText(d, p, f, editable) {
       }
       if (e.ctrlKey || e.metaKey) {
         const key = { KeyB: 'bold', KeyI: 'italic', KeyU: 'underline' }[e.code]
-        if (key) {
+        if (key && !plainField) {
           e.preventDefault()
           format(key)
         }
         if (e.code === 'KeyK') {
           e.preventDefault()
           const range = { ...caret }
-          linkAt(d, area, (r) => replace(range, r), area.value.slice(range.a, range.b))
+          e.stopPropagation()
+          connect(area, range)
         }
       }
       if (
@@ -448,6 +512,26 @@ export function richText(d, p, f, editable) {
     if (runs.includes(e.target)) remember(+e.target.dataset.part, e.target)
     insertReference(caret, n)
   }
+  const insertButton = (bar) => {
+    const b = btn(
+      bar,
+      'Ссылка',
+      (_, a) => {
+        const range = { ...caret }
+        const selected = range.a !== range.b
+        if (selected) actions(runs.find((x) => +x.dataset.part === range.i) ?? a, range)
+        else connect(a, range)
+      },
+      'small link-tool',
+      'Связать · ' + f.label,
+    )
+    b.title = 'Связать с узлом · Ctrl+K'
+    b.onmousedown = (e) => e.preventDefault()
+  }
+  if (plainField) {
+    insertButton(caption ?? p)
+    return
+  }
   const bar = div(p, 'format line wrap')
   p.insertBefore(bar, line)
   for (const [key, glyph, label] of formatting) {
@@ -456,10 +540,11 @@ export function richText(d, p, f, editable) {
   }
   btn(
     bar,
-    '⌕',
+    'Ссылка',
     (_, a) => {
       const range = { ...caret }
-      linkAt(d, a, (r) => replace(range, r))
+      if (range.a !== range.b) actions(a, range)
+      else connect(a, range)
     },
     'small',
     'Выбрать ссылку из библиотеки',

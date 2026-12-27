@@ -168,6 +168,8 @@ export function header(d, n, owner, v) {
   mode.title = mode.selectedOptions[0].text
   const pair = div(head, 'context-pair')
   const actions = (d.actions = div(head, 'context-actions'))
+  if (d.referenceTrail?.length)
+    btn(actions, '←', () => d.returnFromReference(), 'bare', 'Вернуться к источнику ссылки')
   const writable = !d.player && !d.store.readOnly
   mode.disabled = !writable
   if (!d.design) {

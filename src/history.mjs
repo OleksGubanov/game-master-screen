@@ -22,7 +22,7 @@ export function informationChanges(changes) {
         const names = []
         for (const f of b.fields) {
           const prior = prev.fields.find((x) => x.id === f.id)
-          if (prior && !equal(prior.value, f.value)) {
+          if (prior && (!equal(prior.value, f.value) || !equal(prior.links, f.links))) {
             const numeric = [prior.value, f.value].every(Number.isFinite)
             names.push(f.label + (numeric ? ' ' + prior.value + ' → ' + f.value : ''))
           }

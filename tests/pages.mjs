@@ -92,7 +92,7 @@ try {
   assert.equal(await build(), previous ? 'previous0000' : id)
   assert.equal(await name().inputValue(), 'Мирон')
   assert.equal(await right().locator('h2').innerText(), 'Отец-пикт')
-  assert.equal(await page.locator('.version').innerText(), '26.7.0')
+  assert.equal(await page.locator('.version').innerText(), '26.8.0')
   await right().locator('.amount').last().fill('2')
   await button(right(), '− Стресс').click()
   assert.equal(await right().locator('.health strong').last().textContent(), '5 / 10')
