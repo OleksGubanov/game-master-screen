@@ -438,8 +438,14 @@ function travel(d, p) {
     'Перейти · ' + to.title,
     'ArrowRight',
     () => {
-      if (!confirm('Переместить объектов в «' + to.title + '» — ' + ids.length + '?')) return
-      if (v.draft && !confirm('Отменить предпросмотр высот и света при переходе?')) return
+      const question =
+        'Переместить объектов в «' +
+        to.title +
+        '» — ' +
+        ids.length +
+        '?' +
+        (v.draft ? ' Предпросмотр высот и света будет сброшен.' : '')
+      if (!confirm(question)) return
       const dest = move(d.s, m.id, ids, null, { gate: portal.id, confirmed: true })
       delete v.draft
       d.switch(dest, ids)

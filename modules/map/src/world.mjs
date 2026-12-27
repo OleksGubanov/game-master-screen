@@ -103,15 +103,26 @@ export function project(title = 'Перевал', image = null, ratio) {
 // uses the same data lane. Editors can change ordinary components as usual.
 const spatial = Symbol('spatial')
 export function openStore(data, options = {}) {
-  return new Store(data, {
+  const store = new Store(data, {
     ...options,
     permit: (type, c, meta) => {
       if (options.permit && !options.permit(type, c, meta)) return false
       if (c.table !== 'nodes' || meta[spatial] || meta.redoOf || meta.undoOf) return true
-      if (c.id === rootId || !c.after) return false
+      if (c.id === rootId) return false
+      if (!c.after) return type === 'scenario.undo' && canRemoveNode(store, c.id)
       return JSON.stringify(c.before && address(c.before)) === JSON.stringify(address(c.after))
     },
   })
+  return store
+}
+export function canRemoveNode(store, id) {
+  const w = state(store)
+  return (
+    selectable(store.get('nodes', id)) &&
+    !Object.values(w.maps).some((m) => m.tokens[id] || m.marks.some((a) => a.link === id)) &&
+    !Object.values(w.parties).some((p) => p.ids.includes(id)) &&
+    !nodes(store).some((n) => address(n)?.owner === id)
+  )
 }
 export function change(s, command, fn) {
   return s.transact(command, (tx) => fn(tx.edit('nodes', rootId).workspace, tx), {

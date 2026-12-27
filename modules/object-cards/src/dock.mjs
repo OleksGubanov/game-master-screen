@@ -196,6 +196,18 @@ export class Dock {
       this.root?.querySelector('[data-unsaved=true]')
     )
   }
+  // Editor drafts are already serializable per dock. Inline edits and
+  // secondary forms have no durable representation yet.
+  preserveForClose() {
+    ensure(
+      !this.inline?.draft.dirty && !this.root.querySelector('[data-unsaved=true]'),
+      'Примените или отмените правку в открытой форме перед закрытием дока',
+    )
+    if (!this.hasDraft) return
+    this.status()
+    ensure(!this.storageError, 'Не удалось сохранить черновик. Оставьте док открытым.')
+    this.cache.setItem(this.key, JSON.stringify(this.adapter.capture()))
+  }
   remember() {
     if (this.player || this.store.readOnly) return
     try {

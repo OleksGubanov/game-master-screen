@@ -31,7 +31,7 @@ import {
   nodes,
   ui,
 } from '../modules/map/src/index.mjs'
-import { selectable, newNode } from '../modules/map/src/world.mjs'
+import { selectable, newNode, canRemoveNode } from '../modules/map/src/world.mjs'
 import {
   scenarioWorld,
   scenarioContent,
@@ -128,12 +128,17 @@ async function boot() {
     const result = core.execute(command)
     ensure(result.ok, result.reason || 'Команда раскладки недоступна')
   }
-  function split(content) {
+  function split(content, reopen) {
+    if (core.mode) run({ type: 'exit' })
     const areas = core.layout.areas
     const empty = areas.find((a) => !a.content && !a.collapsed)
-    if (empty) {
+    if (empty && !reopen) {
       run({ type: 'replaceContentReference', id: empty.id, content })
       return empty.id
+    }
+    if (areas.every((a) => a.collapsed)) {
+      run({ type: 'restore', id: areas[0].id })
+      return split(content, reopen)
     }
     const area = areas.filter((a) => !a.collapsed).sort((a, b) => size(b) - size(a))[0]
     function size({ rect: r }) {
@@ -142,7 +147,7 @@ async function boot() {
     ensure(area, 'Сначала восстановите док')
     const r = area.rect
     const side = r.right - r.left > (r.bottom - r.top) * 1.26 ? 'right' : 'bottom'
-    const newId = crypto.randomUUID()
+    const newId = reopen || crypto.randomUUID()
     run({ type: 'split', id: area.id, side, newId, content })
     return newId
   }
@@ -152,23 +157,37 @@ async function boot() {
       core.layout.areas.find((a) => a.content === type && !a.collapsed) ??
       core.layout.areas.find((a) => a.content === type)
     if (!a) return split(type)
+    if (core.mode && core.mode.id !== a.id) run({ type: 'exit' })
     if (a.collapsed) run({ type: 'restore', id: a.id })
     return a.id
   }
   const first = () => nodes(store)[0]?.id
   const view = (id) => store.get('nodes', id)?.views[0]?.id
-  function card(id) {
+  function card(id, content) {
     ensure(selectable(store.get('nodes', id)), 'Карточка недоступна')
+    const open = core.layout.areas.filter((a) => a.content === cardId && cards.has(a.id))
+    const same = open.find((a) => cards.get(a.id).captureState().target === id)
+    const free = open.find((a) => {
+      const api = cards.get(a.id)
+      return !api.captureState().pinned && api.canClose()
+    })
     nextTarget = id
     try {
-      const key = find(cardId, [...cards].find(([, v]) => v.captureState().target === id)?.[0])
+      const key = same || free ? find(cardId, (same || free).id) : split(cardId)
       const api = cards.get(key)
-      const { projectId, workspace, dock, kind, target, pinned } = api.captureState()
-      if (target !== id) {
+      const { projectId, workspace, dock, kind, target } = api.captureState()
+      if (target !== id || content) {
         ensure(
-          !pinned &&
-            api.updateContext({ projectId, workspace, dock, kind, target: id, view: view(id) }),
-          'Карточка закреплена или есть черновик',
+          api.updateContext({
+            projectId,
+            workspace,
+            dock,
+            kind,
+            target: id,
+            view: view(id),
+            ...(content && { content }),
+          }),
+          'Завершите правку в открытой форме',
         )
         changed()
       }
@@ -220,11 +239,24 @@ async function boot() {
     }
     d.append(image)
   }
+  function hasDraft(id) {
+    return (
+      cardHost.docks.some(
+        (d) =>
+          (d.target === id && d.hasDraft) ||
+          [...(d.pendingDrafts?.values() ?? [])].some((draft) => draft.base.id === id),
+      ) ||
+      cache.capture().entries.some(([key, raw]) => {
+        if (key.endsWith('-draft')) return JSON.parse(raw).base?.id === id
+        return key.endsWith('-pending') && JSON.parse(raw).some(([, draft]) => draft.base.id === id)
+      })
+    )
+  }
   const world = scenarioWorld(store, {
     resources: library,
     canProject: () => true,
     canRead: (n) => n.id !== rootId,
-    canRemove: () => false,
+    canRemove: (id) => canRemoveNode(store, id) && !hasDraft(id),
     navigate,
   })
   const scenario = scenarioContent({
@@ -250,17 +282,17 @@ async function boot() {
     tools: contentRegistry(),
     preferences: cache,
     assets: {
-      read:localImages.read,
-      list:()=>library.list().filter(x=>x.kind==='media' && files[x.id]),
-      select(id){
-        const img=media.get(id)
-        ensure(img,'Файл недоступен')
+      read: localImages.read,
+      list: () => library.list().filter((x) => x.kind === 'media' && files[x.id]),
+      select(id) {
+        const img = media.get(id)
+        ensure(img, 'Файл недоступен')
         // Cards 26.8 stores a bounded private rendition in its image slot.
-        const scale=Math.min(1,360/Math.max(img.naturalWidth,img.naturalHeight))
-        const canvas=document.createElement('canvas')
-        canvas.width=Math.max(1,Math.round(img.naturalWidth*scale))
-        canvas.height=Math.max(1,Math.round(img.naturalHeight*scale))
-        canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
+        const scale = Math.min(1, 360 / Math.max(img.naturalWidth, img.naturalHeight))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
         return canvas.toDataURL()
       },
     },
@@ -346,10 +378,17 @@ async function boot() {
   }
   const brand = el('div', 'brand', el('i', 'mark', icon('layers', 23)), el('strong', '', 'Ширма'))
   const signal = el('span')
-  const output = button('Открыть пульт игроков', 'monitor', () => attempt(() => {
-    find(controlId)
-    root.querySelector('.pw-control select')?.focus()
-  }), 'Экран игроков', 'connection')
+  const output = button(
+    'Открыть пульт игроков',
+    'monitor',
+    () =>
+      attempt(() => {
+        find(controlId)
+        root.querySelector('.pw-control select')?.focus()
+      }),
+    'Экран игроков',
+    'connection',
+  )
   output.append(signal)
   const blackout = button(
     'Затемнить · Ctrl+Shift+B',
@@ -365,24 +404,30 @@ async function boot() {
   hint.textContent = screens.shortcut ? 'Ctrl+Shift+B · глобально' : 'Ctrl+Shift+B · в окне'
   let request = 0
   const bridge = {
-    ...host, screens,
-    listen: fn => host.listen(async e => {
-      if (e.kind !== 'displays') return fn(e)
-      if (e.missing) notice('Монитор недоступен. Выберите другой экран.')
-      const ticket = ++request
-      const result = await host.list()
-      if (ticket !== request) return
-      screens.displays = result.displays
-      module.controls()
-    }),
+    ...host,
+    screens,
+    listen: (fn) =>
+      host.listen(async (e) => {
+        if (e.kind !== 'displays') return fn(e)
+        if (e.missing) notice('Монитор недоступен. Выберите другой экран.')
+        const ticket = ++request
+        const result = await host.list()
+        if (ticket !== request) return
+        screens.displays = result.displays
+        module.controls()
+      }),
   }
-  const status = d => {
+  const status = (d) => {
     if (['hiding', 'offline', 'removed', 'error'].includes(d.status))
-      document.querySelectorAll('.private-trial').forEach(v => {
+      document.querySelectorAll('.private-trial').forEach((v) => {
         v.muted = true
         v.pause()
       })
-    signal.textContent = d.window?.minimized ? 'Свёрнуто' : d.delayed ? 'Нет подтверждения' : statuses[d.status]
+    signal.textContent = d.window?.minimized
+      ? 'Свёрнуто'
+      : d.delayed
+        ? 'Нет подтверждения'
+        : statuses[d.status]
     output.classList.toggle('on', !!d.confirmed && !d.window?.minimized && !d.delayed)
     if (d.status === 'error') notice('Связь с окном игроков потеряна. Подключите его снова.')
     if (d.status === 'removed') notice('Монитор игроков отключён. Выберите другой экран.')
@@ -404,7 +449,15 @@ async function boot() {
     if (event.targetIds.includes(rootId)) library.update()
     if (!cards.size || !first()) return
     for (const api of cards.values())
-      if (!api.captureState().target) queueMicrotask(() => attempt(() => card(first())))
+      if (
+        !api.captureState().target &&
+        core.layout.areas.some((a) => a.content === cardId && cards.get(a.id) === api)
+      ) {
+        queueMicrotask(() => {
+          if (!api.captureState().target && first()) attempt(() => card(first()))
+        })
+        break
+      }
   })
   function command(d, name, glyph, fn) {
     d.append(
@@ -421,14 +474,18 @@ async function boot() {
   }
   async function replace(raw) {
     const incoming = await openProject(raw)
-    const agreed = await new Promise(resolve => {
+    const agreed = await new Promise((resolve) => {
       const box = dialog('Заменить активный проект?')
       box.append(
-        el('p','muted','Показ будет отключён. Текущая запись останется в резерве до следующего сохранения.'),
-        button('Заменить проект','check',()=>box.close('replace'),'Заменить проект','accent'),
-        button('Отмена','x',()=>box.close(),'Отмена'),
+        el(
+          'p',
+          'muted',
+          'Показ будет отключён. Текущая запись останется в резерве до следующего сохранения.',
+        ),
+        button('Заменить проект', 'check', () => box.close('replace'), 'Заменить проект', 'accent'),
+        button('Отмена', 'x', () => box.close(), 'Отмена'),
       )
-      box.addEventListener('close',()=>resolve(box.returnValue==='replace'),{once:true})
+      box.addEventListener('close', () => resolve(box.returnValue === 'replace'), { once: true })
     })
     if (!agreed) return
     document.body.inert = true
@@ -474,6 +531,17 @@ async function boot() {
   }
   function docksMenu() {
     const d = dialog('Доки')
+    for (const [id, ctx] of Object.entries(workspace.cards)) {
+      if (core.layout.areas.some((a) => a.id === id) || !selectable(store.get('nodes', ctx.target)))
+        continue
+      command(d, 'Вернуть карточку · ' + nameOf(store.get('nodes', ctx.target)), 'card', () =>
+        split(cardId, id),
+      )
+    }
+    for (const [id, ctx] of Object.entries(workspace.contexts)) {
+      if (ctx.draft && !core.layout.areas.some((a) => a.id === id))
+        command(d, 'Вернуть карту с черновиком', 'map', () => split(typeId, id))
+    }
     for (const item of contents)
       command(
         d,
@@ -525,8 +593,20 @@ async function boot() {
     onError: notice,
     onActive: (id) => (active = id),
     onSplit: (a) => a.content || typeId,
-    canCommand: (t) => !['attach', 'detach', 'newWindow', 'copy'].includes(t),
-    beforeRemove: (areas) => areas.every((a) => cards.get(a.id)?.canClose() !== false),
+    beforeRemove(areas) {
+      for (const { id } of areas) {
+        for (const dock of cardHost.docks.filter((d) => d.areaId === id)) {
+          if (dock.type !== 'workspace') {
+            ensure(!dock.hasDraft, 'Завершите правку в форме библиотеки перед закрытием дока')
+            continue
+          }
+          dock.preserveForClose()
+          workspace.cards[id] = dock.adapter.capture()
+          if (dock.hasDraft) notice('Черновик сохранён. Откройте его через «Доки».')
+        }
+      }
+      return true
+    },
     controllerPositions: { expanded: { align: 'center', side: 'top' } },
     appearance: { sizes: { radius: 8, notchRadius: 7, notchDepth: 26, gutter: 6 } },
   })
@@ -579,7 +659,11 @@ async function boot() {
   })
   if (__TEST__)
     window.gmsTest = {
-      db,load,save,blank,openProject,
+      db,
+      load,
+      save,
+      blank,
+      openProject,
       move,
       addResource,
       adjustResource,
@@ -602,8 +686,9 @@ async function boot() {
       replace,
       travel,
     }
-  if (record) {if(!io.busy)saveStatus('Сохранено локально')}
-  else {
+  if (record) {
+    if (!io.busy) saveStatus('Сохранено локально')
+  } else {
     changed()
     await io.flush()
   }
