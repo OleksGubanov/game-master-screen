@@ -1,1 +1,18 @@
-{"name":"gms-nexus-feature","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test"}}
+{
+  "name": "gms-nexus-feature",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "browser": "node tests/browser.mjs && node tests/flows.mjs",
+    "bench": "node tests/bench.mjs",
+    "start": "node serve.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
