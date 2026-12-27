@@ -1,0 +1,53 @@
+Ubuntu 24.04 x64 · Node 22.22.0 · Electron 45.8.2
+https://github.com/OleksGubanov/game-master-screen/actions/runs/52162265640/job/161297723984
+GMS Unified 26.1.0 fcb0452de03f12e05bf0d5d3c35ac6b758b3607a dependencies 56
+ok 39 - U04 Selective travel preserves newer independent facts and refuses conflicting edits
+ok 40 - U03 A repeated definition cannot select the first meter by accident
+ok 41 - U05 U08 Safe missing target, old formats staged, malformed imports rejected without mutation
+ok 42 - U08 Refused write retains previous record, queued versions drain before replacement
+ok 43 - P01 P02 P03 P08 black before show, projection strips IDs and extra fields, waits for captured frame
+ok 44 - P09 P10 revoked asynchronous result and old messages cannot reappear
+ok 45 - P10 P11 superseded screen copy and duplicate ACK ignored after emergency
+ok 46 - P09 freeze cannot preserve revoked projection
+ok 47 - P04 failed capture cannot confirm an image
+ok 48 - P12 exclude primary, mirrored and overlapping screens including negative coordinates
+ok 49 - P04 P09 invalid renderer and timeout fail closed
+ok 50 - P08 malformed messages cannot bring file URLs or hidden layer metadata across the boundary
+# tests 50
+# pass 50
+# fail 0
+# cancelled 0
+# skipped 0
+ok 56 - P04 single-command algorithm override never mutates workspace strategy
+# tests 74
+# pass 74
+# fail 0
+# cancelled 0
+# skipped 0
+GMS Unified 26.1.0 fcb0452de03f12e05bf0d5d3c35ac6b758b3607a dependencies 56
+U01 Clean profile, five visible areas
+U02 Text selection creates reference and opens same card
+U03 Map ↔ Cards ↔ Scenario, single linked resource
+U04 Spatial undo and redo preserve later Scenario fact
+U05 Unlink keeps world target, undo restores reference
+U06 Two Map docks, independent cameras, close and restore, resize
+U07 Imported image ID shared with Scenario, Cards, Map and Presentation
+U14 Project reopened in new process
+U08 Real IndexedDB abort, corrupt import, stale CAS, backup and previous active intact
+U09 Black, isolated player; preparation sends zero packets
+U10 Real player canvas, live map, black ACK
+U10 Fit, follow, fixed, free, snapshot, fog/light/token map; 640x360, 1280x720, 480x640
+U12 Revoked pending frame and frozen snapshot, denied after regrant
+U11 Actual IPC whitelist, selected card name and public paragraph, private metadata excluded
+U13 Crash, close, black reconnect; switching project
+U13 Crash, close, black reconnect, replacing project disconnects and clears all editors
+Windows x64 fcb0452de03f12e05bf0d5d3c35ac6b758b3607a 85 entries verified artifacts/GMS-Unified-26.1.0-Windows-x64.zip 8c6370b6b75a25c35b60bcf110aee0cc25f3c45f8b0b0c212ee5b113d9f8830a
+GMS-Unified-26.1.0-Windows-x64.zip: OK
+build.json: OK
+
+Windows Server 2025 x64 · Node 22.22.0 · Electron 45.8.2
+https://github.com/OleksGubanov/game-master-screen/actions/runs/52162265640/job/161297723626
+GMS Unified 26.1.0 fcb0452de03f12e05bf0d5d3c35ac6b758b3607a dependencies 56
+Windows x64 fcb0452de03f12e05bf0d5d3c35ac6b758b3607a 85 entries verified artifacts/GMS-Unified-26.1.0-Windows-x64.zip 8c6370b6b75a25c35b60bcf110aee0cc25f3c45f8b0b0c212ee5b113d9f8830a
+U15 Windows runner, packaged EXE, profile, persisted text, black test window, pass 1
+U15 Windows runner, packaged EXE, profile, persisted text, black test window, pass 2
