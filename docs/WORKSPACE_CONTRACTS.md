@@ -1,18 +1,69 @@
-# Контекст и рабочая область · 26.5.0
+# Подключение Object Cards 26.6.0
 
-Сверено с [Workspace API](https://github.com/OleksGubanov/game-master-screen/blob/module/workspace-api/docs/WORKSPACE_API.md), [Dock Context](https://github.com/OleksGubanov/game-master-screen/blob/module/dock-context/docs/DOCK_CONTEXT.md) и [SpatialDock](https://github.com/OleksGubanov/SpatialDock/blob/main/docs/API.md) 26.5.0. Первые два документа описывают предложения. В репозитории нет прямого подключения хоста GMS.
+## Разделение ответственности
 
-Публичный вход src/workspace.mjs предоставляет Dock, registerObjectCards, каталоги, команды PNG, выбор ресурсов и масштаб. Функция registerObjectCards(workspace, factory) регистрирует один тип gms.cards.workspace с начальным режимом viewer. Для старых раскладок функция registerCards(workspace, factory) по-прежнему регистрирует два типа gms.cards.viewer и gms.cards.editor с множественными экземплярами, поверхностью gm и контекстом node. Хост предоставляет фабрику, область монтирования, доступ к проекту и сигнал завершения. Фабрика возвращает логический док с root, render, adapter и необязательным dispose. Адаптер возвращает операции mount, updateContext, captureState, restoreState, canClose и dispose. При отмене сигнала отписки и очистка идемпотентны.
+Хост предоставляет контейнер, стабильный ID экземпляра, границы, политику доступа, проект и сигналы жизненного цикла. Окна, размещение и разделители принадлежат ему. Модуль отвечает за содержимое. Пример потребителя находится в [demo-host.mjs](../demo-host.mjs), пример загрузки без единого элемента демо в [tests/embedded.mjs](../tests/embedded.mjs).
 
-Существующий contextAdapter проверяет projectId, workspace, dock и права чтения. Контекст включает kind, target, content, view, shared, scale, pinned и follow. В демонстрации рабочая область имеет ключ demo. Внешняя геометрия остаётся у SpatialDock. Выбранный кадр, вкладки, последние 60 позиций прокрутки, вид, исходный владелец локального вида, масштабы и флаги панелей восстанавливаются по экземпляру. Величины действий остаются временными. Черновик хранится отдельно в sessionStorage, подтверждённые данные в IndexedDB. В контексте нет DOM, текста заметок и копий объекта.
+Публичные входы [core.mjs](../core.mjs) и [src/workspace.mjs](../src/workspace.mjs). Сверено с [предложением Workspace API](https://github.com/OleksGubanov/game-master-screen/blob/module/workspace-api/docs/WORKSPACE_API.md), [Dock Context](https://github.com/OleksGubanov/game-master-screen/blob/module/dock-context/docs/DOCK_CONTEXT.md) и [Renderer SpatialDock 26.8.3](https://github.com/OleksGubanov/SpatialDock/blob/215236bc0f2631e4089202084872e1887e318d06/docs/API.md). Фактического подключения к GMS нет.
 
-Для связанной пары A передаёт выбор панели B при активном follow. Закрепление прекращает следование. Объект с черновиком или активным встроенным редактором пропускает автоматическое переключение. Собственный визуализатор B остаётся выбранным. В остальных случаях панели работают независимо. Адаптер для зрителей требует отдельного хранилища с фильтрацией доступа на стороне хоста.
+| typeId | Контекст | Первоначальный режим | Допустимые режимы |
+| --- | --- | --- | --- |
+| gms.cards.workspace | node | viewer | viewer, exporter, editor, journal, design |
+| gms.cards.library | card-resource | views | views, templates, definitions, presets |
+| gms.cards.classification | tag | Граф | Граф, Дерево, Список, Наборы |
 
-## Хост библиотеки
+Регистрация поддерживает несколько экземпляров на поверхности gm. Минимальная рабочая область 180 × 200. Старый registerCards с viewer и editor оставлен для ранее сохранённых интеграций. registerObjectCards теперь вызывает registerDockType три раза. Интеграция, ожидающая единственную регистрацию, должна хранить дескрипторы по typeId.
 
-Создайте экземпляр через `new Dock(id, store, targetId, initialMode, host)`. В host передайте контейнер, массив docks и tools из contentRegistry(). Добавьте экземпляр в массив, вызовите render(), при завершении вызовите dispose(). Общий Store соблюдает права через permit. Для внешней поверхности нужен заранее отфильтрованный Store. Регистрация поддерживает только gm.
+## Пример одного дока
 
-- host.workspace задаёт область восстановления. Старые ключи demo оставлены без изменений. host.allowed ограничивает доступность узлов. Для проверки закрытия используйте adapter.deactivate().dirty.
-- host.assets.read(file) отвечает за загрузку. Дополнительные list() и select(id) позволяют показать каталог доступных изображений. host.showImage(record, frame) получает запрос просмотра. Демо использует полноэкранный режим браузера.
-- host.output можно получить через preferences(storage, projectId). Допустим собственный адаптер с read, put, clear, presets, savePreset и remove. host.pngClipboard.writePng(blob) заменяет системную запись. Внутренний буфер ссылок хранится отдельно.
-- host.uiScale задаёт размер инструментов, host.zoomModifier задаёт имя модификатора события колеса. Переключение setMode принимает viewer, exporter, editor, journal, design. Совместимое состояние конструктора хранится как editor с design=true. Геометрию и окна задаёт хост.
+Подключите style.css. Хост задаёт размер контейнера. Для самостоятельного потребителя используйте сетку с minmax(0,1fr) по обеим осям. В коде ниже store, container, target и view переданы приложением. view можно опустить.
+
+```js
+import { contentRegistry } from './core.mjs'
+import { registerObjectCards, createWorkspaceDock } from './src/workspace.mjs'
+
+const types = new Map()
+const host = { workspace: 'master', docks: [], tools: contentRegistry() }
+const registry = registerObjectCards({
+  registerDockType(type) {
+    types.set(type.typeId, type)
+    return { dispose: () => types.delete(type.typeId) }
+  }
+}, (tool, scope) => {
+  const dock = createWorkspaceDock(tool, scope)
+  host.docks.push(dock)
+  scope.signal.addEventListener('abort', () => {
+    const index = host.docks.indexOf(dock)
+    if (index >= 0) host.docks.splice(index, 1)
+  }, { once: true })
+  return dock
+})
+const lifetime = new AbortController()
+const api = types.get('gms.cards.workspace').factory({
+  id: 'right-panel', host, store, target, view, surface: 'gm',
+  signal: lifetime.signal, container
+})
+api.mount()
+const state = api.captureState()
+function closePanel() {
+  if (!api.canClose()) return false
+  lifetime.abort()
+  registry.dispose()
+  return true
+}
+```
+
+Передача updateContext проверяет проект, workspace, dock, kind, доступ к цели и закрепление. Для выбора чужого объекта передавайте только конверт и target. Вид в этом случае сохраняется. Для восстановления сохранённого контекста служит restoreState. Вызывайте canClose перед заменой типа или выгрузкой документа. dispose и abort идемпотентны. Состояние конструктора совместимо с editor и design=true. Черновики и содержимое объектов не передаются в конверте.
+
+## SpatialDock
+
+spatialContents({store,host,initial,surface}) возвращает массив contents с id, name, category, create и dispose, а также handle(node) для доступа к жизненному циклу. Фабрика initial получает areaId, instanceId, typeId. Результат может задавать target, view, shared и mode. Возвращаемый узел предназначен для безопасной области содержимого. Хост решает, как использовать safeRect, safeInsets и sd:resize. Изменения контейнера учитываются CSS и ResizeObserver. В другом документе нужно загрузить модуль заново. Перемещение DOM между документами не поддерживается. Приёмка использовала имитацию контракта Renderer в одном документе без загрузки пакета SpatialDock.
+
+## Состояние и разрешения
+
+- Производственный источник истины для предметной модели один Store. Хост отвечает за запись подтверждённых изменений. JSON проекта содержит данные, но локальные пресеты, история отмены, временные формы и геометрия хоста в него не входят.
+- Состояние карточки хранится по проекту, рабочей области и экземпляру. Сохраняются источник, вид, исходный владелец локального вида, образец, режим, кадры, вкладки, последние позиции прокрутки и масштабы. Отдельные черновики объекта и конструктора переживают переключения в sessionStorage текущей вкладки. Черновики в памяти при ошибке квоты требуют сохранения до переключения сценария.
+- В демо текущая раскладка сохраняется отдельно для каждого сценария. Именованная раскладка содержит геометрию и контексты, без снимка данных. Сценарий не заменяет проект. Последний док сохраняется. В низкой или узкой области доступны прокрутка или переключение активного экземпляра.
+- Следование привязано к ID источника. Цикл запрещён. Закрепление отменяет подписку. Блокируются автоматические переходы с черновиком и открытым редактором. Для прежней пары без followId совместимость применяется только при единственном соседе.
+- host.assets.read(file) возвращает локальную строку изображения. list() даёт записи id, name, thumbnail. select(id) возвращает data URL или запись с image. host.showImage управляет просмотром. Настройте host.pngClipboard.writePng для собственного буфера, output для хранилища настроек, uiScale и zoomModifier для управления.
+- Инструменты ориентированы на мастера. host.allowed фильтрует выбор узлов, а Store.permit ограничивает запись. Для зрителя хост обязан заранее отфильтровать Store вместе с метаданными и связями. Скрытие кнопок и readOnly сами по себе не защищают закрытые сведения.

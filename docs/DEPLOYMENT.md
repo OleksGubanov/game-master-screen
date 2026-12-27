@@ -1,4 +1,6 @@
-# Object Cards 26.4.0 · Публикация и проверка
+# Object Cards 26.6.0 · Публикация и проверка
+
+Сборка 26.6.0 подготовлена для локальной проверки. Веб-комплект создаётся через npm run build и проверяется npm run test:pages. Независимый комплект file:// создаётся через npm run portable и проверяется npm run test:portable. Коммиты проверки отправлены с [skip ci], публикация требует отдельного решения владельца. Публичный адрес ниже не подтверждает наличие на нём 26.6.0.
 
 [Запустить демо](https://oleksgubanov.github.io/game-master-screen/nexus/) · [Ветка публикации](https://github.com/OleksGubanov/game-master-screen/tree/gh-pages/nexus)
 
