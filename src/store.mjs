@@ -1,3 +1,4 @@
+import { prepareDefinitions, upgradeCards } from './definitions.mjs'
 import { publishChanges } from './sheets.mjs'
 import { installCommands } from './functions.mjs'
 import { upgrade } from './migration.mjs'
@@ -87,7 +88,7 @@ export class Store {
     this.permit = permit
     this.readOnly = readOnly
     installCommands(registry)
-    this.#data = check(upgrade(structuredClone(data)), registry)
+    this.#data = check(upgradeCards(upgrade(structuredClone(data)), registry), registry)
     this.journal = journal.slice(-200)
     if (!registry.commands.has('health'))
       registry.register('commands', 'health', (tx, { id, block, delta }) =>
@@ -101,6 +102,9 @@ export class Store {
         freeze(x)
         if (t === 'nodes') this.#index(x.id, x)
       }
+  }
+  get migrationNotes() {
+    return [...(this.#data.migrationNotes ?? [])]
   }
   get projectId() {
     return this.#data.projectId
@@ -206,7 +210,10 @@ export class Store {
         },
       }
       ensure(!fn(tx)?.then, 'Транзакция должна быть синхронной')
-      if (!travel) publishChanges(tx, this, changes)
+      if (!travel) {
+        prepareDefinitions(tx, this, changes)
+        publishChanges(tx, this, changes)
+      }
       const list = [...changes.values()].filter((c) => !same(c.before, c.after))
       if (!list.length) return
       const timestamp = now()
@@ -249,7 +256,10 @@ export class Store {
           validate(table, after, state, this.registry)
         }
         if (
-          (table === 'templates' && before?.kind === 'visualization' && !after) ||
+          ['tags', 'packs'].includes(table) ||
+          (table === 'definitions' && before) ||
+          (table === 'templates' &&
+            (before?.kind === 'visualization' || after?.kind === 'visualization')) ||
           (table === 'domains' && before) ||
           (table === 'categories' && !after)
         )

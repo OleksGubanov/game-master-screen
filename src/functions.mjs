@@ -191,7 +191,8 @@ export function adjust(b, action, amount) {
   if (temp) temp.value = action === 'reset' ? 0 : temp.value - absorbed
 }
 export function collection(label, fields, role = uid(), single = false) {
-  return { ...block(label, fields, 'collection'), records: [], role, single }
+  const b = block(label, fields, 'collection')
+  return { ...b, defId: role === 'journal' ? 'journal' : b.defId, records: [], role, single }
 }
 export const journal = () =>
   collection(
@@ -228,7 +229,8 @@ export function appendEvent(n, v = n.views[0]) {
   if (!j) {
     j = journal()
     add(n, j, v)
-  } else if (![...walk(v.root)].some((x) => x.target === j.id)) v.root.children.push(slot(j.id))
+  } else if (!v.shared && ![...walk(v.root)].some((x) => x.target === j.id))
+    v.root.children.push(slot(j.id))
   return recordAction(j, 'add')
 }
 export function installCommands(registry) {

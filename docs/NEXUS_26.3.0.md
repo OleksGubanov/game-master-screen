@@ -1,4 +1,6 @@
 # Nexus 26.3.0 · Information & Interaction Foundation
+ 
+> Исторический документ. Актуальные решения собраны в [архитектуре 26.4.0](OBJECT_CARDS_ARCHITECTURE.md).
 
 [Демонстрация](https://oleksgubanov.github.io/game-master-screen/nexus/) · [Инструкция](../README.md) · [Задание](IMPLEMENTATION_26.3.0.md) · [Публикация](DEPLOYMENT.md)
 

@@ -1,3 +1,4 @@
+import { exportCheck } from './export-check.mjs'
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -76,7 +77,7 @@ try {
   assert.equal(await build(), previous ? 'previous0000' : id)
   assert.equal(await name().inputValue(), 'Мирон')
   assert.equal(await right().locator('h2').innerText(), 'Отец-пикт')
-  assert.equal(await page.locator('.version').innerText(), '26.3.0')
+  assert.equal(await page.locator('.version').innerText(), '26.4.0')
   await right().locator('.amount').last().fill('2')
   await button(right(), '− Стресс').click()
   assert.equal(await right().locator('.health strong').last().textContent(), '5 / 10')
@@ -95,15 +96,17 @@ try {
   await page.keyboard.press('Enter')
   await button(right(), '− Урон').click()
   await waitWrite()
-  assert.equal(await left().getByText('17 / 24', { exact: true }).count(), 3)
+  assert.equal(await left().getByText('17 / 24', { exact: true }).count(), 1)
   await name().fill('Мирон · проверка')
   await button(left(), 'Сохранить').click()
   await waitWrite()
   await page.reload()
   assert.equal(await name().inputValue(), 'Мирон · проверка')
   assert.equal(await right().locator('h2').innerText(), 'Мирон · проверка')
-  await button(left(), 'Схема').click()
+  await button(left(), 'Вид').click()
   assert((await left().locator('.handle').count()) > 2)
+  await exportCheck(page, right())
+  console.log('OK PNG, alpha, nonempty pixels, download')
   console.log('OK', url, 'editor, viewer, health, composition, persistence')
   if (previous) {
     previous = false
@@ -131,6 +134,17 @@ try {
     assert((await result.body()).equals(bytes), path + ' differs from build')
   }
   console.log('OK', id, entries.size, 'resources match, manifest, installability')
+  await page.goto(url + '?lab')
+  await page.waitForSelector('#left .actions')
+  assert.equal(await name().inputValue(), 'Мирон')
+  await button(page, 'Среда').click()
+  await page.locator('.popup').getByText('Предметы', { exact: true }).first().click()
+  await left().locator('.pictures img').waitFor()
+  assert.equal(await right().locator('h2').innerText(), 'Меч короля')
+  await exportCheck(page, left(), '5')
+  console.log('OK isolated lab, sword, print PNG and density')
+  await page.goto(url)
+  await page.waitForSelector('#left .actions')
   await context.setOffline(true)
   await page.reload()
   assert.equal(await name().inputValue(), 'Мирон · проверка')

@@ -1,4 +1,6 @@
 # Nexus 0.2.0 · Архитектура и принятые решения
+ 
+> Исторический документ. Актуальные решения собраны в [архитектуре 26.4.0](OBJECT_CARDS_ARCHITECTURE.md).
 
 Рабочая ветка `feature/nexus-kit`, исходная ревизия [e0d9ed3](https://github.com/OleksGubanov/game-master-screen/commit/e0d9ed36d2c080bc9fc604b01f5bfa54d9b89b5b). Требования собраны в [SPEC](../SPEC.md), четырёх связанных документах и [задании](IMPLEMENTATION_0.2.0.md). Ветку [Dock Context](https://github.com/OleksGubanov/game-master-screen/blob/feature/dock-context/docs/DOCK_CONTEXT.md) использовали как контракт будущего хоста.
 

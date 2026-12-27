@@ -55,7 +55,11 @@ export class Draft {
             )
             const visual = owner?.views.find((v) => v.shared === obj.id)
             if (visual) {
-              tx.put(table, { ...sheet(visual.name, owner, visual, store.registry), id: obj.id })
+              tx.put(table, {
+                ...obj,
+                ...sheet(visual.name, owner, { ...visual, inputs: obj.schema }, store.registry),
+                id: obj.id,
+              })
               continue
             }
           }

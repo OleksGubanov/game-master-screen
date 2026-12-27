@@ -7,6 +7,7 @@ export async function build(output = 'dist/nexus') {
   const files = new Map()
   const source = [
     'demo.mjs',
+    'demo-data.mjs',
     'core.mjs',
     'style.css',
     ...(await readdir('src'))
@@ -63,4 +64,4 @@ export async function build(output = 'dist/nexus') {
   return id
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  console.log('Nexus /nexus/', await build())
+  console.log('Object Cards /nexus/', await build())

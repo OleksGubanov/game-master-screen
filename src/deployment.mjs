@@ -1,5 +1,5 @@
 import { popup, el, div, btn, notice, close } from './ui.mjs'
-export const version = '26.3.0'
+export const version = '26.4.0'
 const build = document.querySelector('meta[name=nexus-build]').content
 let installer
 window.addEventListener('beforeinstallprompt', (event) => {
@@ -8,12 +8,12 @@ window.addEventListener('beforeinstallprompt', (event) => {
 })
 window.addEventListener('appinstalled', () => {
   installer = null
-  notice('Nexus установлен')
+  notice('GMS Object Cards установлен')
 })
 export function installEntry() {
   return (
     installer && [
-      'Установить Nexus',
+      'Установить GMS Object Cards',
       async () => {
         const event = installer
         installer = null
@@ -24,7 +24,7 @@ export function installEntry() {
 }
 export function about(anchor) {
   const { panel } = popup(anchor, 'guide')
-  el(panel, 'h3', '', 'Nexus ' + version)
+  el(panel, 'h3', '', 'GMS Object Cards ' + version)
   div(panel, 'muted', build === 'local' ? 'Локальный запуск' : 'Сборка ' + build)
   for (const [title, detail] of [
     [
@@ -32,11 +32,19 @@ export function about(anchor) {
       'Нажмите имя справа и выберите Мирона. Нанесите урон и сравните его здоровье в обоих доках. На узком экране переключайтесь кнопками A и B.',
     ],
     [
+      'Мои виды',
+      'В редакторе откройте «Вид» → «•••» → «Сделать вид общим». Сохраните внизу. На другом объекте нажмите «Виды» → «Все виды». Теги меняют только рекомендации.',
+    ],
+    [
+      'Карточки и изображения',
+      '«Среда» переключает примеры. Изображения добавляются в режиме «Данные». Кнопка PNG показывает результат перед скачиванием.',
+    ],
+    [
       'Общий лист',
       'Выберите «Общий лист отряда» в двух доках. В редакторе измените его схему и сохраните. Для личной версии выберите «Отделить от общего вида».',
     ],
     [
-      'Viewer',
+      'Карточка',
       'Карандаш открывает поле или запись журнала. Enter подтверждает одну строку, Ctrl+Enter подтверждает запись, Esc отменяет. Величина урона хранится отдельно у каждого счётчика.',
     ],
     [
@@ -49,7 +57,7 @@ export function about(anchor) {
     ],
     [
       'Компоновка',
-      'Откройте «Схема» и потяните за шесть точек к краю блока. Esc отменит жест. В меню блока выберите «Настроить блок» для работы с полями.',
+      'Откройте «Вид» и потяните за шесть точек к краю блока. Esc отменит жест. В меню блока выберите «Настроить блок» для работы с полями.',
     ],
     [
       'Шаблоны и ссылки',
@@ -61,7 +69,7 @@ export function about(anchor) {
     ],
     [
       'Установка',
-      'Для отдельного окна выберите «Установить Nexus» в меню проекта, если браузер предлагает установку. Обновления применяются после закрытия всех окон демо.',
+      'Для отдельного окна выберите «Установить GMS Object Cards» в меню проекта, если браузер предлагает установку. Обновления применяются после закрытия всех окон демо.',
     ],
   ]) {
     el(panel, 'strong', '', title)
@@ -85,7 +93,7 @@ export async function enableOffline() {
     })
     const hint = () =>
       notice(
-        'Есть обновление. Сохраните изменения и закройте все окна Nexus, затем откройте снова.',
+        'Есть обновление. Сохраните изменения и закройте все окна GMS Object Cards, затем откройте снова.',
       )
     if (reg.waiting) hint()
     reg.addEventListener('updatefound', () => {

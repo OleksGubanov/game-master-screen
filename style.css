@@ -1003,3 +1003,201 @@ textarea.run {
 .actions-config input.symbol {
   flex: 0 1 48px;
 }
+
+/* Карточка адаптируется по собственной ширине, включая автономный рендер. */
+.content {
+  container: card / inline-size;
+}
+@container card (max-width: 400px) {
+  .card,
+  .group.design,
+  .field.design {
+    --gap: 7px;
+    --pad: 9px;
+  }
+  .health,
+  .blockname,
+  .line.resource-controls {
+    flex-wrap: wrap;
+  }
+  .field.numeric {
+    --preferred: 76px;
+  }
+  .flow.row > .card {
+    --preferred: 140px !important;
+  }
+}
+@container card (max-width: 240px) {
+  .card .line,
+  .field .line,
+  .group .line {
+    flex-wrap: wrap;
+  }
+  .card,
+  .group,
+  .field,
+  .resource-controls button,
+  .flow.row > * {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .flow.row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .flow.row > * {
+    flex-basis: auto !important;
+    min-width: 0 !important;
+  }
+  .card input,
+  .card textarea,
+  .card select {
+    max-width: 100%;
+  }
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.tag.derived {
+  color: var(--muted);
+  border-style: dashed;
+  background: none;
+}
+.tag[draggable] {
+  cursor: grab;
+}
+.tagpic {
+  max-height: 140px;
+  max-width: 100%;
+}
+.catalogue {
+  width: min(820px, 96vw);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  overflow: auto;
+}
+.split-catalog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 16px;
+}
+.tag-list,
+.checklist {
+  overflow: auto;
+  max-height: 42dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.checklist {
+  max-height: 160px;
+}
+.tag-list button {
+  text-align: left;
+}
+.graph {
+  text-align: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.graph .line {
+  justify-content: center;
+}
+.options summary {
+  cursor: pointer;
+  margin: 7px 0;
+  color: var(--accent);
+}
+.pictures.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 10px;
+}
+.frame {
+  overflow: hidden;
+  margin-block: 8px;
+  border-radius: 9px;
+  position: relative;
+}
+.frame img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  cursor: zoom-in;
+}
+.frame:fullscreen img {
+  object-fit: contain !important;
+  transform: none !important;
+}
+.export-opts {
+  display: grid;
+  gap: 6px;
+}
+.export-opts input {
+  width: 100px;
+}
+.export-opts input[type='checkbox'],
+.checklist input {
+  width: auto;
+}
+.print-preview {
+  display: grid;
+  place-items: center;
+  background: repeating-conic-gradient(#333 0% 25%, #444 0% 50%) 0/20px 20px;
+  border-radius: 10px;
+}
+.print-preview img {
+  max-width: 100%;
+  max-height: 65dvh;
+}
+.print-progress {
+  height: 8px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--raised);
+  flex: 1;
+  min-width: 50px;
+}
+.print-progress div {
+  height: 100%;
+  background: var(--resource, var(--accent));
+}
+@media (max-width: 610px) {
+  .split-catalog {
+    grid-template-columns: 1fr;
+  }
+  .tag-list {
+    max-height: 25dvh;
+  }
+}
+@media (max-width: 980px) {
+  .storage {
+    display: none;
+  }
+  .brand {
+    font-size: 16px;
+    line-height: 1.1;
+  }
+}
+@media (max-width: 540px) {
+  .brand {
+    display: none;
+  }
+  #top {
+    flex-wrap: wrap;
+  }
+}

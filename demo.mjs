@@ -1,6 +1,10 @@
+import { labSeed } from './demo-data.mjs'
 import { version, about, installEntry, enableOffline } from './src/deployment.mjs'
-import { Store, seed, contentRegistry, check, migrate, upgrade } from './core.mjs'
+import { Store, contentRegistry, check, migrate } from './core.mjs'
 import { database } from './src/storage.mjs'
+import { tagEditor } from './src/tag-editor.mjs'
+import { blockLibrary, viewLibrary, assignView } from './src/catalog.mjs'
+import { chooseTemplate } from './src/composer.mjs'
 import { Dock } from './src/dock.mjs'
 import { guardInline } from './src/interaction.mjs'
 import { $, el, div, btn, select, menu, notice, theme, themes, attempt } from './src/ui.mjs'
@@ -11,10 +15,10 @@ function historyButtons() {
   app.redo.disabled = !store.can(app.lane, true)
   app.history.value = app.lane
 }
-function saveFile() {
+function saveFile(data = app.store.snapshot()) {
   const a = el(null, 'a')
   a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(app.store.snapshot(), null, 2)], { type: 'application/json' }),
+    new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
   )
   a.download = 'nexus-' + version + '.json'
   a.click()
@@ -23,7 +27,8 @@ function saveFile() {
 async function replaceProject(data) {
   document.body.inert = true
   try {
-    await app.db.write(data, [])
+    await app.db.backup(app.store.snapshot(), app.store.journal)
+    await app.db.write(new Store(data).snapshot(), [])
     for (const d of app.docks) sessionStorage.removeItem(d.key)
     app.importing = true
     location.reload()
@@ -38,7 +43,7 @@ function resetDemo() {
       'Заменить текущий проект, журнал и черновики исходными героями D&D и «Верескового мёда»? Это действие нельзя отменить. Для резервной копии выберите «Экспорт JSON».',
     )
   ) {
-    return replaceProject(check(seed()))
+    return replaceProject(check(labSeed()))
   }
 }
 function importFile() {
@@ -48,18 +53,43 @@ function importFile() {
   input.onchange = () =>
     attempt(async () => {
       const parsed = JSON.parse(await input.files[0].text())
-      const data = check(Array.isArray(parsed?.nodes) ? migrate(parsed) : upgrade(parsed))
+      const data = Array.isArray(parsed?.nodes) ? migrate(parsed) : parsed
       const store = new Store(data)
       if (confirm('Заменить проект и черновики? Узлов в файле — ' + store.values('nodes').length)) {
-        await replaceProject(data)
+        await replaceProject(store.snapshot())
       }
     })
   input.click()
 }
+function workspace(first, second, separate = false) {
+  const ids = [first, second]
+  const targets = ids.map((id) =>
+    app.store.values('nodes').find((n) => n.views.some((v) => v.shared === id)),
+  )
+  if (!targets.every(Boolean))
+    return notice(
+      'Демопримеры доступны в новом проекте. Выберите «Среда» → «Демо в отдельном проекте».',
+    )
+  if (app.docks.some((d) => d.draft?.dirty || d.inline?.draft.dirty))
+    return notice('Сначала сохраните черновики')
+  for (const [i, d] of app.docks.entries()) {
+    d.follow = false
+    d.pinned = false
+    d.shared = ids[i]
+    d.scale = 1
+    d.design = false
+    d.preview = false
+    d.open(targets[separate ? i : 0].id, null, 'viewer')
+  }
+  app.docks[1].follow = !separate
+  app.docks[1].render()
+  app.active = app.docks[0]
+  $('main').dataset.show = 'left'
+}
 function topBar() {
   const top = $('#top')
   div(top, 'logo', '◈')
-  el(top, 'strong', 'brand', 'Nexus')
+  el(top, 'strong', 'brand', 'Карточки объектов')
   div(top, 'muted version', version)
   const mobile = div(top, 'segment mobile')
   for (const [id, label] of [
@@ -71,6 +101,37 @@ function topBar() {
       app.active = app.docks.find((d) => d.id === id)
     })
   app.status = div(top, 'muted grow storage', 'Локальный проект')
+  btn(top, 'Среда', (_, a) =>
+    menu(a, [
+      ['Персонажи', () => workspace('battle', 'compact')],
+      ['Предметы', () => workspace('goods', 'stats')],
+      [
+        location.search.includes('lab') ? 'К моему проекту' : 'Демо в отдельном проекте',
+        () => (location.search = location.search.includes('lab') ? '' : '?lab'),
+      ],
+      ['Классификация', () => tagEditor(app.store, a, 'Дерево')],
+      ['Экспорт карточек', () => workspace('file', 'goods', true)],
+    ]),
+  )
+  btn(top, 'Библиотеки', (_, a) =>
+    menu(a, [
+      ['Объекты', () => app.active.pick(a)],
+      ['Блоки', () => blockLibrary(app.active, a)],
+      [
+        'Виды карточек',
+        () => {
+          const d = app.active
+          if (d.model) viewLibrary(d, a, d.model, (t) => assignView(d, d.model, t), true)
+        },
+      ],
+      [
+        'Шаблоны объектов',
+        () => chooseTemplate(app.active, a, 'node', (t) => app.active.create(a, '', '', t)),
+      ],
+      ['Теги', () => tagEditor(app.store, a)],
+      ['Наборы тегов', () => tagEditor(app.store, a, 'Наборы')],
+    ]),
+  )
   const history = div(top, 'line history')
   app.history = select(
     history,
@@ -115,10 +176,29 @@ function topBar() {
     'Проект ···',
     (_, a) =>
       menu(a, [
+        [
+          'Отчёт о переносе',
+          () => {
+            const warnings = [
+              ...app.store.migrationNotes,
+              ...app.store.values('nodes').flatMap((n) => n.migrationNotes ?? []),
+            ]
+            notice(warnings.join(' · ') || 'Проект открыт без конфликтов')
+          },
+        ],
         ['Справка и сборка', () => about(a)],
         installEntry(),
-        ['Экспорт JSON', saveFile],
+        ['Экспорт JSON', () => saveFile()],
         ['Импорт JSON', importFile],
+        [
+          'До миграции или замены…',
+          () =>
+            attempt(async () => {
+              const backup = await app.db.previous()
+              if (!backup) return notice('Нет предыдущей версии')
+              saveFile(backup.data)
+            }),
+        ],
         [
           'Журнал в доке B',
           () => {
@@ -137,11 +217,14 @@ function topBar() {
 }
 async function start() {
   theme(document.documentElement, localStorage.getItem('nexus-theme') || 'dark')
-  const db = (app.db = await database())
-  const { data, journal, fresh } = await db.load()
+  const lab = new URLSearchParams(location.search).has('lab')
+  const db = (app.db = await database(lab))
+  const { data, journal, fresh } = await db.load(labSeed)
+  if (!fresh && !data.cards) await db.backup(data, journal)
   const store = (app.store = new Store(data, { journal }))
-  if (fresh || data.foundation !== 26) await db.write(store.snapshot(), store.journal)
+  if (fresh || !data.cards) await db.write(store.snapshot(), store.journal)
   topBar()
+  if (lab) document.querySelector('.brand').textContent = 'Карточки · Демо'
   enableOffline()
   const list = store.values('nodes')
   for (const [i, id] of ['left', 'right'].entries()) {
@@ -153,7 +236,14 @@ async function start() {
   store.subscribe(null, (e) => {
     app.lane = e.lane
     historyButtons()
-    for (const d of app.docks) if (d.content === 'journal') d.render()
+    for (const d of app.docks)
+      if (
+        d.content === 'journal' ||
+        (e.changes.some((x) => ['templates', 'tags', 'packs'].includes(x.table)) &&
+          !d.draft?.dirty &&
+          !d.inline)
+      )
+        d.render()
     app.pending++
     app.status.textContent = 'Запись…'
     db.write({ projectId: store.projectId, start: data.start }, store.journal, e.changes)
@@ -200,5 +290,9 @@ async function start() {
 }
 start().catch((e) => {
   console.error(e)
-  div($('main'), 'empty', 'Не удалось открыть проект. ' + e.message)
+  const error = div($('main'), 'empty', 'Не удалось открыть проект. ' + e.message)
+  if (app.db)
+    btn(error, 'Скачать исходные данные', () =>
+      attempt(async () => saveFile((await app.db.load()).data)),
+    )
 })

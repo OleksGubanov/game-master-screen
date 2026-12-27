@@ -1,3 +1,15 @@
+import { pictures, images, pictureOptions } from './pictures.mjs'
+import { tagLine, pickTag } from './tag-editor.mjs'
+import {
+  blockLibrary,
+  editDefinition,
+  viewLibrary,
+  assignView,
+  dockControls,
+  viewTags,
+} from './catalog.mjs'
+import { directTags, inherited, project } from '../core.mjs'
+import { exportDialog } from './export.mjs'
 import { avatar, appearance, imageControl } from './identity.mjs'
 import { renderResource, resourceForm, configureRole } from './resource-ui.mjs'
 import { valueInteraction, records, policy, guardInline } from './interaction.mjs'
@@ -6,7 +18,6 @@ import {
   resource,
   collection,
   roleOf,
-  single,
   sheet,
   applySheet,
   share,
@@ -54,7 +65,7 @@ import {
   themes,
   notice,
 } from './ui.mjs'
-import { pickItem } from './picker.mjs'
+import { pickItem, pickNode } from './picker.mjs'
 import { linkAt, chip, richText, dropTarget } from './references.mjs'
 import { bindHandle } from './gesture.mjs'
 const entries = (map) => Array.from(map, ([id, x]) => [id, x.label])
@@ -63,10 +74,6 @@ const named = (v) => {
   ensure(v.trim(), 'Введите название')
   return v.trim()
 }
-const protectedField = (b, f) =>
-  (b.kind === 'identification' && ['name', 'aliases', 'summary'].includes(f.key)) ||
-  (roleOf(b) === 'journal' && ['date', 'story'].includes(f.key)) ||
-  (isResource(b) && ['hp', 'max', 'temp'].includes(f.key))
 export function chooseTemplate(d, a, kind, use) {
   const items = d.store
     .values('templates')
@@ -151,6 +158,17 @@ function addMenu(d, a, owner, v, anchor) {
     if (anchor) v.root = plan(v.root, v.root.children.at(-1).id, anchor.id, 'bottom')
   }
   const options = [
+    isNode && ['Из библиотеки блоков…', () => blockLibrary(d, a, (b) => d.edit(() => insert(b)))],
+    isNode && [
+      'Изображения…',
+      () =>
+        ask(a, 'Название блока', 'Изображения', (label) =>
+          menu(a, [
+            ['Одно изображение', () => d.edit(() => insert(images(label, true)))],
+            ['Коллекция изображений', () => d.edit(() => insert(images(label)))],
+          ]),
+        ),
+    ],
     isNode && [
       'Блок из шаблона…',
       () => chooseTemplate(d, a, 'block', (t) => d.edit(() => insert(instantiate(t)))),
@@ -199,7 +217,54 @@ function addMenu(d, a, owner, v, anchor) {
     ],
     ['Пустая группа', () => d.layout(() => v.root.children.push(group()))],
   ]
-  menu(a, options)
+  if (d.design && isNode) {
+    const optionsForView = options.slice(-2)
+    optionsForView.push([
+      'Вход из библиотеки…',
+      () =>
+        blockLibrary(d, a, (b) =>
+          d.layout(() => {
+            const existing = owner.blocks.find((x) => x.defId === b.defId)
+            const i = slot(existing?.id)
+            if (!existing) {
+              delete i.target
+              i.missing = { key: b.defId, index: 0 }
+              i.input = b
+              i.absent = 'empty'
+            }
+            v.root.children.push(i)
+          }),
+        ),
+    ])
+    optionsForView.push(
+      [
+        'Неразмещённые блоки',
+        () => d.layout(() => v.root.children.push({ id: uid(), dynamic: true })),
+      ],
+      [
+        'Вложенный вид…',
+        () =>
+          viewLibrary(
+            d,
+            a,
+            owner,
+            (t) => {
+              ensure(t.id !== v.shared, 'Нельзя вложить вид в себя')
+              d.layout(() => v.root.children.push({ id: uid(), nested: t.id }))
+            },
+            true,
+          ),
+      ],
+    )
+    return menu(a, optionsForView)
+  }
+  const known = !isNode && d.store.get('definitions', owner.defId)
+  if (known)
+    return menu(a, [
+      ['Общее определение…', () => editDefinition(d, a, owner.defId)],
+      ...(d.design ? options.slice(-2) : []),
+    ])
+  menu(a, d.design ? options.slice(-2) : options.slice(0, -2))
 }
 function policyMenu(d, a, obj) {
   menu(
@@ -214,15 +279,8 @@ function policyMenu(d, a, obj) {
 }
 function visualMenu(d, a, owner, v) {
   const items = owner.blocks ?? owner.fields
-  const options = d.store
-    .values('templates')
-    .filter(
-      (t) =>
-        t.kind === 'visualization' &&
-        (owner.blocks ? t.level === 'node' : t.level === 'block' && roleOf(owner) === t.role),
-    )
   menu(a, [
-    [
+    !v.shared && [
       'Сделать вид общим…',
       () =>
         ask(a, 'Название общего вида', v.name, (name) => {
@@ -231,31 +289,26 @@ function visualMenu(d, a, owner, v) {
           d.layout(() => {
             v.name = name
             share(t, v)
+            if (owner.blocks) d.shared = t.id
             d.draft.state.extra.push(['templates', t])
+            notice('Нажмите «Сохранить», чтобы вид появился в библиотеке')
           })
         }),
     ],
-    [
-      'Применить общий вид…',
+    ['Применить общий вид…', () => viewLibrary(d, a, owner, (t) => assignView(d, owner, t), true)],
+    v.shared &&
+      d.store.get('templates', v.shared) && [
+        'Рекомендации по тегам…',
+        () => viewTags(d, a, d.store.get('templates', v.shared)),
+      ],
+    v.shared && [
+      'Отделить от общего вида',
       () =>
-        pickItem(d.store, a, 'visualization', options, {
-          title: 'Общие виды',
-          empty: 'Сохраните общий вид в редакторе другого узла или блока',
-          pick: (id) => {
-            const t = d.store.get('templates', id)
-            const apply = (optional) =>
-              d.edit(() => {
-                const next = applySheet(t, owner, optional)
-                d.chooseView(owner, next.id)
-              })
-            menu(a, [
-              ['Добавить недостающие обязательные', () => apply(false)],
-              ['Добавить и необязательные', () => apply(true)],
-            ])
-          },
+        d.layout(() => {
+          detachSheet(v)
+          if (owner.blocks) d.shared = undefined
         }),
     ],
-    v.shared && ['Отделить от общего вида', () => d.layout(() => detachSheet(v))],
     ['Взаимодействие в Viewer…', () => policyMenu(d, a, v)],
     [
       v.hideEmpty ? 'Показывать пустые поля' : 'Скрывать пустые поля',
@@ -357,7 +410,7 @@ function itemMenu(d, a, owner, v, item, obj, point) {
         'slot',
         targets.map((c, i) => ({
           id: c.id,
-          name: c.children ? 'Группа ' + (i + 1) : locate(owner, c.target).label,
+          name: c.children ? 'Группа ' + (i + 1) : (locate(owner, c.target)?.label ?? 'Область'),
         })),
         {
           title: 'Относительно элемента',
@@ -382,6 +435,42 @@ function itemMenu(d, a, owner, v, item, obj, point) {
       )
     },
   ]
+  const size = [
+    'Пропорция…',
+    () =>
+      menu(
+        a,
+        [1, 2, 3, 4].map((x) => [String(x), () => mutate(() => (item.weight = x))]),
+      ),
+  ]
+  const condition = item.when
+    ? ['Снять условие', () => mutate(() => delete item.when)]
+    : ['Показывать для тега…', () => pickTag(d.store, a, (key) => mutate(() => (item.when = key)))]
+  const missing = [
+    'Если нет данных…',
+    () =>
+      menu(
+        a,
+        [
+          ['hide', 'Скрыть'],
+          ['empty', 'Подпись'],
+          ['space', 'Оставить место'],
+          ['offer', 'Предложить добавить'],
+        ].map(([k, title]) => [title, () => mutate(() => (item.absent = k))]),
+      ),
+  ]
+  if (!container && !obj)
+    return menu(
+      a,
+      [
+        size,
+        condition,
+        item.missing && missing,
+        movement,
+        ['Убрать из вида', () => mutate(() => detach(tree, item.id)), 'danger'],
+      ],
+      point,
+    )
   if (container)
     return menu(
       a,
@@ -394,6 +483,20 @@ function itemMenu(d, a, owner, v, item, obj, point) {
           item.axis === 'row' ? 'В столбец' : 'В строку',
           () => mutate(() => (item.axis = item.axis === 'row' ? 'column' : 'row')),
         ],
+        [
+          'Размещение…',
+          () =>
+            menu(
+              a,
+              [
+                ['linear', 'По направлению'],
+                ['tabs', 'Вкладки'],
+                ['grid', 'Сетка'],
+              ].map(([k, title]) => [title, () => mutate(() => (item.arrange = k))]),
+            ),
+        ],
+        size,
+        condition,
         themeItem,
         movement,
         ['Разгруппировать', () => mutate(() => ungroup(tree, item.id))],
@@ -401,35 +504,26 @@ function itemMenu(d, a, owner, v, item, obj, point) {
       point,
     )
   const blockLevel = !!obj.fields
-  const locked = blockLevel ? obj.kind === 'identification' : protectedField(owner, obj)
+
   const representations = [...d.store.registry.renderers].filter(([, def]) => compatible(def, obj))
   menu(
     a,
     [
       ['Взаимодействие в Viewer…', () => policyMenu(d, a, item)],
+      size,
+      condition,
+      missing,
+      obj.kind === 'images' && ['Показ изображений…', () => pictureOptions(d, a, item, mutate)],
       blockLevel &&
-        isResource(obj) && ['Настроить счётчик…', () => resourceForm(d, a, obj, false, v)],
-      blockLevel &&
-        isResource(obj) && ['Создать другой ресурс…', () => resourceForm(d, a, obj, true, v)],
-      blockLevel &&
-        !isResource(obj) &&
-        !locked &&
-        roleOf(obj) !== 'journal' && ['Роль блока…', () => configureRole(d, a, obj)],
-      blockLevel &&
-        !locked && [
-          obj.optional ? 'Сделать обязательным' : 'Сделать необязательным',
-          () =>
-            d.edit(() => {
-              obj.optional = !obj.optional
-              for (const occurrence of walk(v.root))
-                if (occurrence.target === obj.id) occurrence.optional = obj.optional
-            }),
+        !['tags', 'images'].includes(obj.kind) && [
+          'Настроить блок',
+          () => d.configure(obj, item.view),
         ],
-      blockLevel && ['Настроить блок', () => d.configure(obj, item.view)],
-      [
-        'Переименовать ' + (blockLevel ? 'блок' : 'поле') + '…',
-        () => ask(a, 'Название', obj.label, (x) => d.edit(() => (obj.label = x))),
+      blockLevel && [
+        'Общий вид блока…',
+        () => viewLibrary(d, a, obj, (t) => mutate(() => (item.blockView = t.id)), true),
       ],
+      item.blockView && ['Стандартный вид блока', () => mutate(() => delete item.blockView)],
       [
         'Представление…',
         () =>
@@ -457,22 +551,6 @@ function itemMenu(d, a, owner, v, item, obj, point) {
             siblings.splice(siblings.indexOf(item) + 1, 0, { ...item, id: uid() })
           }),
       ],
-      !locked &&
-        (!blockLevel || !single(obj)) && [
-          'Создать копию данных',
-          () =>
-            d.edit(() => {
-              const copy = fork(obj)
-              copy.label += ' · копия'
-              if (!blockLevel) copy.key = uid()
-              add(owner, copy, v)
-            }),
-        ],
-      blockLevel &&
-        obj.kind !== 'identification' && [
-          'Сохранить блок как шаблон…',
-          () => saveTemplate(d, a, obj),
-        ],
       ['Добавить ниже…', () => addMenu(d, a, owner, v, item)],
       movement,
       [
@@ -491,14 +569,6 @@ function itemMenu(d, a, owner, v, item, obj, point) {
             detach(tree, item.id)
             tidy(tree)
           }),
-      ],
-      !locked && [
-        'Удалить данные',
-        () => {
-          if (confirm('Удалить «' + obj.label + '» из всех представлений?'))
-            d.edit(() => remove(owner, obj))
-        },
-        'danger',
       ],
     ],
     point,
@@ -626,6 +696,7 @@ function renderField(d, p, f, item, editable) {
   control.dataset.field = f.id
   if (
     !d.inline &&
+    !d.model.blocks.some((b) => b.fields.includes(f) && d.store.get('definitions', b.defId)) &&
     f.type === 'text' &&
     !['name', 'summary', 'aliases'].includes(f.key) &&
     !d.model.blocks.some(
@@ -677,16 +748,60 @@ function renderField(d, p, f, item, editable) {
     )
 }
 function renderBlock(d, p, b, item, editable, outer) {
-  const visual = b.views.find((v) => v.id === item.view) ?? b.views[0]
+  const nested = d.store.get('templates', item.blockView)
+  const visual = editable
+    ? view(b.label, b.fields)
+    : nested && nested.role === b.defId
+      ? project(nested, b)
+      : (b.views.find((v) => v.id === item.view) ?? b.views[0])
   theme(p, item.theme === 'inherit' ? visual.theme : item.theme)
   p.dataset.occurrence = item.id
   const head = div(p, 'line blockname')
   el(head, 'h3', 'grow', b.label)
   const mode = policy(d, outer, visual.policy, item.policy)
-  if (b.kind === 'identification') head.prepend(avatar(null, appearance(d.model)))
-  if (b.kind === 'collection') return records(d, p, b, item, editable, mode, renderField)
+  if (b.kind === 'identification') {
+    head.prepend(avatar(null, appearance(d.model)))
+    head.querySelector('h3').textContent = editable ? 'Об объекте' : 'Карточка'
+  }
+  if (editable && !d.inline && !['tags', 'identification'].includes(b.kind))
+    btn(
+      head,
+      '•••',
+      (_, a) =>
+        menu(a, [
+          !['images'].includes(b.kind) && ['Вид блока…', () => d.configure(b)],
+          isResource(b) && [
+            'Настроить счётчик…',
+            () => resourceForm(d, a, b, false, d.model.views[0]),
+          ],
+          isResource(b) && [
+            'Создать другой ресурс…',
+            () => resourceForm(d, a, b, true, d.model.views[0]),
+          ],
+          !isResource(b) &&
+            roleOf(b) !== 'journal' && ['Роль блока…', () => configureRole(d, a, b)],
+          ['Сохранить блок как шаблон…', () => saveTemplate(d, a, b)],
+          d.store.get('definitions', b.defId) && [
+            'Общее определение…',
+            () => editDefinition(d, a, b.defId),
+          ],
+          [
+            'Удалить данные',
+            () => {
+              if (confirm('Удалить блок из объекта?')) d.edit(() => remove(d.model, b))
+            },
+            'danger',
+          ],
+        ]),
+      'dots',
+      'Действия блока',
+    )
+  if (b.kind === 'tags') return tagLine(d, p, b, editable)
+  if (b.kind === 'images') return pictures(d, p, b, item, editable, mode)
+  if (b.kind === 'collection') return records(d, p, b, item, editable, mode, renderField, visual)
   if (isResource(b) && item.renderer !== 'inspector') {
     renderResource(d, p, b, item, mode)
+    if (editable) return renderTree(d, p, b, visual, false, true, item.renderer, mode)
     if (!['auto', 'interactive'].includes(item.renderer)) return
     if (!b.fields.some((f) => !['hp', 'max', 'temp'].includes(f.key))) return
     return renderTree(d, p, b, visual, false, editable, item.renderer, mode, true)
@@ -736,12 +851,30 @@ function renderBlock(d, p, b, item, editable, outer) {
   }
   renderTree(d, p, b, visual, false, editable, item.renderer, mode)
 }
-function renderTree(d, p, owner, v, design, editable, variant, outer, extraOnly = false) {
+export function renderTree(
+  d,
+  p,
+  owner,
+  v,
+  design,
+  editable,
+  variant,
+  outer,
+  extraOnly = false,
+  depth = 0,
+) {
   const canvas = div(p, design ? 'canvas' : 'projection')
   const collection = owner.blocks ?? owner.fields
   const reg = d.store.registry
   function paint(host, item) {
     const obj = locate(owner, item.target)
+    if (
+      !design &&
+      item.when &&
+      !inherited(directTags(d.model), (id) => d.store.get('tags', id)).has(item.when)
+    )
+      return
+    if (!design && item.missing && (!item.absent || item.absent === 'hide')) return
     if (obj && extraOnly && ['hp', 'max', 'temp'].includes(obj.key)) return
     if (
       !editable &&
@@ -753,7 +886,12 @@ function renderTree(d, p, owner, v, design, editable, variant, outer, extraOnly 
     )
       return
     const mode = policy(d, outer, v.policy, item.policy)
-    const box = div(host, item.children ? 'group' : obj.fields ? 'card' : 'field')
+    const box = div(host, item.children ? 'group' : obj?.fields || !obj ? 'card' : 'field')
+    if (item.weight) {
+      box.style.flexGrow = item.weight
+      box.style.flexBasis = '0'
+      box.style.minWidth = 'min(100%,120px)'
+    }
     if (item !== v.root && design) {
       box.dataset.slot = item.id
       box.classList.add('design')
@@ -771,9 +909,11 @@ function renderTree(d, p, owner, v, design, editable, variant, outer, extraOnly 
         'grow muted',
         item.children
           ? item.label || 'Группа'
-          : obj.fields
-            ? 'Блок'
-            : reg.types.get(obj.type).label,
+          : !obj
+            ? 'Область'
+            : obj.fields
+              ? 'Блок'
+              : reg.types.get(obj.type).label,
       )
       title.title = title.textContent
       const trigger = btn(
@@ -796,13 +936,42 @@ function renderTree(d, p, owner, v, design, editable, variant, outer, extraOnly 
     }
     theme(box, item.theme)
     if (item.children) {
-      const children = div(box, 'flow ' + item.axis)
+      const children = div(box, 'flow ' + (item.arrange === 'grid' ? 'grid' : item.axis))
+      if (item.arrange === 'tabs' && !design && item.children.length) {
+        const tabs = div(box, 'line wrap')
+        box.prepend(tabs)
+        d.tabs ??= new Map()
+        const visible = item.children.filter(
+          (x) =>
+            (!x.when ||
+              inherited(directTags(d.model), (id) => d.store.get('tags', id)).has(x.when)) &&
+            (!x.missing || (x.absent && x.absent !== 'hide')),
+        )
+        if (!visible.length) {
+          box.remove()
+          return
+        }
+        const active = visible.find((x) => x.id === d.tabs.get(item.id)) ?? visible[0]
+        if (!d.static)
+          for (const [i, x] of visible.entries())
+            btn(
+              tabs,
+              x.label || locate(owner, x.target)?.label || 'Вкладка ' + (i + 1),
+              () => {
+                d.tabs.set(item.id, x.id)
+                d.render()
+              },
+              active === x ? 'active' : 'small',
+            )
+        return paint(children, active)
+      }
       if (item === v.root && v.layout !== 'spatial') {
         children.className = 'flow ' + v.layout
-        const flat = [...walk(item)].filter((x) => x.target)
+        const flat = [...walk(item)].filter((x) => !x.children)
         if (v.layout === 'timeline') {
           const date = (c) => {
             const obj = locate(owner, c.target)
+            if (!obj) return 'Без даты'
             return roleOf(obj) === 'journal'
               ? 'Игровое время'
               : obj.fields?.find((f) => f.type === 'date')?.value || 'Без даты'
@@ -828,6 +997,42 @@ function renderTree(d, p, owner, v, design, editable, variant, outer, extraOnly 
         )
       return
     }
+    if (item.dynamic) {
+      const placed = new Set([...walk(v.root)].map((x) => x.target))
+      if (design) div(box, 'eyebrow', 'Неразмещённые блоки')
+      const rest = collection.filter((x) => !placed.has(x.id))
+      if (!rest.length && !design) box.remove()
+      for (const x of rest)
+        renderBlock(d, div(box, 'card'), x, { ...slot(x.id), id: item.id + x.id }, false, mode)
+      return
+    }
+    if (item.nested) {
+      const t = d.store.get('templates', item.nested)
+      if (!t || depth >= 12) return div(box, 'muted', 'Предел вложенности')
+      if (design) div(box, 'eyebrow', t.name)
+      theme(box, t.layout.theme)
+      return renderTree(
+        d,
+        box,
+        owner,
+        project(t, owner),
+        false,
+        false,
+        null,
+        mode,
+        false,
+        depth + 1,
+      )
+    }
+    if (!obj) {
+      const def = d.store.get('definitions', item.missing?.key)
+      if (design || item.absent !== 'space')
+        div(box, 'muted', 'Нет данных · ' + (def?.name ?? 'Поле'))
+      else box.style.minHeight = '80px'
+      if (def && d.editing && !d.preview && !d.static && item.absent === 'offer')
+        btn(box, 'Добавить блок объекту', () => d.edit(() => add(owner, fork(def.schema))))
+      return
+    }
     const renderer = reg.renderers.get(item.renderer)
     box.classList.add(item.renderer)
     if (['integer', 'number', 'boolean'].includes(obj.type)) box.classList.add('numeric')
@@ -850,7 +1055,7 @@ function renderTree(d, p, owner, v, design, editable, variant, outer, extraOnly 
 }
 export function compose(d, p, owner, v) {
   const design = d.editing && !d.preview && d.design
-  const editable = d.editing && !d.preview
+  const editable = d.editing && !d.preview && !design
   const bar = div(p, 'line wrap composer')
   if (owner.fields)
     btn(
@@ -863,12 +1068,13 @@ export function compose(d, p, owner, v) {
       },
       'small',
     )
+  const available = owner.views.some((x) => x.id === v.id) ? owner.views : [...owner.views, v]
   const title =
-    owner.views.length === 1
+    available.length === 1
       ? el(bar, 'strong', '', v.name)
       : select(
           bar,
-          owner.views.map((x) => [x.id, x.name]),
+          available.map((x) => [x.id, x.name]),
           v.id,
           (id) => {
             if (!guardInline(d)) {
@@ -881,12 +1087,48 @@ export function compose(d, p, owner, v) {
           'Представление',
         )
   title.classList.add('grow')
-  if (v.shared) div(bar, 'muted', 'Общий вид')
+  if (owner.blocks) {
+    dockControls(d, bar, owner, v)
+    btn(
+      bar,
+      'PNG',
+      (_, a) => {
+        const sample = d.preview && d.editing && d.store.resolve(d.sample, d.allowed)
+        if (sample) {
+          const t = sheet(
+            v.name,
+            owner,
+            { ...v, inputs: d.store.get('templates', v.shared)?.schema },
+            d.store.registry,
+          )
+          exportDialog(d, a, sample, project(t, sample))
+        } else exportDialog(d, a, owner, v)
+      },
+      'small',
+      'Экспорт PNG',
+    )
+    if (!d.editing && !d.player && !d.store.readOnly)
+      btn(
+        bar,
+        'Настроить вид',
+        () => {
+          if (!guardInline(d)) return
+          d.content = 'editor'
+          d.design = true
+          d.preview = false
+          d.blockId = null
+          if (v.shared && !d.draft.state.node.views.some((x) => x.shared === v.shared))
+            return assignView(d, d.draft.state.node, d.store.get('templates', v.shared))
+          d.render()
+        },
+        'small',
+      )
+  }
   if (d.editing) {
     const modes = div(bar, 'segment')
     for (const [key, label] of [
       ['edit', 'Данные'],
-      ['design', 'Схема'],
+      ['design', 'Вид'],
       ['preview', 'Просмотр'],
     ]) {
       btn(
@@ -894,6 +1136,7 @@ export function compose(d, p, owner, v) {
         label,
         () => {
           d.preview = key === 'preview'
+          d.sample = null
           if (!d.preview) d.design = key === 'design'
           d.render()
         },
@@ -905,25 +1148,91 @@ export function compose(d, p, owner, v) {
       context(bar, () => visualMenu(d, b, owner, v))
     }
   }
+  if (owner.blocks && d.preview && d.editing) {
+    btn(
+      bar,
+      d.sample ? 'Вернуть объект' : 'Другой объект…',
+      (_, a) => {
+        if (d.sample) {
+          d.sample = null
+          return d.render()
+        }
+        pickNode(d.store, a, {
+          allowed: d.allowed,
+          addCategory: null,
+          pick: (id) => {
+            d.sample = id
+            d.render()
+          },
+        })
+      },
+      'small',
+    )
+  }
   const content = div(p, 'content')
-  theme(content, v.theme)
+  theme(content, editable ? 'inherit' : v.theme)
+  if (!editable) {
+    content.style.zoom = d.scale ?? 1
+    if (d.editing && (d.preview || design))
+      select(
+        bar,
+        [['0', 'По ширине'], ...[180, 240, 320, 480, 768, 1200].map((x) => [x, x + ' px'])],
+        d.previewWidth ?? 0,
+        (x) => {
+          d.previewWidth = +x
+          d.render()
+        },
+        'Ширина предпросмотра',
+      )
+    if (d.previewWidth && (design || (d.editing && d.preview)))
+      content.style.width = d.previewWidth + 'px'
+  }
   if (design && v.layout !== 'spatial')
     div(
       content,
       'muted',
       'Для пространственного размещения выберите «Композиция» в меню вида коллекции.',
     )
-  renderTree(d, content, owner, v, design, editable)
-  if (editable) {
+  const rank = (b) => ({ identification: 0, tags: 1 })[b.kind] ?? 2
+  const dataItems = owner.blocks
+    ? [...owner.blocks].sort((a, b) => rank(a) - rank(b))
+    : owner.fields
+  const dataView = editable ? view('Данные', dataItems) : v
+  if (editable) for (const i of dataView.root.children) i.id = 'data-' + i.target
+  const sample = owner.blocks && d.preview && d.editing && d.store.resolve(d.sample, d.allowed)
+  if (sample) {
+    const ctx = Object.create(d, { model: { value: sample }, target: { value: sample.id } })
+    const transient = sheet(
+      v.name,
+      owner,
+      { ...v, inputs: d.store.get('templates', v.shared)?.schema },
+      d.store.registry,
+    )
+    div(content, 'eyebrow', 'Пример · ' + nameOf(sample))
+    renderTree(ctx, content, sample, project(transient, sample), false, false, null, 'read')
+  } else renderTree(d, content, owner, dataView, design, editable)
+  if (!d.preview && d.editing) {
+    if (owner.fields && d.store.get('definitions', owner.defId)) {
+      btn(content, 'Изменить общее определение…', (_, a) => editDefinition(d, a, owner.defId))
+      if (!design) return
+    }
+
     const tail = div(content, 'line wrap tail')
     btn(
       tail,
-      owner.blocks ? '＋ Добавить блок' : '＋ Добавить поле',
+      owner.blocks
+        ? design
+          ? '＋ Добавить в вид'
+          : '＋ Добавить блок'
+        : design
+          ? '＋ Добавить в вид'
+          : '＋ Добавить поле',
       (_, a) => addMenu(d, a, owner, v),
       'add',
     )
+    if (design) return
     if (owner.blocks) btn(tail, '＋ Событие', () => d.edit(() => appendEvent(owner, v)), 'small')
-    if (owner.blocks)
+    if (owner.blocks && !owner.blocks.some((b) => b.kind === 'motive'))
       for (const kind of ['motive']) {
         const t = d.store.values('templates').find((t) => t.native && t.schema.kind === kind)
         if (t) btn(tail, '＋ ' + t.name, () => d.edit(() => add(owner, instantiate(t), v)), 'small')

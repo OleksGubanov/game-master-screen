@@ -1,8 +1,8 @@
-name: Nexus Pages
+name: Object Cards Pages
 
 on:
   push:
-    branches: [feature/nexus-kit]
+    branches: [feature/object-cards]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feature/nexus-kit'
+    if: github.ref == 'refs/heads/feature/object-cards'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -53,12 +53,12 @@ jobs:
         with:
           name: nexus
           path: ${{ runner.temp }}/nexus
-      - name: Update only the Nexus directory
+      - name: Update only the Object Cards directory
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(git ls-remote origin refs/heads/feature/nexus-kit | cut -f1)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/feature/object-cards | cut -f1)" = "$GITHUB_SHA"
           test ! -L nexus
           test -s "$RUNNER_TEMP/nexus/index.html"
           mkdir -p nexus
@@ -67,7 +67,7 @@ jobs:
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m "Publish Nexus from $GITHUB_SHA"
+            git commit -m "Publish Object Cards from $GITHUB_SHA"
             git push origin HEAD:gh-pages
           fi
           # GITHUB_TOKEN pushes don't trigger branch-based Pages builds.

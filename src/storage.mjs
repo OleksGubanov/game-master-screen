@@ -5,20 +5,31 @@ const done = (tx) =>
     tx.oncomplete = resolve
     tx.onabort = () => reject(tx.error ?? Error('Сохранение прервано'))
   })
-export async function database() {
-  const request = indexedDB.open('nexus-foundation', 1)
+export async function database(lab = false) {
+  const request = indexedDB.open(lab ? 'object-cards-lab' : 'nexus-foundation', 2)
   request.onupgradeneeded = () => {
-    for (const t of [...tables, 'meta']) request.result.createObjectStore(t)
+    for (const t of [...tables, 'meta'])
+      if (!request.result.objectStoreNames.contains(t)) request.result.createObjectStore(t)
   }
   const db = await new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
+  let migrationNotes = []
   function write(data, journal, changes) {
     const tx = db.transaction([...tables, 'meta'], 'readwrite')
+    migrationNotes = data.migrationNotes ?? (changes ? migrationNotes : [])
     const { version, projectId, start } = data
     tx.objectStore('meta').put(
-      { version: version ?? 2, foundation: 26, projectId, start, journal },
+      {
+        version: version ?? 2,
+        foundation: 26,
+        cards: 1,
+        migrationNotes,
+        projectId,
+        start,
+        journal,
+      },
       'project',
     )
     if (changes) {
@@ -35,20 +46,32 @@ export async function database() {
       }
     return done(tx)
   }
-  async function load() {
+  async function load(initial = seed) {
     const tx = db.transaction([...tables, 'meta'])
     const meta = tx.objectStore('meta').get('project')
     const requests = tables.map((t) => tx.objectStore(t).getAll())
     await done(tx)
     if (!meta.result) {
-      const legacy = localStorage.getItem('nexus-demo-v1')
-      return { data: legacy ? migrate(JSON.parse(legacy)) : seed(), fresh: true }
+      const legacy = !lab && localStorage.getItem('nexus-demo-v1')
+      return { data: legacy ? migrate(JSON.parse(legacy)) : initial(), fresh: true }
     }
     const { journal, ...data } = meta.result
+    migrationNotes = data.migrationNotes ?? []
     tables.forEach(
       (t, i) => (data[t] = Object.fromEntries(requests[i].result.map((x) => [x.id, x]))),
     )
     return { data, journal }
   }
-  return { load, write }
+  async function backup(data, journal) {
+    const tx = db.transaction('meta', 'readwrite')
+    tx.objectStore('meta').put({ data, journal }, 'backup')
+    await done(tx)
+  }
+  async function previous() {
+    const tx = db.transaction('meta'),
+      req = tx.objectStore('meta').get('backup')
+    await done(tx)
+    return req.result
+  }
+  return { load, write, backup, previous }
 }

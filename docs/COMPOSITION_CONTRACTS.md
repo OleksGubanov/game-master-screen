@@ -1,4 +1,6 @@
 # Nexus composition contracts — 2026-12-27
+ 
+> Исторический документ. Актуальные решения собраны в [архитектуре 26.4.0](OBJECT_CARDS_ARCHITECTURE.md).
 Design requirements; not implemented. Normative companion to SPEC.md.
 
 ## Responsibilities

@@ -59,28 +59,28 @@ try {
   await menu('Новый пустой вид…')
   await p.getByPlaceholder('Название вида').fill('Сводка')
   await menu('Применить')
-  await btn(left, '＋ Добавить блок').click()
+  await btn(left, '＋ Добавить в вид').click()
   await menu('Показать существующий…')
   await menu('Репутация')
   await save()
   await btn(left, 'Просмотр').click()
   assert.equal(await left.locator('.card').count(), 1)
   assert.match(await left.locator('.card').innerText(), /Север/)
-  await btn(left, 'Схема').click()
+  await btn(left, 'Вид').click()
   await btn(left, 'Действия элемента').click()
   await menu('Дублировать вид элемента')
   assert.equal(await left.locator('.card').count(), 2)
   await btn(left, 'Действия элемента').click()
-  await menu('Создать копию данных')
-  assert.equal(await left.locator('.card').count(), 3)
+  assert.equal(await p.getByText('Создать копию данных', { exact: true }).count(), 0)
+  await p.keyboard.press('Escape')
   await save()
   const saved = await download()
   const n = Object.values(saved.nodes).find((n) => n.blocks[0].fields[0].value === 'Ингвар')
   assert.equal(n.blocks.length, 3)
   assert.equal(n.views[1].root.children[0].target, n.views[1].root.children[1].target)
-  assert.notEqual(n.views[1].root.children[0].target, n.views[1].root.children[2].target)
+  assert.equal(n.views[1].root.children.length, 2)
   console.log(
-    '✓ scratch node, custom block, dictionary, value, custom view, duplicate view vs data',
+    '✓ scratch node, custom block, dictionary, value, custom view, duplicate slot without data mutation',
   )
   await btn(left, 'Создать узел').click()
   await menu('Из шаблона…')
@@ -104,7 +104,7 @@ try {
   await save()
   assert.deepEqual(
     await left
-      .locator('.timeline .record textarea[aria-label="Игровое время"]')
+      .locator('.record textarea[aria-label="Игровое время"]')
       .evaluateAll((xs) => xs.map((x) => x.value)),
     ['Перед рассветом', 'Через час'],
   )

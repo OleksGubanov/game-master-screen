@@ -1,26 +1,36 @@
-import { walk, uid, tidy } from './spatial.mjs'
+import { walk, uid } from './spatial.mjs'
 import { ensure, fork, template, compatible, validId, defaults } from './model.mjs'
-import { roleOf, checkRoles } from './functions.mjs'
 
 const items = (o) => o.blocks ?? o.fields
-const key = (x) => (x.fields ? roleOf(x) : x.key)
+const key = (x) => (x.fields ? x.defId : x.key)
 const owners = (n) => [n, ...n.blocks]
 function binding(o, target) {
   const x = items(o).find((v) => v.id === target)
   ensure(x, 'Нет объекта для привязки')
   return {
     key: key(x),
-    index: items(o)
-      .filter((v) => key(v) === key(x))
-      .indexOf(x),
+    index: 0,
   }
 }
-const resolve = (o, ref) => items(o).filter((x) => key(x) === ref.key)[ref.index]
+const resolve = (o, ref) => items(o).find((x) => key(x) === ref.key)
 const localFields = (owner) => owner.views.forEach((v) => delete v.shared)
 export function sheet(name, owner, visual, registry = defaults()) {
   const layout = structuredClone(visual)
   delete layout.shared
   const schema = []
+  for (const i of walk(layout.root))
+    if (i.missing) {
+      i.bind = i.missing
+      delete i.missing
+      const previous = visual.inputs?.find((d) => d.key === i.bind.key)
+      if (!schema.some((d) => d.key === i.bind.key)) {
+        if (previous) schema.push(structuredClone(previous))
+        else if (i.input) schema.push({ ...i.bind, optional: true, definition: i.input })
+        else ensure(false, 'Укажите источник отсутствующего поля')
+      }
+      delete i.input
+    }
+  delete layout.inputs
   for (const s of walk(layout.root))
     if (s.target) {
       const ref = binding(owner, s.target),
@@ -36,8 +46,11 @@ export function sheet(name, owner, visual, registry = defaults()) {
         }
         schema.push({ ...ref, optional: s.optional ?? !!obj.optional, definition })
       }
+      delete s.input
       if (s.view) {
-        s.variant = obj.views.findIndex((v) => v.id === s.view)
+        const child = obj.views.find((v) => v.id === s.view)
+        if (child?.shared) s.blockView = child.shared
+        else if (child) s.localView = child.id
         delete s.view
       }
       s.bind = ref
@@ -45,65 +58,49 @@ export function sheet(name, owner, visual, registry = defaults()) {
     }
   return {
     kind: 'visualization',
+    exact: true,
     name,
     level: owner.blocks ? 'node' : 'block',
-    role: owner.fields ? roleOf(owner) : undefined,
+    role: owner.fields ? owner.defId : undefined,
     id: uid(),
     version: 1,
     layout,
     schema,
   }
 }
-export function project(t, owner, { create = false, optional = false, id = uid() } = {}) {
+export function project(t, owner, { id = uid() } = {}) {
   ensure(
     t.kind === 'visualization' &&
       t.level === (owner.blocks ? 'node' : 'block') &&
-      (!owner.fields || t.role === roleOf(owner)),
+      (!owner.fields || t.role === owner.defId),
     'Несовместимая схема',
   )
   const v = structuredClone(t.layout)
   v.id = id
   v.shared = t.id
-  for (const def of [...t.schema].sort((a, b) => a.index - b.index)) {
-    if (!resolve(owner, def) && create && (!def.optional || optional)) {
-      const copy = fork(def.definition)
-      ensure(
-        items(owner).filter((x) => key(x) === def.key).length === def.index,
-        'Пропущена предыдущая роль',
-      )
-      items(owner).push(copy)
-      if (owner.records) for (const rec of owner.records) rec.fields.push(fork(copy))
+  for (const i of walk(v.root)) {
+    if (!i.bind) continue
+    const obj = resolve(owner, i.bind)
+    const input = t.schema.find((d) => d.key === i.bind.key)
+    if (
+      !obj ||
+      (!owner.blocks &&
+        (input.definition.type !== obj.type || input.definition.domain !== obj.domain))
+    ) {
+      i.missing = i.bind
+      i.input = structuredClone(input.definition)
+    } else {
+      i.target = obj.id
+      if (i.localView && obj.views?.some((v) => v.id === i.localView)) i.view = i.localView
+      if (i.variant !== undefined) i.view = obj.views?.[i.variant]?.id
     }
+    delete i.bind
   }
-  if (owner.blocks) checkRoles(owner)
-  for (const container of walk(v.root))
-    if (container.children) {
-      container.children = container.children.filter((s) => {
-        if (s.children) return true
-        const obj = resolve(owner, s.bind)
-        if (!obj) return false
-        if (!owner.blocks) {
-          const definition = t.schema.find(
-            (d) => d.key === s.bind.key && d.index === s.bind.index,
-          ).definition
-          ensure(
-            definition.type === obj.type && definition.domain === obj.domain,
-            'Тип поля не совпадает с шаблоном',
-          )
-        }
-        s.target = obj.id
-        if (s.variant !== undefined) s.view = obj.views?.[s.variant]?.id
-        delete s.bind
-        delete s.variant
-        return true
-      })
-    }
-  tidy(v.root)
   return v
 }
-export function applySheet(t, owner, optional = false) {
+export function applySheet(t, owner) {
   const previous = owner.views.find((v) => v.shared === t.id)
-  const v = project(t, owner, { create: true, optional, id: previous?.id })
+  const v = project(t, owner, { id: previous?.id })
   if (previous) owner.views[owner.views.indexOf(previous)] = v
   else owner.views.push(v)
   return v
@@ -130,35 +127,55 @@ export function publishChanges(tx, store, changes) {
       for (const v of owner.views) {
         if (!v.shared) continue
         const previous = old?.views.find((x) => x.id === v.id)
-        if (
-          !previous ||
-          previous.shared !== v.shared ||
-          JSON.stringify(v) === JSON.stringify(previous)
-        )
+        if (JSON.stringify(v) === JSON.stringify(previous) || !store.get('templates', v.shared))
           continue
         const prior = store.get('templates', v.shared)
         ensure(prior?.kind === 'visualization', 'Шаблон вида удалён')
-        if (JSON.stringify(project(prior, owner, { id: v.id })) === JSON.stringify(v)) continue
+        const projected = project(prior, owner, { id: v.id })
+        if (JSON.stringify(projected) === JSON.stringify(v)) continue
+        if (
+          previous?.shared === v.shared &&
+          JSON.stringify(items(owner).map((x) => x.id)) !==
+            JSON.stringify(items(old).map((x) => x.id))
+        ) {
+          // Structural changes can invalidate a target, but cannot edit the resource.
+          const withoutData = structuredClone(previous)
+          for (const slot of walk(withoutData.root))
+            if (slot.target && !items(owner).some((x) => x.id === slot.target)) {
+              const key = binding(old, slot.target)
+              slot.missing = key
+              delete slot.target
+              delete slot.view
+            }
+          if (JSON.stringify(withoutData) === JSON.stringify(v)) {
+            Object.assign(v, projected)
+            continue
+          }
+        }
         ensure(!publications.has(v.shared), 'Два изменения общего вида в одной операции')
         const t = {
-          ...sheet(v.name, owner, v, store.registry),
+          ...prior,
+          ...sheet(v.name, owner, { ...v, inputs: prior.schema }, store.registry),
+          name: v.name,
           id: prior.id,
           version: prior.version + 1,
-        }
-        // A partial consumer cannot silently delete bindings that it cannot see.
-        if (prior.schema.some((d) => !resolve(owner, d))) {
-          ensure(
-            JSON.stringify(previous.root) === JSON.stringify(v.root),
-            'Сначала добавьте недостающие блоки или отделите вид',
-          )
-          t.layout.root = prior.layout.root
-          t.schema = prior.schema
         }
         publications.set(t.id, t)
         tx.put('templates', t)
       }
     }
   }
+  // Keep cached projections current when data becomes available again.
+  for (const { table, after: n } of changed)
+    if (table === 'nodes' && n) {
+      for (const o of owners(n))
+        for (const v of o.views) {
+          if (!v.shared || publications.has(v.shared)) continue
+          const t = changes.get('templates/' + v.shared)?.after ?? store.get('templates', v.shared)
+          if (t && [...walk(v.root)].some((i) => i.missing && resolve(o, i.missing)))
+            Object.assign(v, project(t, o, { id: v.id }))
+        }
+    }
   if (!publications.size) return
   const scopes = (table, obj) =>
     table === 'nodes'
@@ -217,6 +234,10 @@ export function validateSheet(t, r) {
       ensure(Array.isArray(s.children) && ['row', 'column'].includes(s.axis))
       continue
     }
+    if (s.dynamic || s.nested) {
+      ensure(t.level === 'node' && !s.bind)
+      continue
+    }
     const d = t.schema.find((x) => x.key === s.bind?.key && x.index === s.bind.index)
     ensure(
       d && compatible(r.renderers.get(s.renderer), d.definition) && !s.target,
@@ -227,7 +248,7 @@ export function validateSheet(t, r) {
     ensure(
       validId(d.key) &&
         Number.isSafeInteger(d.index) &&
-        d.index >= 0 &&
+        d.index === 0 &&
         key(d.definition) === d.key &&
         !!d.definition.fields === (t.level === 'node'),
       'Неверный ключ',

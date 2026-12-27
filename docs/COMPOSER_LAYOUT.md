@@ -1,4 +1,6 @@
 # Nexus Spatial Composition and menus — 2026-12-27
+ 
+> Исторический документ. Актуальные решения собраны в [архитектуре 26.4.0](OBJECT_CARDS_ARCHITECTURE.md).
 Normative 0.2.0 design. Replaces manual layout-first composer and advanced sizing UI.
 ## Shared composer
 Block Composer and Visualization Composer have identical shell, gestures, menu, preview and selection mechanics. First composes field views, second block views. Separate schema edits from view edits. Header: title, Design/Preview toggle, ellipsis. Canvas: six-dot top-left handle, top-right ellipsis, no move arrows or delete cross. Add field/block at end or via contextual insertion. Preview uses runtime renderer. Quick creation available during play without template or design mode.

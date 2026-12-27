@@ -34,7 +34,7 @@ test('shared sheet publishes a single transaction, preserves values, undo, redo 
   assert.equal(layout(b).theme, 'inherit')
   assert.equal(store.get('templates', layout(a).shared).layout.theme, 'light')
 })
-test('semantic field key binding, required and optional application and undo', () => {
+test('exact field binding, partial application without creating data and undo', () => {
   const { store, read, a, b } = setup()
   const src = structuredClone(read(a))
   src.blocks[2].optional = true
@@ -42,22 +42,22 @@ test('semantic field key binding, required and optional application and undo', (
   const u = C.sheet('Колонки', src.blocks[1], src.blocks[1].views[0])
   const target = C.node('Контроль', 'person')
   C.project(t, target)
-  assert.equal(target.blocks.length, 1)
+  assert.equal(target.blocks.length, 2)
   store.transact('add', (tx) => {
     tx.put('templates', t)
     tx.put('templates', u)
     tx.put('nodes', target)
   })
   store.transact('apply', (tx) => C.applySheet(t, tx.edit('nodes', target.id)))
-  assert.deepEqual(read(target.id).blocks.map(C.roleOf), ['identification', 'physical', 'journal'])
+  assert.deepEqual(read(target.id).blocks.map(C.roleOf), ['identification', 'tags'])
   store.undo()
-  assert.equal(read(target.id).blocks.length, 1)
+  assert.equal(read(target.id).blocks.length, 2)
   store.transact('apply', (tx) => {
     const n = tx.edit('nodes', target.id)
     C.applySheet(t, n, true)
     for (const id of [a, b]) C.applySheet(u, tx.edit('nodes', id).blocks[1])
   })
-  assert(C.resolveRole(read(target.id), 'motive').length)
+  assert.equal(C.resolveRole(read(target.id), 'motive').length, 0)
   store.transact('change', (tx) => tx.edit('nodes', a).blocks[1].views[1].root.children.reverse())
   assert.equal(
     read(b).blocks[1].views[1].root.children[0].target,
@@ -80,7 +80,8 @@ test('role collision through templates, raw command or JSON is atomic', () => {
   store.transact('repeat', (tx) => {
     const n = tx.edit('nodes', a)
     C.add(n, repeated)
-    C.add(n, C.fork(repeated))
+    assert.throws(() => C.add(n, C.fork(repeated)))
+    C.add(n, { ...C.fork(repeated), defId: C.uid() })
   })
   assert.equal(C.resolveRole(read(a), 'topics').length, 2)
   store.undo()
@@ -93,7 +94,7 @@ test('old events migrate to one journal with original references, dates, IDs and
     n = data.nodes[id]
   const extra = C.fork(n.blocks[3])
   C.byKey(extra, 'date').value = '0999-10-14'
-  C.add(n, extra)
+  n.blocks.push(extra) // raw legacy input can contain repeated definitions
   n.blocks.push(C.fork(n.blocks[1]))
   const saved = JSON.stringify(data)
   const store = new C.Store(data)
@@ -211,6 +212,7 @@ test('sharing and editing in one draft, reusing a node template and deleting cus
   assert.equal(saved.layout.theme, 'light')
   const other = C.instantiate(C.template('Общий', read(a)), 'Участник')
   assert.equal(other.views[0].shared, t.id)
+  other.blocks[2].defId = C.uid()
   C.remove(other.blocks[2], other.blocks[2].fields[0])
   store.transact('add', (tx) => tx.put('nodes', other))
   store.transact('publish', (tx) => (tx.edit('templates', t.id).layout.theme = 'dark'))

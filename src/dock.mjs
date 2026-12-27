@@ -12,6 +12,8 @@ import {
   allFields,
   upgradeNode,
   walk,
+  project,
+  uid,
 } from '../core.mjs'
 import { Draft } from './draft.mjs'
 import { pickNode, pickItem } from './picker.mjs'
@@ -32,6 +34,16 @@ const labels = {
   'node.create': 'Новый узел',
   'template.create': 'Шаблон',
   'term.create': 'Словарь',
+  'definition.revise': 'Обновление определения',
+  'definition.copy': 'Копия определения',
+  'definition.create': 'Новый блок',
+  'tag.save': 'Изменение тега',
+  'tag.remove': 'Удаление тега',
+  'pack.edit': 'Изменение группы',
+  'pack.save': 'Набор тегов',
+  'tags.import': 'Импорт набора',
+  'view.tags': 'Рекомендации видов',
+  'picture.select': 'Выбор изображения',
 }
 export class Dock {
   selection = new Set()
@@ -88,6 +100,13 @@ export class Dock {
               }
           }
         }
+        const current = store.get('nodes', this.target)
+        for (const n of [recovered.base, recovered.state.node]) {
+          if (!n.blocks.some((b) => b.kind === 'tags'))
+            n.blocks.push(structuredClone(current.blocks.find((b) => b.kind === 'tags')))
+          for (const b of n.blocks)
+            b.defId ??= current.blocks.find((x) => x.id === b.id)?.defId ?? uid()
+        }
         this.draft = new Draft(null, recovered)
       }
     } catch {}
@@ -129,11 +148,29 @@ export class Dock {
       this.blockId = null
       this.scroll.clear()
       this.preview = false
+      this.sample = null
       this.selection.clear()
       this.target = id
       this.view = null
     }
-    if (view) this.view = view
+    if (view) {
+      this.view = view
+      this.shared = this.store.get('nodes', id).views.find((v) => v.id === view)?.shared
+    }
+    if (
+      this.target !== this.other?.target &&
+      this.other?.follow &&
+      !this.other.pinned &&
+      this.other.content !== 'journal' &&
+      !this.other.draft?.dirty &&
+      !this.other.inline
+    )
+      this.other.open(id)
+    if (this.shared && content === 'editor') {
+      const t = this.store.get('templates', this.shared)
+      if (t && this.draft?.state.node.id === id)
+        this.view = this.draft.state.node.views.find((x) => x.shared === this.shared)?.id
+    }
     this.content = content
     this.render()
     this.root.parentElement.dataset.show = this.id
@@ -141,14 +178,16 @@ export class Dock {
   configure(b, view) {
     this.blockId = b.id
     this.blockView = view ?? b.views[0].id
-    this.design = true
+    this.design = !!this.store.get('definitions', b.defId)
     this.preview = false
     this.selection.clear()
     this.render()
   }
   chooseView(obj, id) {
-    if (obj.blocks) this.view = id
-    else this.blockView = id
+    if (obj.blocks) {
+      this.view = id
+      this.shared = obj.views.find((x) => x.id === id)?.shared
+    } else this.blockView = id
     this.selection.clear()
   }
   toggle(id) {
@@ -226,7 +265,7 @@ export class Dock {
     this.selection.clear()
     this.render()
   }
-  create(a, name = '', category = '') {
+  create(a, name = '', category = '', preset) {
     if (this.player || this.store.readOnly || !guardInline(this)) return
     const start = (template) =>
       form(
@@ -259,10 +298,13 @@ export class Dock {
             : node(title.value.trim(), chosen)
           this.store.transact('node.create', (tx) => tx.put('nodes', n))
           this.draft = null
+          this.design = false
+          this.shared = undefined
           this.open(n.id, null, 'editor')
         },
         'Создать',
       )
+    if (preset) return start(preset)
     menu(a, [
       ['Пустой узел', () => start()],
       ['Из шаблона…', () => chooseTemplate(this, a, 'node', start)],
@@ -306,6 +348,11 @@ export class Dock {
         if (!guardInline(this)) {
           this.render()
           return
+        }
+        if (key === 'editor' && this.content !== 'editor') {
+          this.design = false
+          this.preview = false
+          this.blockId = null
         }
         this.content = key
         this.selection.clear()
@@ -401,10 +448,17 @@ export class Dock {
         div(this.body, 'empty', 'Изменения появятся после первой команды')
     } else if (n) {
       const owner = (this.editing && n.blocks.find((b) => b.id === this.blockId)) || n
-      const v =
+      let v =
         owner.views.find((x) => x.id === (owner === n ? this.view : this.blockView)) ??
         owner.views[0]
-      if (owner === n) this.view = v.id
+      if (owner === n) {
+        const t = this.store.get('templates', this.shared)
+        if (t && t.level === 'node' && !this.editing)
+          v = owner.views.find((x) => x.shared === t.id) ?? project(t, owner, { id: t.id })
+        else if (t && this.editing && !this.draft.dirty)
+          v = owner.views.find((x) => x.shared === t.id) ?? v
+        this.view = v.id
+      }
       if (n.migrationNotes?.length) div(this.body, 'muted', n.migrationNotes.join(' · '))
       if (n.secret) div(this.body, 'eyebrow', 'Только для мастера')
       if (!committed) div(this.body, 'wound', 'Исходный узел удалён. Сохраните независимую копию.')
@@ -427,6 +481,7 @@ export class Dock {
         this.dirty = div(this.footer, 'muted grow')
         this.cancelButton = btn(this.footer, 'Отменить', () => {
           this.draft = null
+          this.shared = committed?.views.find((v) => v.id === this.view)?.shared
           this.blockId = null
           this.render()
         })
@@ -435,6 +490,7 @@ export class Dock {
     } else div(this.body, 'empty', 'Узел недоступен. Выберите другой в библиотеке.')
     if (this.content !== 'journal') {
       const ids = new Set([this.target, ...(n ? Array.from(references(n), (r) => r.target) : [])])
+      if (this.shared) ids.add(this.shared)
       if (n) for (const f of allFields(n)) if (f.domain) ids.add(f.domain)
       for (const id of ids)
         this.unsub.push(

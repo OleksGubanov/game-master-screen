@@ -1,11 +1,11 @@
 {
-  "name": "gms-nexus-feature",
-  "version": "26.3.0",
+  "name": "gms-object-cards",
+  "version": "26.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "browser": "node tests/browser.mjs && node tests/flows.mjs && node tests/interaction.mjs",
+    "browser": "node tests/browser.mjs && node tests/flows.mjs && node tests/interaction.mjs && node tests/cards-browser.mjs",
     "bench": "node tests/bench.mjs",
     "start": "node serve.mjs",
     "build": "node scripts/build.mjs",

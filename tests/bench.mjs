@@ -1,11 +1,22 @@
 import { launch } from './launch.mjs'
-import { seed, Store, fork, byKey, identity, nodes, query } from '../core.mjs'
+import {
+  seed,
+  Store,
+  fork,
+  byKey,
+  identity,
+  tagNode,
+  directTags,
+  upgradeCards,
+  nodes,
+  query,
+} from '../core.mjs'
 import { cpus } from 'node:os'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 function measure(count) {
-  const data = seed(),
+  const data = upgradeCards(seed()),
     hero = data.nodes[data.start[0]]
   for (let i = 0; i < 500; i++)
     data.categories['c' + i] = {
@@ -13,9 +24,14 @@ function measure(count) {
       name: 'Категория ' + i,
       group: 'Раздел ' + Math.floor(i / 20),
     }
+  for (let i = 0; i < 1000; i++) {
+    const id = 'tag' + i
+    data.tags[id] = tagNode('Метка ' + i, i ? ['tag' + Math.floor((i - 1) / 10)] : [], id)
+  }
   for (let i = 4; i < count; i++) {
     const n = fork(hero)
     byKey(identity(n), 'name').value = 'Следопыт ' + i
+    directTags(n).push('tag' + (i % 1000))
     n.category = 'c' + (i % 500)
     data.nodes[n.id] = n
   }
@@ -48,6 +64,8 @@ function measure(count) {
   assert.equal(store.reverse.get(data.start[1]).size, count - 3)
   console.log({
     count,
+    tags: store.values('tags').length,
+    tagFilter: times(() => query(source, '', '@tag0')),
     build: Math.round(build),
     index: +index.toFixed(2),
     search,

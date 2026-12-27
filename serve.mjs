@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 const types = {
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
   '.html': 'text/html',
   '.css': 'text/css',
   '.mjs': 'text/javascript',
@@ -12,7 +13,7 @@ export function serve(port = 8000) {
     const path = new URL(req.url, 'http://localhost').pathname
     const file = path === '/' ? 'index.html' : path.slice(1)
     try {
-      if (!/^((src|pwa)\/)?[\w.-]+\.(mjs|css|html|svg)$/.test(file)) throw Error()
+      if (!/^((src|pwa)\/)?[\w.-]+\.(mjs|css|html|svg|png)$/.test(file)) throw Error()
       const data = await readFile(new URL(file, import.meta.url))
       res
         .writeHead(200, {

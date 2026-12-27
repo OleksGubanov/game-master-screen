@@ -116,9 +116,9 @@ try {
   assert((await B.locator('.amount').count()) > 0)
   await tool(A, 'editor')
   await view(A, 'Карточка')
-  await btn(A, 'Схема').click()
+  await btn(A, 'Данные').click()
   const derive = async () => {
-    await A.locator('.card.design').nth(1).click({ button: 'right' })
+    await btn(A, 'Действия блока').click()
     await menu('Создать другой ресурс…')
   }
   await derive()

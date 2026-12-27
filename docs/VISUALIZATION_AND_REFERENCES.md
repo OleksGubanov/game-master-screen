@@ -1,4 +1,6 @@
 # Nexus — Visualization & References (2026-12-27)
+ 
+> Исторический документ. Актуальные решения собраны в [архитектуре 26.4.0](OBJECT_CARDS_ARCHITECTURE.md).
 Status: design requirements and proposals, not implemented. Supplements SPEC.md.
 ## Model
 Information Node → Information Block → Typed Field. Independent presentation layers: Information Visualization, Block Visualization, Field Visualization. Information Board is a configurable node visualization, not the entire visualization layer. A node/block/field can have multiple visualizations of the same live data. Visualization stores target ID, renderer ID, local configuration and layout, not a copy of values. Commands belong to data/domain layer; renderers invoke them. Developer-native renderers and user-configured renderers coexist. Mandatory Identification Block, exactly one, required display name, immutable internal ID separate from editable name, optional aliases/description. Identity block cannot be deleted; its visualization may be hidden. Duplicate names allowed.

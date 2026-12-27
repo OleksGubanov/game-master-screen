@@ -47,16 +47,17 @@ test('scoped domains, stable term labels and atomic validation', () => {
   store.transact('rename', (tx) => (tx.edit('domains', d.id).values[1].label = 'Рыцарь'))
   assert.equal(store.get('nodes', id).blocks[3].fields[0].value, d.values[1].id)
 })
-test('repeatable blocks, forked slots, user schema excludes values', () => {
+test('distinct definitions, forked slots, user schema excludes values', () => {
   const { get, store } = setup(),
     n = get()
   const t = C.template('Своя роль', n)
   const x = C.instantiate(t, 'А'),
     y = C.instantiate(t, 'Б')
-  C.add(x, C.fork(x.blocks[2]))
+  assert.throws(() => C.add(x, C.fork(x.blocks[2])))
+  C.add(x, C.copyDefinition(store.get('definitions', x.blocks[2].defId), 'Другой').schema)
   x.blocks[2].fields[0].value = 'Улика'
   assert.equal(y.blocks[2].fields[0].value, '')
-  assert.equal(x.blocks[4].fields[0].value, '')
+  assert.equal(x.blocks.at(-1).fields[0].value, '')
   assert.notEqual(x.blocks[1].id, n.blocks[1].id)
   assert.equal([...C.walk(x.views[0].root)].filter((i) => i.target === x.blocks[1].id).length, 4)
   store.transact('batch', (tx) => {
@@ -197,7 +198,7 @@ test('custom registry validates commands and native hooks, permission veto', () 
     label: 'Чётное',
   })
   registry.register('commands', 'custom', (tx, id) =>
-    C.add(tx.edit('nodes', id).blocks[2], C.field('Счёт', 'even', 2)),
+    C.add(tx.edit('nodes', id), C.block('Расширение', [C.field('Счёт', 'even', 2)])),
   )
   const data = C.seed(),
     store = new C.Store(data, { registry, permit: (type) => type !== 'deny' })
@@ -206,7 +207,7 @@ test('custom registry validates commands and native hooks, permission veto', () 
   assert.throws(() =>
     store.transact(
       'bad',
-      (tx) => (tx.edit('nodes', data.start[0]).blocks[2].fields.at(-1).value = 3),
+      (tx) => (tx.edit('nodes', data.start[0]).blocks.at(-1).fields.at(-1).value = 3),
     ),
   )
   assert.equal(store.journal.length, 1)
