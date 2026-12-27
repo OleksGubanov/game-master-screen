@@ -22,6 +22,8 @@ const node = {
   platform: 'node',
   format: 'cjs',
   external: ['electron'],
+  define:{__TEST__:JSON.stringify(testing)},
+  minifySyntax: !testing,
   target: 'node24',
 }
 for (const entry of ['main', 'player'])

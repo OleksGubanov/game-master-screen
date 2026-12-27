@@ -18,7 +18,7 @@ const masterURL = 'gms://master/index.html',
 protocol.registerSchemesAsPrivileged([
   { scheme: 'gms', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ])
-if (!app.isPackaged && process.env.GMS_TEST_PROFILE)
+if (__TEST__ && !app.isPackaged && process.env.GMS_TEST_PROFILE)
   app.setPath('userData', process.env.GMS_TEST_PROFILE)
 else if (app.isPackaged && process.platform === 'win32') {
   const dir = join(app.getPath('exe'), '..', 'GMSData')
