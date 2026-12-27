@@ -2,7 +2,20 @@ import { skyControls } from './sky-controls.mjs'
 import { mesh } from './render.mjs'
 import Sortable from 'sortablejs'
 import { gridShapes } from './grid.mjs'
-import { action, button, el, icon, row, section, check, select, input, hint, file, ask } from './ui.mjs'
+import {
+  action,
+  button,
+  el,
+  icon,
+  row,
+  section,
+  check,
+  select,
+  input,
+  hint,
+  file,
+  ask,
+} from './ui.mjs'
 import {
   nodes,
   object,
@@ -27,8 +40,13 @@ const nodeList = (s) => nodes(s).map((n) => [n.id, nameOf(n)])
 const fields = (n) =>
   n.blocks.flatMap((b) =>
     b.fields
-      .filter((f) => ['number', 'integer', 'date', 'text', 'boolean', 'term', 'multi'].includes(f.type))
-      .map((f) => [(b.defId === 'identification' ? b.defId : b.id) + '/' + f.key, b.label + ' · ' + f.label]),
+      .filter((f) =>
+        ['number', 'integer', 'date', 'text', 'boolean', 'term', 'multi'].includes(f.type),
+      )
+      .map((f) => [
+        (b.defId === 'identification' ? b.defId : b.id) + '/' + f.key,
+        b.label + ' · ' + f.label,
+      ]),
   )
 const groupToggle = (list, item, on) =>
   on ? [...new Set([...list, item])] : list.filter((v) => v !== item)
@@ -79,7 +97,9 @@ function maps(d, p) {
   file(p, 'Импорт карты', async (f) => {
     const id = zone.value
     const { key, img } = await d.mediaFile(f)
-    d.switch(addMap(d.s, f.name.replace(/\.[^.]*$/, '') || 'Карта', key, img.height / img.width, id))
+    d.switch(
+      addMap(d.s, f.name.replace(/\.[^.]*$/, '') || 'Карта', key, img.height / img.width, id),
+    )
   })
   hint(p, 'PNG, JPEG или WebP. Выберите существующую зону для другого масштаба того же места.')
   section(p, 'Калибровка')
@@ -315,7 +335,8 @@ function style(d, p) {
     else apply((t) => (t.override[key] = value))
   }
   const value = d.shared ? d.w.styles[first.style] : current
-  if (!d.shared) action(p, 'Сбросить свои настройки', 'RotateCcw', () => apply((t) => (t.override = {})))
+  if (!d.shared)
+    action(p, 'Сбросить свои настройки', 'RotateCcw', () => apply((t) => (t.override = {})))
   tint(p, 'Цвет', value.color, (x) => set('color', x))
   select(
     p,
@@ -341,7 +362,9 @@ function style(d, p) {
   section(p, 'Поля на токене')
   const availableFields = fields(object(d.s, id))
   for (const [key, title] of availableFields.filter(([k]) => k !== 'identification/name')) {
-    check(p, title, value.fields.includes(key), (x) => set('fields', groupToggle(value.fields, key, x)))
+    check(p, title, value.fields.includes(key), (x) =>
+      set('fields', groupToggle(value.fields, key, x)),
+    )
   }
   const missing = value.fields.filter((k) => !availableFields.some(([key]) => key === k))
   if (missing.length) hint(p, 'Нет компонента · ' + missing.length + '. Привязка сохранена.')
@@ -386,7 +409,8 @@ function travel(d, p) {
   tool(d, p, 'gate', 'Поставить переход', 'DoorOpen')
   const portal = m.gates.find((g) => g.id === d.gate) || m.gates[0]
   if (!portal) return
-  const set = (key, x) => d.edit('gate', (map) => (map.gates.find((g) => g.id === portal.id)[key] = x))
+  const set = (key, x) =>
+    d.edit('gate', (map) => (map.gates.find((g) => g.id === portal.id)[key] = x))
   select(
     p,
     'Точка',
@@ -399,7 +423,9 @@ function travel(d, p) {
   )
   input(p, 'Название', portal.title, (x) => set('title', x))
   for (const k of ['x', 'y'])
-    input(p, 'Выход ' + k.toUpperCase(), portal.exit[k], (x) => set('exit', { ...portal.exit, [k]: x }))
+    input(p, 'Выход ' + k.toUpperCase(), portal.exit[k], (x) =>
+      set('exit', { ...portal.exit, [k]: x }),
+    )
   for (const [k, l] of [
     ['available', 'Доступен'],
     ['discovered', 'Обнаружен'],
@@ -713,7 +739,13 @@ function light(d, p) {
     t = v.draft?.terrain || d.map.terrain,
     l = v.draft?.light || d.zone.light
   const tabs = row(p)
-  action(tabs, 'Рельеф', 'Mountain', () => d.section('terrain'), v.section === 'terrain' ? 'on' : '')
+  action(
+    tabs,
+    'Рельеф',
+    'Mountain',
+    () => d.section('terrain'),
+    v.section === 'terrain' ? 'on' : '',
+  )
   action(tabs, 'Свет', 'Sun', () => d.section('light'), v.section === 'light' ? 'on' : '')
   if (v.section === 'terrain') {
     file(p, 'Импорт высот', async (f) => {
@@ -839,44 +871,12 @@ function output(d, p) {
     p,
     'Игрокам доступны только открытые территории, разрешённые токены, поля и рисунки. Проверьте фон на секреты.',
   )
-  section(p, 'Ракурс')
-  const modes = [
-    ['fit', 'Вся карта'],
-    ['follow', 'За мастером'],
-    ['free', 'Независимый'],
-    ['fixed', 'Зафиксировать'],
-    ['snapshot', 'Снимок'],
-  ]
-  select(p, 'Камера', d.output || 'fit', modes, (x) => (d.output = x))
-  action(
-    p,
-    'Показать кадр',
-    'Monitor',
-    () => {
-      source.start(m.id, d.output || 'fit', () => (d.map.id === m.id ? d.cam : null))
-      d.refresh()
-    },
-    'primary',
-  ).disabled = !m.public
-  action(p, 'Скрыть кадр', 'EyeOff', () => {
-    source.clear()
-    d.refresh()
-  })
-  if (source.mode === 'free') {
-    const bar = el(p, 'div', 'mw-tools')
-    for (const [label, x, y, k] of [
-      ['←', -2, 0],
-      ['→', 2, 0],
-      ['↑', 0, -2],
-      ['↓', 0, 2],
-      ['+', 0, 0, 1.2],
-      ['−', 0, 0, 0.83],
-    ])
-      action(bar, label, null, () => source.pan(x, y, k))
-  }
+
+  action(p, 'Открыть в подготовке', 'Monitor', () => d.host.prepare(m.id), 'primary')
+  action(p, 'Затемнить экран', 'EyeOff', () => source.clear())
   hint(
     p,
-    'Ракурс удерживает камеру. Снимок удерживает и содержимое. После отзыва потребуется новая команда.',
+    'Камера и снимок доступны в подготовке. Передача начнётся только по команде «Показать» в контроле эфира.',
   )
 }
 export const panels = {

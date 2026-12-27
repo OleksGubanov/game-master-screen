@@ -213,7 +213,7 @@ small,
   gap: 10px;
 }
 .logo,
-.badge {
+.badge:not(.pw-control *) {
   color: var(--accent);
   background: var(--soft);
   display: grid;
@@ -275,7 +275,7 @@ main.cards-host {
 .actions .muted {
   padding-left: 4px;
 }
-.badge {
+.badge:not(.pw-control *) {
   height: 28px;
   width: 28px;
   font-size: 13px;
@@ -630,7 +630,7 @@ progress::-webkit-progress-value {
 .form .line {
   justify-content: flex-end;
 }
-.library {
+.library:not(.pw-prep *) {
   width: min(550px, 100vw - 16px);
   display: flex;
   flex-direction: column;
@@ -730,7 +730,7 @@ progress::-webkit-progress-value {
   }
 }
 @container dock (max-width:385px) {
-  .badge {
+  .badge:not(.pw-control *) {
     display: none;
   }
   .dockhead .line {
@@ -2185,7 +2185,7 @@ main[data-axis='column'] .split-grip:is(:hover, :active, :focus-visible):before 
     min-width: 0;
   }
 }
-.popup.library {
+.popup.library:not(.pw-prep *) {
   gap: 6px;
   padding: 8px;
 }

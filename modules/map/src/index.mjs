@@ -138,7 +138,7 @@ export class MapDock {
     this.v.cameras[this.v.map] = c
     this.draw()
     this.save()
-    if (this.host.source.mode === 'follow') this.host.source.update()
+    if (this.host.source.mode === 'follow') this.host.source.update(this)
   }
   fit() {
     this.setCamera(camera(this.map))
@@ -155,6 +155,7 @@ export class MapDock {
     const m = this.map,
       { url, img } = await readMedia(file)
     ensure(!this.disposed && this.map === m, 'Карта уже изменилась')
+    if (this.host.registerImage) return this.host.registerImage(file.name, url, img)
     const key = uid()
     this.host.files[key] = url
     this.host.media.set(key, img)
@@ -181,7 +182,7 @@ export class MapDock {
     this.v.tool = 'select'
     this.selectedLamp = null
     this.refresh()
-    if (this.host.source.mode === 'follow') this.host.source.update()
+    if (this.host.source.mode === 'follow') this.host.source.update(this)
     return true
   }
   section(key) {
@@ -223,7 +224,12 @@ export class MapDock {
   preview(fn) {
     const v = this.v
     const draft = structuredClone(
-      v.draft || { base: this.physical, map: v.map, light: this.zone.light, terrain: this.map.terrain },
+      v.draft || {
+        base: this.physical,
+        map: v.map,
+        light: this.zone.light,
+        terrain: this.map.terrain,
+      },
     )
     fn(draft)
     ensure(draft.light.lamps.length <= 64, 'Достигнут предел источников')
@@ -303,7 +309,9 @@ export class MapDock {
     }
     if (!this.lightWorker) {
       try {
-        this.workerUrl = URL.createObjectURL(new Blob([MAP_LIGHT_WORKER], { type: 'text/javascript' }))
+        this.workerUrl = URL.createObjectURL(
+          new Blob([MAP_LIGHT_WORKER], { type: 'text/javascript' }),
+        )
         this.lightWorker = new Worker(this.workerUrl)
       } catch {
         fallback()

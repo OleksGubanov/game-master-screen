@@ -11,7 +11,7 @@
     "build": "tsc -p vendor/spatial-dock && node scripts/build.mjs",
     "start": "electron dist/app",
     "test": "node --test modules/object-cards/core.test.mjs modules/map/tests/*.test.mjs modules/scenario/tests/*.test.mjs tests/*.test.mjs && cd vendor/spatial-dock && node --test tests/*.test.mjs",
-    "test:electron": "node tests/electron.mjs",
+    "test:electron": "node scripts/test-electron.mjs",
     "verify": "npm run build && npm test && npm run test:electron",
     "portable": "node scripts/windows.mjs"
   },
@@ -32,14 +32,14 @@
     "sortablejs": "1.15.7",
     "stackblur-canvas": "3.0.1",
     "transformation-matrix": "3.1.0",
-    "tweakpane": "4.0.5"
+    "tweakpane": "4.0.5",
+    "zod": "4.3.6"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "esbuild": "0.28.2",
     "prettier": "3.8.1",
     "typescript": "5.9.3",
-    "zod": "4.3.6",
     "electron": "45.8.2"
   }
 }

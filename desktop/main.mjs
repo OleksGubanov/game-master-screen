@@ -21,7 +21,7 @@ protocol.registerSchemesAsPrivileged([
 if (!app.isPackaged && process.env.GMS_TEST_PROFILE)
   app.setPath('userData', process.env.GMS_TEST_PROFILE)
 else if (app.isPackaged && process.platform === 'win32') {
-  const dir = join(app.getPath('exe'), '..', 'PresentationData')
+  const dir = join(app.getPath('exe'), '..', 'GMSData')
   require('node:fs').mkdirSync(dir, { recursive: true })
   app.setPath('userData', dir)
 }
@@ -38,7 +38,10 @@ function restricted(role, files) {
     { urls: ['http://*/*', 'https://*/*', 'file://*/*', 'ws://*/*', 'wss://*/*'] },
     (_, cb) => cb({ cancel: true }),
   )
-  s.on('will-download', (e) => e.preventDefault())
+  s.on('will-download', (e,item) => {
+   if(role!=='master'||!item.getURL().startsWith('blob:gms://master/')) return e.preventDefault()
+   item.setSaveDialogOptions({title:'Сохранить локальную копию'})
+ })
   s.protocol.handle('gms', async (req) => {
     const file = files.find((f) => 'gms://' + role + '/' + f === req.url)
     if (!file || req.method !== 'GET') return new Response(null, { status: 404 })
@@ -102,7 +105,7 @@ function boot() {
       y: workArea.y + Math.floor((workArea.height - height) / 2),
       minWidth: Math.min(width, 780),
       minHeight: Math.min(height, 580),
-      title: 'GMS · Эфир',
+      title: 'GMS · Ширма мастера',
     },
     privateSession,
     'master.cjs',

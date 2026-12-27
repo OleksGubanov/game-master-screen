@@ -1,6 +1,6 @@
 import { Director, compose } from './director.mjs'
 import { renderScene } from './render.mjs'
-import { validateState } from './model.mjs'
+import { validateState, layerOf } from './model.mjs'
 import { prepView, controlView, icon } from './views.mjs'
 
 export const prepId = 'gms.presentation.prepare',
@@ -92,6 +92,11 @@ export function mountPresentation({ state, host, providers, save, notice, status
   return {
     director,
     history,
+    prepare(id) {
+      apply((s) => {
+        s.layers = [layerOf(id)]
+      })
+    },
     refresh,
     contents: [
       content(prepId, 'Подготовка', 'layers', prepView),

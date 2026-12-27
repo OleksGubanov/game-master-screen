@@ -195,7 +195,7 @@ function cameraPanel(api, l) {
     select('Камера карты', options, l.mode, (v) =>
       api.apply(() => {
         l.mode = v
-        if (v === 'fixed' || v === 'free') l.camera = { ...p.camera }
+        if (v === 'fixed' || v === 'free') l.camera = { ...p.camera(l.id) }
       }),
     ),
   )
@@ -212,7 +212,7 @@ function cameraPanel(api, l) {
       row.append(
         button(label, glyph, () =>
           master
-            ? p.master(x, y, k)
+            ? p.master(l.id, x, y, k)
             : api.apply(() => {
                 l.camera.x += x
                 l.camera.y += y
@@ -227,7 +227,7 @@ function cameraPanel(api, l) {
       button(
         'Зафиксировать вид мастера',
         'lock',
-        () => api.apply(() => (l.camera = { ...p.camera })),
+        () => api.apply(() => (l.camera = { ...p.camera(l.id) })),
         'Взять ракурс',
       ),
     )
@@ -363,7 +363,8 @@ export function prepView(node, api, areaId) {
   async function snapshot() {
     const l = structuredClone(current())
     if (!sources.allowed(l)) return
-    const origin = ticket
+    const origin = ticket,
+      permit = p.epoch(l.id)
     try {
       const single = { ...l, x: 0, y: 0, scale: 100, visible: true }
       const frame = await api.preview(
@@ -371,7 +372,7 @@ export function prepView(node, api, areaId) {
         { width: 1600, height: 900 },
       )
       if (origin !== ticket || disposed) throw Error()
-      await p.snapshot(l, frame)
+      await p.snapshot(l, frame, permit)
       api.refresh()
       shelf.scrollTop = shelf.scrollHeight
       notice('Снимок слоя добавлен в источники')

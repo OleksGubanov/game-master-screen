@@ -33,6 +33,9 @@ export function scenarioContent({ contextFor, ...options }) {
       mounted.set(root, mountScenario(root, { ...options, context }))
       return root
     },
+    open(root, id, mode = 'write') {
+      return mounted.get(root)?.open(id, mode)
+    },
     dispose(root) {
       mounted.get(root)?.dispose()
       mounted.delete(root)
