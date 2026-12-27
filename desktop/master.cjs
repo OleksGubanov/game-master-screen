@@ -1,0 +1,14 @@
+const {ipcRenderer:ipc,contextBridge}=require('electron')
+contextBridge.exposeInMainWorld('presentationHost',{
+ list:()=>ipc.invoke('displays'),
+ connect:id=>ipc.send('connect',id),
+ disconnect:()=>ipc.send('disconnect'),
+ black:()=>ipc.send('black'),
+ send:packet=>ipc.send('show',packet),
+ listen(fn){
+  const handler=(_,event)=>fn(event)
+  ipc.on('output',handler)
+  return ()=>ipc.removeListener('output',handler)
+ }
+})
+setInterval(()=>ipc.send('pulse'),1000)
