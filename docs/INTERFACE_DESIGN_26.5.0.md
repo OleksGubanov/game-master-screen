@@ -1,15 +1,16 @@
 # GMS Object Cards 26.5.0 — consolidated interface specification and Astra task
 
-Status: implementation task authorized by owner for feature/object-cards only. Base 26.4.0; verify current HEAD before work. Supersedes previous interface proposals in this file, not existing domain contracts except explicit changes below.
+Status: core mode design consolidated; remaining library spaces require design review before final task handoff. Implementation scope is feature/object-cards only. Base 26.4.0; verify current HEAD before work. Supersedes previous interface proposals in this file, not existing domain contracts except explicit changes below.
 
 ## 1. Objective and boundaries
 Refine existing Object Cards, not rewrite it or build a generic graphics/text editor. Preserve information nodes, stable IDs, definitions, tags, collections, bindings, shared views, transactions, history, persistence, offline demo, rendering and existing functionality. No main merge, unrelated features, repository split or GMS integration. Demo consumes public library API. SpatialDock owns dock geometry, OS windows, maximize, detach and layout; content must not implement these itself. Read AGENTS, README and all relevant architecture, workspace, visualization, block, image, tag, export and acceptance docs and inspect actual code first.
 
 ## 2. One editor type, independent modes
 One Object Cards dock type with independent instances. Mode selector below host header, left. Group dropdown in this order:
+- Data + visualization: Card, Exporter.
 - Data: Data editor, object information history.
 - Visualization: View constructor.
-- Data + visualization: Card, Exporter.
+Card is the default for a new instance unless explicitly configured or restored.
 Card interactive/read-only is a local presentation toggle, not another dock type. Constructor edits view only; optional preview node is auxiliary, never a second edited resource. History reads object information changes (HP, text, tags, links, blocks, saved images), not view geometry, export settings or dock state. Keep domain undo and game journal distinct.
 Existing viewer/editor registrations may need compatibility adapters; inspect host contract, do not break consumers.
 
@@ -35,7 +36,7 @@ Narrow/vertical:
 [      floating palette      ]
 [              fit - 100% +  ]
 ```
-Context moves as a whole to second row when minimum widths do not fit. No overlap, clipped copy icon, shrinking hit targets or arbitrary disappearance. Palette centered, zoom bottom right; separate rows if necessary. Keep fixed controls outside scroll content; reserve end padding. Adapt by container size, not screen size. Test wide, tall narrow, short wide, minimum supported and continuous resize. Stable rectangular groups, no unnecessary frames. Long names truncate with accessible full label. Host header remains host-owned.
+Context moves as a whole to second row when minimum widths do not fit. No overlap, clipped copy icon, shrinking hit targets or arbitrary disappearance. Palette remains bottom center in both wide and narrow docks. Zoom is a vertical stack anchored to the right in both layouts (fit, plus, percentage/reset, minus); reserve space above the palette when necessary, never push palette to a separate upper row. Simplify merge mark to a compact downward triangular notch with short tips, preserving the unified background. Keep fixed controls outside scroll content; reserve end padding. Adapt by container size, not screen size. Test wide, tall narrow, short wide, minimum supported and continuous resize. Stable rectangular groups, no unnecessary frames. Long names truncate with accessible full label. Host header remains host-owned.
 
 ## 4. Mode layouts and operations
 Card: live rendered selected node + selected view, no hardcoded characteristics or duplicate data form. Top right one-click unplaced blocks toggle. Palette interactive/read-only and quick PNG clipboard using saved export configuration; other commands only if justified. Direct value edits use existing confirmed commands; no global save for immediately committed values. Local portrait selection remains local until explicit save. Context menus for block/field/link/image actions. No auto-create missing blocks.
