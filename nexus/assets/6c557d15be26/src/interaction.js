@@ -145,8 +145,8 @@ export function valueInteraction(d, p, f, item, mode, render) {
   }
 }
 
-export function records(d, p, b, item, editable, mode, render) {
-  const visual = b.views.find((v) => v.id === item.view) ?? b.views[0]
+export function records(d, p, b, item, editable, mode, render, custom) {
+  const visual = custom ?? b.views.find((v) => v.id === item.view) ?? b.views[0]
   const schema = new Map(b.fields.map((f) => [f.id, f]))
   const slots = [...walk(visual.root)].filter((x) => x.target)
   const journal = roleOf(b) === 'journal',

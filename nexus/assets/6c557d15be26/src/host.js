@@ -23,7 +23,12 @@ export function contextAdapter(dock) {
     activate(ctx) {
       const restored = restore(dock.store, dock.id, ctx, dock.allowed)
       if (!restored) return false
+      if (dock.pinned && dock.target !== restored.target) return false
       dock.open(restored.target, restored.view, restored.content)
+      if (dock.target === restored.target) {
+        for (const k of ['shared', 'scale', 'follow', 'pinned']) if (k in ctx) dock[k] = restored[k]
+        dock.render?.()
+      }
       return dock.target === restored.target && dock.content === restored.content
     },
   }
@@ -32,13 +37,13 @@ export function contextAdapter(dock) {
 // must provide an access-filtered store and commands, never a full GM snapshot.
 export const Viewer = Object.freeze({
   id: 'viewer',
-  label: 'Nexus Viewer',
+  label: 'Карточка',
   structural: false,
   read: (dock) => dock.store.resolve(dock.target, dock.allowed),
 })
 export const Editor = Object.freeze({
   id: 'editor',
-  label: 'Nexus Editor',
+  label: 'Редактор',
   structural: true,
   read: (dock) => dock.draft?.state.node,
 })
@@ -70,4 +75,44 @@ export function referenceHost({
       return transact(() => replaceSelectionWithReference(range, create(range)))
     },
   }
+}
+
+// Adapter for the proposed Workspace API. The actual host supplies a scoped
+// factory, access-controlled store and lifetime; this module owns no geometry.
+export function registerCards(workspace, factory) {
+  const registrations = [Viewer, Editor].map((tool) =>
+    workspace.registerDockType({
+      typeId: 'gms.cards.' + tool.id,
+      moduleId: 'gms.object-cards',
+      title: tool.label,
+      category: 'Карточки объектов',
+      acceptedContextKinds: ['node'],
+      multiplicity: 'multiple',
+      supportedSurfaces: ['gm'],
+      stateVersion: 1,
+      minimum: { width: 180, height: 200 },
+      factory(scope) {
+        ensure(scope.surface === 'gm' && !scope.signal?.aborted, 'Недоступно на этом экране')
+        const dock = factory(tool, scope)
+        let disposed = false
+        const dispose = () => {
+          if (disposed) return
+          disposed = true
+          for (const off of dock.unsub ?? []) off()
+          dock.root?.remove()
+          dock.dispose?.()
+        }
+        scope.signal?.addEventListener('abort', dispose, { once: true })
+        return {
+          mount: () => !disposed && dock.render(),
+          updateContext: (ctx) => !disposed && dock.adapter.activate(ctx),
+          captureState: () => dock.adapter.capture(),
+          restoreState: (ctx) => !disposed && dock.adapter.activate(ctx),
+          canClose: () => !dock.adapter.deactivate().dirty,
+          dispose,
+        }
+      },
+    }),
+  )
+  return { dispose: () => registrations.forEach((r) => r.dispose()) }
 }

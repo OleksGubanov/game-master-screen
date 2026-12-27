@@ -40,19 +40,44 @@ export function imageControl(p, data, assets = localImages) {
     file.value = ''
     state.image = undefined
   }
-  file.onchange = async () => {
-    if (!file.files.length) return
+  const url = input(p, '', 'Адрес картинки или вставьте файл из буфера')
+  async function load(get) {
+    if (state.loading) return
     state.loading = true
     try {
-      state.image = await assets.read(file.files[0])
+      state.image = await assets.read(await get())
+      url.dataset.ready = 'true'
       notice('Изображение готово')
+      url.value = ''
     } catch (err) {
-      file.value = ''
-      notice(err.message)
+      notice('Не удалось загрузить. Проверьте формат и доступ к файлу. ' + err.message)
     } finally {
       state.loading = false
     }
   }
+  file.onchange = () => {
+    if (file.files.length) load(() => file.files[0])
+  }
+  url.onpaste = (e) => {
+    const file = e.clipboardData.files[0]
+    if (file) {
+      e.preventDefault()
+      load(() => file)
+    }
+  }
+  const download = el(p, 'button', 'small', 'Загрузить по адресу')
+  download.type = 'button'
+  download.onclick = () =>
+    load(async () => {
+      const target = new URL(url.value)
+      ensure(['https:', 'http:'].includes(target.protocol), 'Поддерживаются HTTP и HTTPS')
+      const res = await fetch(target, { credentials: 'omit', signal: AbortSignal.timeout(12000) })
+      ensure(
+        res.ok && Number(res.headers.get('content-length')) <= 550000,
+        'Проверьте размер и доступ',
+      )
+      return res.blob()
+    })
   return () => {
     ensure(!state.loading, 'Дождитесь загрузки')
     return state.image

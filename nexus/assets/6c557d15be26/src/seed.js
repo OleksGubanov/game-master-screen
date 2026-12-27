@@ -3,6 +3,7 @@ import { upgrade } from './migration.js'
 import { applySheet, sheet } from './sheets.js'
 import {
   empty,
+  fork,
   node,
   block,
   field,
@@ -40,7 +41,8 @@ export function classicSeed() {
       ],
       'event',
     )
-  const motive = () => block('Мотивация', [field('Цель'), field('Препятствие')], 'motive')
+  const motivation = block('Мотивация', [field('Цель'), field('Препятствие')], 'motive')
+  const motive = () => fork(motivation)
   const ability = () =>
     block(
       'Характеристики',
@@ -223,7 +225,7 @@ export function migrate(old) {
                 }
               : v
       }
-      n.blocks.push(y)
+      n.blocks.splice(-1, 0, y)
       n.views[0].root.children.push(slot(y.id))
     }
     s.nodes[n.id] = n

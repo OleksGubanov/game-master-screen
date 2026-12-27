@@ -1,5 +1,5 @@
 import { avatar } from './identity.js'
-import { query, windowRange, normalize, nodes, library, uid } from '../core.js'
+import { query, windowRange, normalize, nodes, library, uid, nameOf } from '../core.js'
 import { div, el, input, btn, popup, close, context, notice } from './ui.js'
 export function picker(
   anchor,
@@ -7,6 +7,7 @@ export function picker(
   {
     title,
     selected,
+    alternate,
     pick,
     categories = [],
     create,
@@ -34,6 +35,7 @@ export function picker(
     height = 0
   const top = div(p, 'line')
   el(top, 'h3', 'grow', title)
+  if (alternate) btn(top, alternate[0], alternate[1], 'small')
   const toggle = btn(
     top,
     '',
@@ -78,7 +80,7 @@ export function picker(
       '＋ Создать',
       () => {
         close()
-        create(search.value, category)
+        create(search.value, category.startsWith('@') ? '' : category)
       },
       'primary',
     )
@@ -345,7 +347,10 @@ export function pickNode(store, anchor, options) {
   const { allowed = () => true } = options
   picker(anchor, nodes(store, allowed), {
     title: 'Библиотека узлов',
-    categories: store.values('categories'),
+    categories: [
+      ...store.values('categories'),
+      ...store.values('tags').map((t) => ({ id: '@' + t.id, name: nameOf(t), group: 'Теги' })),
+    ],
     addCategory: (name, group) => {
       const c = { name, group, id: uid() }
       store.transact('category.create', (tx) => tx.put('categories', c))

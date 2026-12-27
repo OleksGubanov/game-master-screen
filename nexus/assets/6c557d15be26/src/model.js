@@ -7,10 +7,20 @@ import {
   adjust,
   roleOf,
 } from './functions.js'
+import { checkComponent } from './definitions.js'
+import { checkTag, checkPack, checkGraph, refs, tagsBlock } from './classification.js'
 import { validateSheet } from './sheets.js'
 import { uid, slot, group, walk } from './spatial.js'
 export const now = () => new Date().toISOString()
-export const tables = ['categories', 'domains', 'nodes', 'templates']
+export const tables = [
+  'categories',
+  'domains',
+  'nodes',
+  'templates',
+  'definitions',
+  'tags',
+  'packs',
+]
 export const empty = () => ({
   version: 2,
   foundation: 26,
@@ -189,6 +199,7 @@ export function block(label, fields = [], kind = 'custom', axis = 'column') {
     id: uid(),
     label,
     kind,
+    defId: ['identification', 'tags', 'health', 'ability'].includes(kind) ? kind : uid(),
     ...(kind === 'custom' ? { role: uid() } : {}),
     fields,
     createdAt: time,
@@ -206,7 +217,7 @@ export function node(name, category, more = []) {
     ],
     'identification',
   )
-  const blocks = [identification, ...more],
+  const blocks = [identification, ...more, tagsBlock()],
     time = now()
   return {
     id: uid(),
@@ -214,7 +225,7 @@ export function node(name, category, more = []) {
     blocks,
     createdAt: time,
     updatedAt: time,
-    views: [view('Карточка', blocks)],
+    views: [view('Карточка', blocks.slice(0, -1))],
     secret: false,
   }
 }
@@ -294,6 +305,12 @@ function validateViews(obj, items, r) {
         )
         continue
       }
+      if (c.nested || c.dynamic || c.missing) {
+        if (c.nested || c.dynamic) ensure(obj.blocks, 'Нужен вид объекта')
+        if (c.missing) ensure(r.renderers.has(c.renderer), 'Нет визуализатора')
+        ensure(!c.target && (c.dynamic === true || validId(c.nested) || validId(c.missing?.key)))
+        continue
+      }
       const target = targets.get(c.target)
       ensure(
         target && themes.includes(c.theme) && compatible(r.renderers.get(c.renderer), target),
@@ -304,8 +321,12 @@ function validateViews(obj, items, r) {
   }
 }
 const time = (t) => str(t) && Number.isFinite(Date.parse(t))
-export function validate(table, x, s, r) {
+export function validate(table, x, s, r, sample = false) {
   ensure(validId(x.id))
+  if (table === 'tags') {
+    checkTag(x, s)
+    return validate('nodes', { ...x, category: Object.keys(s.categories)[0] }, s, r, true)
+  }
   if (table !== 'nodes') ensure(named(x.name), 'Укажите название')
   if (table === 'categories') {
     ensure(str(x.group))
@@ -316,6 +337,19 @@ export function validate(table, x, s, r) {
     ensure(x.values.every((v) => named(v.label)))
     return
   }
+  if (table === 'packs') return checkPack(x, s)
+  if (table === 'definitions') {
+    ensure(x.schema.defId === x.id && Number.isSafeInteger(x.version) && x.version > 0)
+    const fake = node('Пример', Object.keys(s.categories)[0])
+    fake.blocks = fake.blocks.filter(
+      (b) =>
+        !['tags'].includes(b.kind) &&
+        !(x.schema.kind === 'identification' && b.kind === 'identification'),
+    )
+    fake.blocks.push(x.schema)
+    fake.views = [view('Пример', fake.blocks)]
+    return validate('nodes', fake, s, r, true)
+  }
   if (table === 'templates') {
     ensure(
       ['node', 'block', 'visualization'].includes(x.kind) &&
@@ -324,6 +358,8 @@ export function validate(table, x, s, r) {
     )
     if (x.kind === 'visualization') {
       validateSheet(x, r)
+      refs(x.tags ?? [], s.tags)
+      checkInputs(x.layout, s)
       for (const d of x.schema) {
         if (x.level === 'block') validateField(d.definition, s, r)
         else {
@@ -331,8 +367,11 @@ export function validate(table, x, s, r) {
           if (d.definition.kind === 'identification') {
             fake.blocks = [d.definition]
             fake.views = [view('Пример', fake.blocks)]
-          } else fake.blocks.push(d.definition)
-          validate('nodes', fake, s, r)
+          } else {
+            fake.blocks.pop()
+            fake.blocks.push(d.definition)
+          }
+          validate('nodes', fake, s, r, true)
         }
       }
       return
@@ -343,6 +382,7 @@ export function validate(table, x, s, r) {
       x.kind === 'node' ? x.schema : node('Пример', Object.keys(s.categories)[0], [x.schema]),
       s,
       r,
+      x.kind === 'block',
     )
   }
   ensure(
@@ -359,6 +399,13 @@ export function validate(table, x, s, r) {
     'Нужен ровно один блок идентификации',
   )
   checkRoles(x)
+  if (s.cards) {
+    if (!sample)
+      ensure(x.blocks.filter((b) => b.kind === 'tags').length === 1, 'Нужен один блок тегов')
+    ensure(new Set(x.blocks.map((b) => b.defId)).size === x.blocks.length, 'Этот блок уже добавлен')
+    for (const b of x.blocks) if (!sample || b.defId !== 'identification') checkComponent(b, s)
+    for (const owner of [x, ...x.blocks]) for (const v of owner.views) checkInputs(v, s)
+  }
   const appearance = identity(x).appearance
   if (appearance)
     ensure(
@@ -407,7 +454,7 @@ export function validate(table, x, s, r) {
           ensure(
             t?.kind === 'visualization' &&
               t.level === (owner === x ? 'node' : 'block') &&
-              (owner === x || t.role === roleOf(owner)),
+              (owner === x || t.role === owner.defId),
             'Нет общего шаблона вида',
           )
         }
@@ -415,6 +462,19 @@ export function validate(table, x, s, r) {
   }
   unique([...ids, ...references(x)])
   validateViews(x, x.blocks, r)
+}
+function checkInputs(v, s) {
+  for (const i of walk(v.root)) {
+    if (i.arrange) ensure(['linear', 'tabs', 'grid'].includes(i.arrange))
+    if (i.ratio) ensure(['1 / 1', '3 / 4', '2 / 3', '16 / 9'].includes(i.ratio))
+    if (i.fit) ensure(['contain', 'cover', 'crop'].includes(i.fit))
+    if (i.absent) ensure(['hide', 'empty', 'space', 'offer'].includes(i.absent))
+    if (i.nested) ensure(s.templates[i.nested]?.level === 'node', 'Нет вложенного вида')
+    if (i.blockView) ensure(s.templates[i.blockView]?.level === 'block', 'Нет вида блока')
+    if (i.when || i.imageTag) refs([...new Set([i.when, i.imageTag].filter(Boolean))], s.tags)
+    if (i.weight !== undefined) ensure([1, 2, 3, 4].includes(i.weight))
+    if (i.children) ensure(!i.nested && !i.dynamic && !i.missing)
+  }
 }
 export function check(s, r = defaults()) {
   ensure(
@@ -424,7 +484,7 @@ export function check(s, r = defaults()) {
       (!s.start || (Array.isArray(s.start) && s.start.every(validId))),
     'Ожидается проект Nexus в формате 2',
   )
-  for (const t of tables) {
+  for (const t of s.cards ? tables : tables.slice(0, 4)) {
     ensure(s[t] && typeof s[t] === 'object' && !Array.isArray(s[t]))
     for (const [id, x] of Object.entries(s[t])) {
       ensure(id === x.id)
@@ -432,6 +492,7 @@ export function check(s, r = defaults()) {
     }
   }
   ensure(Object.keys(s.categories).length > 0)
+  if (s.cards) checkGraph(s)
   return s
 }
 // Clone ownership and presentation IDs. External node, asset and dictionary targets stay linked.
@@ -467,6 +528,11 @@ export function template(name, obj, r = defaults(), native = false) {
   if (!native) {
     for (const o of [schema, ...(schema.blocks ?? [])]) {
       if (o.records) o.records = []
+      if (o.images) {
+        o.images = []
+        delete o.active
+      }
+      if (o.kind === 'tags' && !schema.blocks) o.tags = []
       if (o.kind === 'identification') delete o.appearance
     }
     for (const b of schema.blocks ?? [schema])
@@ -500,12 +566,27 @@ export function instantiate(t, name, category) {
   return x
 }
 export function add(owner, obj, visual = owner.views[0]) {
-  if (owner.blocks) checkRoles({ blocks: [...owner.blocks, obj] })
+  if (owner.blocks) {
+    checkRoles({ blocks: [...owner.blocks, obj] })
+    ensure(!owner.blocks.some((b) => b.defId === obj.defId), 'Этот блок уже добавлен')
+  }
   if (owner.records) for (const row of owner.records) row.fields.push(fork(obj))
   ;(owner.blocks ?? owner.fields).push(obj)
-  visual.root.children.push(slot(obj.id))
+  if (
+    !visual.shared &&
+    !Array.from(walk(visual.root)).some((i) => i.missing?.key === (obj.defId ?? obj.key))
+  )
+    visual.root.children.push(slot(obj.id))
+  for (const v of owner.views)
+    for (const i of walk(v.root))
+      if (i.missing?.key === (obj.defId ?? obj.key)) {
+        i.target = obj.id
+        delete i.missing
+        delete i.input
+      }
 }
 export function remove(owner, obj) {
+  ensure(obj.kind !== 'tags', 'Теги обязательны')
   ensure(obj.kind !== 'identification', 'Блок идентификации обязателен')
   const key = owner.blocks ? 'blocks' : 'fields'
   if (owner.records)
@@ -513,5 +594,13 @@ export function remove(owner, obj) {
   owner[key] = owner[key].filter((c) => c.id !== obj.id)
   for (const v of owner.views)
     for (const c of walk(v.root))
-      if (c.children) c.children = c.children.filter((i) => i.target !== obj.id)
+      if (c.children)
+        c.children = c.children.filter((i) => {
+          if (i.target !== obj.id) return true
+          if (!v.shared) return false
+          i.missing = { key: obj.defId ?? obj.key, index: 0 }
+          delete i.target
+          delete i.view
+          return true
+        })
 }
