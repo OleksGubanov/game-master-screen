@@ -198,8 +198,13 @@ try {
   await settled()
   assert.deepEqual(await pixel(), background)
   await click('Показать · Мираэль', atlas)
+  const beforeReveal = await go(() => gmsTest.module.director.confirmed.rev)
   await click('Открыть и показать')
+  // The modal's close event commits the change on a later task. A still-idle
+  // director may be reporting the previous frame when the button returns.
+  await expect(button('Скрыть · Мираэль', atlas)).toBeVisible()
   await settled()
+  assert.ok((await go(() => gmsTest.module.director.confirmed.rev)) > beforeReveal)
   assert.notDeepEqual(await pixel(), background)
   await click('Скрыть · Мираэль', atlas)
   await settled()
