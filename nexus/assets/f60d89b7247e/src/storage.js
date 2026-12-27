@@ -1,5 +1,5 @@
-import { tables } from './model.mjs'
-import { seed, migrate } from './seed.mjs'
+import { tables } from './model.js'
+import { seed, migrate } from './seed.js'
 const done = (tx) =>
   new Promise((resolve, reject) => {
     tx.oncomplete = resolve

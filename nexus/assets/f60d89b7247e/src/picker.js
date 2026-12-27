@@ -1,5 +1,5 @@
-import { query, windowRange, normalize, nodes, library, uid } from '../core.mjs'
-import { div, el, input, btn, popup, close, context, notice } from './ui.mjs'
+import { query, windowRange, normalize, nodes, library, uid } from '../core.js'
+import { div, el, input, btn, popup, close, context, notice } from './ui.js'
 export function picker(
   anchor,
   source,

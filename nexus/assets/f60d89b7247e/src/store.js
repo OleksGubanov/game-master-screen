@@ -1,4 +1,4 @@
-import { uid } from './spatial.mjs'
+import { uid } from './spatial.js'
 import {
   ensure,
   validate,
@@ -9,7 +9,7 @@ import {
   references,
   changeHP,
   validId,
-} from './model.mjs'
+} from './model.js'
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 function freeze(x) {
   if (x && typeof x === 'object' && !Object.isFrozen(x)) {

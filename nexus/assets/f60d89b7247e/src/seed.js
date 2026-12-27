@@ -9,8 +9,8 @@ import {
   reference,
   byKey,
   identity,
-} from './model.mjs'
-import { uid, slot, group } from './spatial.mjs'
+} from './model.js'
+import { uid, slot, group } from './spatial.js'
 export function seed() {
   const s = empty()
   for (const [id, name, group] of [

@@ -1,4 +1,4 @@
-import { uid, slot, group, walk } from './spatial.mjs'
+import { uid, slot, group, walk } from './spatial.js'
 export const now = () => new Date().toISOString()
 export const tables = ['categories', 'domains', 'nodes', 'templates']
 export const empty = () => ({

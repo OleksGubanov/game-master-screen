@@ -1,6 +1,6 @@
-import { referenceHost, nameOf, byKey, identity, reference, uid, node } from '../core.mjs'
-import { el, div, btn, menu, context, notice } from './ui.mjs'
-import { pickNode } from './picker.mjs'
+import { referenceHost, nameOf, byKey, identity, reference, uid, node } from '../core.js'
+import { el, div, btn, menu, context, notice } from './ui.js'
+import { pickNode } from './picker.js'
 export const payload = 'application/x-nexus-node'
 export function resolve(d, id) {
   const staged = d.editing && d.draft.state.extra.find(([t, x]) => t === 'nodes' && x.id === id)

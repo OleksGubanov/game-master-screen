@@ -1,13 +1,13 @@
 /**
  * @typedef {{projectId:string,workspace:string,dock:string,kind:'node',
  * target:string,content:'editor'|'viewer'|'journal',view?:string}} DockContext
- * @typedef {{store:import('./store.mjs').Store,id:string,target:string,
+ * @typedef {{store:import('./store.js').Store,id:string,target:string,
  * content:string,view?:string,allowed:(node:object)=>boolean,
  * open:(id:string,view:string|undefined,content:string)=>void,
- * draft?:import('./draft.mjs').Draft}} LogicalDock
+ * draft?:import('./draft.js').Draft}} LogicalDock
  */
-import { capture, restore } from './library.mjs'
-import { ensure } from './model.mjs'
+import { capture, restore } from './library.js'
+import { ensure } from './model.js'
 
 /** The host holds each dock. Context envelopes never contain drafts or node values.
  * @param {LogicalDock} dock */

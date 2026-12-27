@@ -793,3 +793,16 @@ progress::-webkit-progress-value {
     justify-content: space-between;
   }
 }
+.guide {
+  display: grid;
+  width: min(440px, 100vw - 16px);
+  gap: 6px;
+  padding: 18px;
+}
+.guide strong {
+  margin-top: 6px;
+  color: var(--accent);
+}
+.guide button {
+  justify-self: end;
+}

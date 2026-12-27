@@ -25,11 +25,11 @@ import {
   changeHP,
   ensure,
   nameOf,
-} from '../core.mjs'
-import { el, div, input, btn, select, ask, form, menu, context, theme, themes, notice } from './ui.mjs'
-import { pickItem } from './picker.mjs'
-import { linkAt, chip, richText, dropTarget } from './references.mjs'
-import { bindHandle } from './gesture.mjs'
+} from '../core.js'
+import { el, div, input, btn, select, ask, form, menu, context, theme, themes, notice } from './ui.js'
+import { pickItem } from './picker.js'
+import { linkAt, chip, richText, dropTarget } from './references.js'
+import { bindHandle } from './gesture.js'
 const entries = (map) => Array.from(map, ([id, x]) => [id, x.label])
 const locate = (owner, id) => (owner.blocks ?? owner.fields).find((x) => x.id === id)
 const named = (v) => {

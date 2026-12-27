@@ -1,5 +1,5 @@
-import { plan, zone } from './spatial.mjs'
-import { div, notice } from './ui.mjs'
+import { plan, zone } from './spatial.js'
+import { div, notice } from './ui.js'
 const labels = { left: 'Слева', right: 'Справа', top: 'Сверху', bottom: 'Снизу', inside: 'В группу' }
 export function bindHandle(handle, canvas, view, item, commit) {
   handle.onpointerdown = (e) => {

@@ -1,5 +1,5 @@
-import { ensure } from './model.mjs'
-import { replay } from './store.mjs'
+import { ensure } from './model.js'
+import { replay } from './store.js'
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 export class Draft {
   past = []

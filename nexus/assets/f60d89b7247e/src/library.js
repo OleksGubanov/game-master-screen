@@ -1,4 +1,4 @@
-import { nameOf, byKey, identity, ensure } from './model.mjs'
+import { nameOf, byKey, identity, ensure } from './model.js'
 export const normalize = (text) => text.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
 export function library({ kind, projectId, items, allowed = () => true, describe = (x) => x }) {
   return {
