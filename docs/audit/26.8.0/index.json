@@ -1,0 +1,4996 @@
+[
+  {
+    "group": "host-1",
+    "label": "Игровая сессия · 3 из 3 доков",
+    "scenario": "Игровая сессия ▾",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "index": 1,
+    "sheet": "sheets/host-1.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/001.png"
+  },
+  {
+    "group": "host-1",
+    "label": "Игровая сессия · 3 из 3 доков",
+    "scenario": "Игровая сессия ▾",
+    "viewport": [
+      1366,
+      768
+    ],
+    "size": [
+      1366,
+      768
+    ],
+    "index": 2,
+    "sheet": "sheets/host-1.webp",
+    "origin": [
+      20,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/002.png"
+  },
+  {
+    "group": "host-1",
+    "label": "Игровая сессия · 3 из 3 доков",
+    "scenario": "Игровая сессия ▾",
+    "viewport": [
+      1024,
+      768
+    ],
+    "size": [
+      1024,
+      768
+    ],
+    "index": 3,
+    "sheet": "sheets/host-1.webp",
+    "origin": [
+      1402,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/003.png"
+  },
+  {
+    "group": "host-1",
+    "label": "Игровая сессия · 3 из 3 доков",
+    "scenario": "Игровая сессия ▾",
+    "viewport": [
+      768,
+      1024
+    ],
+    "size": [
+      768,
+      1024
+    ],
+    "index": 4,
+    "sheet": "sheets/host-1.webp",
+    "origin": [
+      20,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/004.png"
+  },
+  {
+    "group": "host-1",
+    "label": "Игровая сессия · 1 из 3 доков",
+    "scenario": "Игровая сессия ▾",
+    "viewport": [
+      390,
+      844
+    ],
+    "size": [
+      390,
+      844
+    ],
+    "index": 5,
+    "sheet": "sheets/host-1.webp",
+    "origin": [
+      804,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/005.png"
+  },
+  {
+    "group": "host-2",
+    "label": "Подготовка объектов · 2 из 2 доков",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "index": 1,
+    "sheet": "sheets/host-2.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/006.png"
+  },
+  {
+    "group": "host-2",
+    "label": "Подготовка объектов · 2 из 2 доков",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1366,
+      768
+    ],
+    "size": [
+      1366,
+      768
+    ],
+    "index": 2,
+    "sheet": "sheets/host-2.webp",
+    "origin": [
+      20,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/007.png"
+  },
+  {
+    "group": "host-2",
+    "label": "Подготовка объектов · 2 из 2 доков",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1024,
+      768
+    ],
+    "size": [
+      1024,
+      768
+    ],
+    "index": 3,
+    "sheet": "sheets/host-2.webp",
+    "origin": [
+      1402,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/008.png"
+  },
+  {
+    "group": "host-2",
+    "label": "Подготовка объектов · 2 из 2 доков",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      768,
+      1024
+    ],
+    "size": [
+      768,
+      1024
+    ],
+    "index": 4,
+    "sheet": "sheets/host-2.webp",
+    "origin": [
+      20,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/009.png"
+  },
+  {
+    "group": "host-2",
+    "label": "Подготовка объектов · 1 из 2 доков",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      390,
+      844
+    ],
+    "size": [
+      390,
+      844
+    ],
+    "index": 5,
+    "sheet": "sheets/host-2.webp",
+    "origin": [
+      804,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/010.png"
+  },
+  {
+    "group": "host-3",
+    "label": "Конструирование визуализаций · 3 из 3 доков",
+    "scenario": "Конструирование визуализаций ▾",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "index": 1,
+    "sheet": "sheets/host-3.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/011.png"
+  },
+  {
+    "group": "host-3",
+    "label": "Конструирование визуализаций · 3 из 3 доков",
+    "scenario": "Конструирование визуализаций ▾",
+    "viewport": [
+      1366,
+      768
+    ],
+    "size": [
+      1366,
+      768
+    ],
+    "index": 2,
+    "sheet": "sheets/host-3.webp",
+    "origin": [
+      20,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/012.png"
+  },
+  {
+    "group": "host-3",
+    "label": "Конструирование визуализаций · 3 из 3 доков",
+    "scenario": "Конструирование визуализаций ▾",
+    "viewport": [
+      1024,
+      768
+    ],
+    "size": [
+      1024,
+      768
+    ],
+    "index": 3,
+    "sheet": "sheets/host-3.webp",
+    "origin": [
+      1402,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/013.png"
+  },
+  {
+    "group": "host-3",
+    "label": "Конструирование визуализаций · 3 из 3 доков",
+    "scenario": "Конструирование визуализаций ▾",
+    "viewport": [
+      768,
+      1024
+    ],
+    "size": [
+      768,
+      1024
+    ],
+    "index": 4,
+    "sheet": "sheets/host-3.webp",
+    "origin": [
+      20,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/014.png"
+  },
+  {
+    "group": "host-3",
+    "label": "Конструирование визуализаций · 1 из 3 доков",
+    "scenario": "Конструирование визуализаций ▾",
+    "viewport": [
+      390,
+      844
+    ],
+    "size": [
+      390,
+      844
+    ],
+    "index": 5,
+    "sheet": "sheets/host-3.webp",
+    "origin": [
+      804,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/015.png"
+  },
+  {
+    "group": "host-4",
+    "label": "Экспорт · 3 из 3 доков",
+    "scenario": "Экспорт ▾",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "index": 1,
+    "sheet": "sheets/host-4.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/016.png"
+  },
+  {
+    "group": "host-4",
+    "label": "Экспорт · 3 из 3 доков",
+    "scenario": "Экспорт ▾",
+    "viewport": [
+      1366,
+      768
+    ],
+    "size": [
+      1366,
+      768
+    ],
+    "index": 2,
+    "sheet": "sheets/host-4.webp",
+    "origin": [
+      20,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/017.png"
+  },
+  {
+    "group": "host-4",
+    "label": "Экспорт · 3 из 3 доков",
+    "scenario": "Экспорт ▾",
+    "viewport": [
+      1024,
+      768
+    ],
+    "size": [
+      1024,
+      768
+    ],
+    "index": 3,
+    "sheet": "sheets/host-4.webp",
+    "origin": [
+      1402,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/018.png"
+  },
+  {
+    "group": "host-4",
+    "label": "Экспорт · 3 из 3 доков",
+    "scenario": "Экспорт ▾",
+    "viewport": [
+      768,
+      1024
+    ],
+    "size": [
+      768,
+      1024
+    ],
+    "index": 4,
+    "sheet": "sheets/host-4.webp",
+    "origin": [
+      20,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/019.png"
+  },
+  {
+    "group": "host-4",
+    "label": "Экспорт · 1 из 3 доков",
+    "scenario": "Экспорт ▾",
+    "viewport": [
+      390,
+      844
+    ],
+    "size": [
+      390,
+      844
+    ],
+    "index": 5,
+    "sheet": "sheets/host-4.webp",
+    "origin": [
+      804,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/020.png"
+  },
+  {
+    "group": "host-5",
+    "label": "Классификация · 3 из 3 доков",
+    "scenario": "Классификация ▾",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "index": 1,
+    "sheet": "sheets/host-5.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/021.png"
+  },
+  {
+    "group": "host-5",
+    "label": "Классификация · 3 из 3 доков",
+    "scenario": "Классификация ▾",
+    "viewport": [
+      1366,
+      768
+    ],
+    "size": [
+      1366,
+      768
+    ],
+    "index": 2,
+    "sheet": "sheets/host-5.webp",
+    "origin": [
+      20,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/022.png"
+  },
+  {
+    "group": "host-5",
+    "label": "Классификация · 3 из 3 доков",
+    "scenario": "Классификация ▾",
+    "viewport": [
+      1024,
+      768
+    ],
+    "size": [
+      1024,
+      768
+    ],
+    "index": 3,
+    "sheet": "sheets/host-5.webp",
+    "origin": [
+      1402,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/023.png"
+  },
+  {
+    "group": "host-5",
+    "label": "Классификация · 3 из 3 доков",
+    "scenario": "Классификация ▾",
+    "viewport": [
+      768,
+      1024
+    ],
+    "size": [
+      768,
+      1024
+    ],
+    "index": 4,
+    "sheet": "sheets/host-5.webp",
+    "origin": [
+      20,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/024.png"
+  },
+  {
+    "group": "host-5",
+    "label": "Классификация · 1 из 3 доков",
+    "scenario": "Классификация ▾",
+    "viewport": [
+      390,
+      844
+    ],
+    "size": [
+      390,
+      844
+    ],
+    "index": 5,
+    "sheet": "sheets/host-5.webp",
+    "origin": [
+      804,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/025.png"
+  },
+  {
+    "group": "host-6",
+    "label": "Работа с изображениями · 2 из 2 доков",
+    "scenario": "Работа с изображениями ▾",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "index": 1,
+    "sheet": "sheets/host-6.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/026.png"
+  },
+  {
+    "group": "host-6",
+    "label": "Работа с изображениями · 2 из 2 доков",
+    "scenario": "Работа с изображениями ▾",
+    "viewport": [
+      1366,
+      768
+    ],
+    "size": [
+      1366,
+      768
+    ],
+    "index": 2,
+    "sheet": "sheets/host-6.webp",
+    "origin": [
+      20,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/027.png"
+  },
+  {
+    "group": "host-6",
+    "label": "Работа с изображениями · 2 из 2 доков",
+    "scenario": "Работа с изображениями ▾",
+    "viewport": [
+      1024,
+      768
+    ],
+    "size": [
+      1024,
+      768
+    ],
+    "index": 3,
+    "sheet": "sheets/host-6.webp",
+    "origin": [
+      1402,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/028.png"
+  },
+  {
+    "group": "host-6",
+    "label": "Работа с изображениями · 2 из 2 доков",
+    "scenario": "Работа с изображениями ▾",
+    "viewport": [
+      768,
+      1024
+    ],
+    "size": [
+      768,
+      1024
+    ],
+    "index": 4,
+    "sheet": "sheets/host-6.webp",
+    "origin": [
+      20,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/029.png"
+  },
+  {
+    "group": "host-6",
+    "label": "Работа с изображениями · 1 из 2 доков",
+    "scenario": "Работа с изображениями ▾",
+    "viewport": [
+      390,
+      844
+    ],
+    "size": [
+      390,
+      844
+    ],
+    "index": 5,
+    "sheet": "sheets/host-6.webp",
+    "origin": [
+      804,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/030.png"
+  },
+  {
+    "group": "host-7",
+    "label": "Контракты интеграции · 3 из 3 доков",
+    "scenario": "Контракты интеграции ▾",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "index": 1,
+    "sheet": "sheets/host-7.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/031.png"
+  },
+  {
+    "group": "host-7",
+    "label": "Контракты интеграции · 3 из 3 доков",
+    "scenario": "Контракты интеграции ▾",
+    "viewport": [
+      1366,
+      768
+    ],
+    "size": [
+      1366,
+      768
+    ],
+    "index": 2,
+    "sheet": "sheets/host-7.webp",
+    "origin": [
+      20,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/032.png"
+  },
+  {
+    "group": "host-7",
+    "label": "Контракты интеграции · 3 из 3 доков",
+    "scenario": "Контракты интеграции ▾",
+    "viewport": [
+      1024,
+      768
+    ],
+    "size": [
+      1024,
+      768
+    ],
+    "index": 3,
+    "sheet": "sheets/host-7.webp",
+    "origin": [
+      1402,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/033.png"
+  },
+  {
+    "group": "host-7",
+    "label": "Контракты интеграции · 3 из 3 доков",
+    "scenario": "Контракты интеграции ▾",
+    "viewport": [
+      768,
+      1024
+    ],
+    "size": [
+      768,
+      1024
+    ],
+    "index": 4,
+    "sheet": "sheets/host-7.webp",
+    "origin": [
+      20,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/034.png"
+  },
+  {
+    "group": "host-7",
+    "label": "Контракты интеграции · 1 из 3 доков",
+    "scenario": "Контракты интеграции ▾",
+    "viewport": [
+      390,
+      844
+    ],
+    "size": [
+      390,
+      844
+    ],
+    "index": 5,
+    "sheet": "sheets/host-7.webp",
+    "origin": [
+      804,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/035.png"
+  },
+  {
+    "group": "host-8",
+    "label": "Свободная песочница · 1 из 1 доков",
+    "scenario": "Свободная песочница ▾",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "index": 1,
+    "sheet": "sheets/host-8.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/036.png"
+  },
+  {
+    "group": "host-8",
+    "label": "Свободная песочница · 1 из 1 доков",
+    "scenario": "Свободная песочница ▾",
+    "viewport": [
+      1366,
+      768
+    ],
+    "size": [
+      1366,
+      768
+    ],
+    "index": 2,
+    "sheet": "sheets/host-8.webp",
+    "origin": [
+      20,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/037.png"
+  },
+  {
+    "group": "host-8",
+    "label": "Свободная песочница · 1 из 1 доков",
+    "scenario": "Свободная песочница ▾",
+    "viewport": [
+      1024,
+      768
+    ],
+    "size": [
+      1024,
+      768
+    ],
+    "index": 3,
+    "sheet": "sheets/host-8.webp",
+    "origin": [
+      1402,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/038.png"
+  },
+  {
+    "group": "host-8",
+    "label": "Свободная песочница · 1 из 1 доков",
+    "scenario": "Свободная песочница ▾",
+    "viewport": [
+      768,
+      1024
+    ],
+    "size": [
+      768,
+      1024
+    ],
+    "index": 4,
+    "sheet": "sheets/host-8.webp",
+    "origin": [
+      20,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/039.png"
+  },
+  {
+    "group": "host-8",
+    "label": "Свободная песочница · 1 из 1 доков",
+    "scenario": "Свободная песочница ▾",
+    "viewport": [
+      390,
+      844
+    ],
+    "size": [
+      390,
+      844
+    ],
+    "index": 5,
+    "sheet": "sheets/host-8.webp",
+    "origin": [
+      804,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/040.png"
+  },
+  {
+    "group": "host-9",
+    "label": "Один встроенный док · 1 из 1 доков",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "index": 1,
+    "sheet": "sheets/host-9.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/041.png"
+  },
+  {
+    "group": "host-9",
+    "label": "Один встроенный док · 1 из 1 доков",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1366,
+      768
+    ],
+    "size": [
+      1366,
+      768
+    ],
+    "index": 2,
+    "sheet": "sheets/host-9.webp",
+    "origin": [
+      20,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/042.png"
+  },
+  {
+    "group": "host-9",
+    "label": "Один встроенный док · 1 из 1 доков",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1024,
+      768
+    ],
+    "size": [
+      1024,
+      768
+    ],
+    "index": 3,
+    "sheet": "sheets/host-9.webp",
+    "origin": [
+      1402,
+      1230
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/043.png"
+  },
+  {
+    "group": "host-9",
+    "label": "Один встроенный док · 1 из 1 доков",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      768,
+      1024
+    ],
+    "size": [
+      768,
+      1024
+    ],
+    "index": 4,
+    "sheet": "sheets/host-9.webp",
+    "origin": [
+      20,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/044.png"
+  },
+  {
+    "group": "host-9",
+    "label": "Один встроенный док · 1 из 1 доков",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      390,
+      844
+    ],
+    "size": [
+      390,
+      844
+    ],
+    "index": 5,
+    "sheet": "sheets/host-9.webp",
+    "origin": [
+      804,
+      2070
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/045.png"
+  },
+  {
+    "group": "dock-viewer",
+    "label": "Карточка · 180 × 200",
+    "scenario": "Карточка",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-viewer.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/046.png"
+  },
+  {
+    "group": "dock-viewer",
+    "label": "Карточка · 240 × 600",
+    "scenario": "Карточка",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-viewer.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/047.png"
+  },
+  {
+    "group": "dock-viewer",
+    "label": "Карточка · 310 × 780",
+    "scenario": "Карточка",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-viewer.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/048.png"
+  },
+  {
+    "group": "dock-viewer",
+    "label": "Карточка · 400 × 500",
+    "scenario": "Карточка",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-viewer.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/049.png"
+  },
+  {
+    "group": "dock-viewer",
+    "label": "Карточка · 525 × 240",
+    "scenario": "Карточка",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-viewer.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/050.png"
+  },
+  {
+    "group": "dock-viewer",
+    "label": "Карточка · 960 × 780",
+    "scenario": "Карточка",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-viewer.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/051.png"
+  },
+  {
+    "group": "dock-editor",
+    "label": "Данные · 180 × 200",
+    "scenario": "Данные",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-editor.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/052.png"
+  },
+  {
+    "group": "dock-editor",
+    "label": "Данные · 240 × 600",
+    "scenario": "Данные",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-editor.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/053.png"
+  },
+  {
+    "group": "dock-editor",
+    "label": "Данные · 310 × 780",
+    "scenario": "Данные",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-editor.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/054.png"
+  },
+  {
+    "group": "dock-editor",
+    "label": "Данные · 400 × 500",
+    "scenario": "Данные",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-editor.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/055.png"
+  },
+  {
+    "group": "dock-editor",
+    "label": "Данные · 525 × 240",
+    "scenario": "Данные",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-editor.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/056.png"
+  },
+  {
+    "group": "dock-editor",
+    "label": "Данные · 960 × 780",
+    "scenario": "Данные",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-editor.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/057.png"
+  },
+  {
+    "group": "dock-design",
+    "label": "Конструктор · 180 × 200",
+    "scenario": "Конструктор",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-design.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/058.png"
+  },
+  {
+    "group": "dock-design",
+    "label": "Конструктор · 240 × 600",
+    "scenario": "Конструктор",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-design.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/059.png"
+  },
+  {
+    "group": "dock-design",
+    "label": "Конструктор · 310 × 780",
+    "scenario": "Конструктор",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-design.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/060.png"
+  },
+  {
+    "group": "dock-design",
+    "label": "Конструктор · 400 × 500",
+    "scenario": "Конструктор",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-design.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/061.png"
+  },
+  {
+    "group": "dock-design",
+    "label": "Конструктор · 525 × 240",
+    "scenario": "Конструктор",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-design.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/062.png"
+  },
+  {
+    "group": "dock-design",
+    "label": "Конструктор · 960 × 780",
+    "scenario": "Конструктор",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-design.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/063.png"
+  },
+  {
+    "group": "dock-exporter",
+    "label": "Экспортёр · 180 × 200",
+    "scenario": "Экспортёр",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-exporter.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/064.png"
+  },
+  {
+    "group": "dock-exporter",
+    "label": "Экспортёр · 240 × 600",
+    "scenario": "Экспортёр",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-exporter.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/065.png"
+  },
+  {
+    "group": "dock-exporter",
+    "label": "Экспортёр · 310 × 780",
+    "scenario": "Экспортёр",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-exporter.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/066.png"
+  },
+  {
+    "group": "dock-exporter",
+    "label": "Экспортёр · 400 × 500",
+    "scenario": "Экспортёр",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-exporter.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/067.png"
+  },
+  {
+    "group": "dock-exporter",
+    "label": "Экспортёр · 525 × 240",
+    "scenario": "Экспортёр",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-exporter.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/068.png"
+  },
+  {
+    "group": "dock-exporter",
+    "label": "Экспортёр · 960 × 780",
+    "scenario": "Экспортёр",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-exporter.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/069.png"
+  },
+  {
+    "group": "dock-journal",
+    "label": "Журнал · 180 × 200",
+    "scenario": "Журнал",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-journal.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/070.png"
+  },
+  {
+    "group": "dock-journal",
+    "label": "Журнал · 240 × 600",
+    "scenario": "Журнал",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-journal.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/071.png"
+  },
+  {
+    "group": "dock-journal",
+    "label": "Журнал · 310 × 780",
+    "scenario": "Журнал",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-journal.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/072.png"
+  },
+  {
+    "group": "dock-journal",
+    "label": "Журнал · 400 × 500",
+    "scenario": "Журнал",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-journal.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/073.png"
+  },
+  {
+    "group": "dock-journal",
+    "label": "Журнал · 525 × 240",
+    "scenario": "Журнал",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-journal.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/074.png"
+  },
+  {
+    "group": "dock-journal",
+    "label": "Журнал · 960 × 780",
+    "scenario": "Журнал",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-journal.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/075.png"
+  },
+  {
+    "group": "dock-views",
+    "label": "Виды · 180 × 200",
+    "scenario": "Виды",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-views.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/076.png"
+  },
+  {
+    "group": "dock-views",
+    "label": "Виды · 240 × 600",
+    "scenario": "Виды",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-views.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/077.png"
+  },
+  {
+    "group": "dock-views",
+    "label": "Виды · 310 × 780",
+    "scenario": "Виды",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-views.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/078.png"
+  },
+  {
+    "group": "dock-views",
+    "label": "Виды · 400 × 500",
+    "scenario": "Виды",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-views.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/079.png"
+  },
+  {
+    "group": "dock-views",
+    "label": "Виды · 525 × 240",
+    "scenario": "Виды",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-views.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/080.png"
+  },
+  {
+    "group": "dock-views",
+    "label": "Виды · 960 × 780",
+    "scenario": "Виды",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-views.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/081.png"
+  },
+  {
+    "group": "dock-templates",
+    "label": "Шаблоны объектов · 180 × 200",
+    "scenario": "Шаблоны объектов",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-templates.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/082.png"
+  },
+  {
+    "group": "dock-templates",
+    "label": "Шаблоны объектов · 240 × 600",
+    "scenario": "Шаблоны объектов",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-templates.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/083.png"
+  },
+  {
+    "group": "dock-templates",
+    "label": "Шаблоны объектов · 310 × 780",
+    "scenario": "Шаблоны объектов",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-templates.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/084.png"
+  },
+  {
+    "group": "dock-templates",
+    "label": "Шаблоны объектов · 400 × 500",
+    "scenario": "Шаблоны объектов",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-templates.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/085.png"
+  },
+  {
+    "group": "dock-templates",
+    "label": "Шаблоны объектов · 525 × 240",
+    "scenario": "Шаблоны объектов",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-templates.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/086.png"
+  },
+  {
+    "group": "dock-templates",
+    "label": "Шаблоны объектов · 960 × 780",
+    "scenario": "Шаблоны объектов",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-templates.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/087.png"
+  },
+  {
+    "group": "dock-definitions",
+    "label": "Определения · 180 × 200",
+    "scenario": "Определения",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-definitions.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/088.png"
+  },
+  {
+    "group": "dock-definitions",
+    "label": "Определения · 240 × 600",
+    "scenario": "Определения",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-definitions.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/089.png"
+  },
+  {
+    "group": "dock-definitions",
+    "label": "Определения · 310 × 780",
+    "scenario": "Определения",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-definitions.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/090.png"
+  },
+  {
+    "group": "dock-definitions",
+    "label": "Определения · 400 × 500",
+    "scenario": "Определения",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-definitions.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/091.png"
+  },
+  {
+    "group": "dock-definitions",
+    "label": "Определения · 525 × 240",
+    "scenario": "Определения",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-definitions.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/092.png"
+  },
+  {
+    "group": "dock-definitions",
+    "label": "Определения · 960 × 780",
+    "scenario": "Определения",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-definitions.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/093.png"
+  },
+  {
+    "group": "dock-presets",
+    "label": "Пресеты · 180 × 200",
+    "scenario": "Пресеты",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-presets.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/094.png"
+  },
+  {
+    "group": "dock-presets",
+    "label": "Пресеты · 240 × 600",
+    "scenario": "Пресеты",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-presets.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/095.png"
+  },
+  {
+    "group": "dock-presets",
+    "label": "Пресеты · 310 × 780",
+    "scenario": "Пресеты",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-presets.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/096.png"
+  },
+  {
+    "group": "dock-presets",
+    "label": "Пресеты · 400 × 500",
+    "scenario": "Пресеты",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-presets.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/097.png"
+  },
+  {
+    "group": "dock-presets",
+    "label": "Пресеты · 525 × 240",
+    "scenario": "Пресеты",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-presets.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/098.png"
+  },
+  {
+    "group": "dock-presets",
+    "label": "Пресеты · 960 × 780",
+    "scenario": "Пресеты",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-presets.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/099.png"
+  },
+  {
+    "group": "dock-graph",
+    "label": "Граф · 180 × 200",
+    "scenario": "Граф",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-graph.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/100.png"
+  },
+  {
+    "group": "dock-graph",
+    "label": "Граф · 240 × 600",
+    "scenario": "Граф",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-graph.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/101.png"
+  },
+  {
+    "group": "dock-graph",
+    "label": "Граф · 310 × 780",
+    "scenario": "Граф",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-graph.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/102.png"
+  },
+  {
+    "group": "dock-graph",
+    "label": "Граф · 400 × 500",
+    "scenario": "Граф",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-graph.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/103.png"
+  },
+  {
+    "group": "dock-graph",
+    "label": "Граф · 525 × 240",
+    "scenario": "Граф",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-graph.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/104.png"
+  },
+  {
+    "group": "dock-graph",
+    "label": "Граф · 960 × 780",
+    "scenario": "Граф",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-graph.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/105.png"
+  },
+  {
+    "group": "dock-tree",
+    "label": "Дерево · 180 × 200",
+    "scenario": "Дерево",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-tree.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/106.png"
+  },
+  {
+    "group": "dock-tree",
+    "label": "Дерево · 240 × 600",
+    "scenario": "Дерево",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-tree.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/107.png"
+  },
+  {
+    "group": "dock-tree",
+    "label": "Дерево · 310 × 780",
+    "scenario": "Дерево",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-tree.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/108.png"
+  },
+  {
+    "group": "dock-tree",
+    "label": "Дерево · 400 × 500",
+    "scenario": "Дерево",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-tree.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/109.png"
+  },
+  {
+    "group": "dock-tree",
+    "label": "Дерево · 525 × 240",
+    "scenario": "Дерево",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-tree.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/110.png"
+  },
+  {
+    "group": "dock-tree",
+    "label": "Дерево · 960 × 780",
+    "scenario": "Дерево",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-tree.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/111.png"
+  },
+  {
+    "group": "dock-list",
+    "label": "Список · 180 × 200",
+    "scenario": "Список",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-list.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/112.png"
+  },
+  {
+    "group": "dock-list",
+    "label": "Список · 240 × 600",
+    "scenario": "Список",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-list.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/113.png"
+  },
+  {
+    "group": "dock-list",
+    "label": "Список · 310 × 780",
+    "scenario": "Список",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-list.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/114.png"
+  },
+  {
+    "group": "dock-list",
+    "label": "Список · 400 × 500",
+    "scenario": "Список",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-list.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/115.png"
+  },
+  {
+    "group": "dock-list",
+    "label": "Список · 525 × 240",
+    "scenario": "Список",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-list.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/116.png"
+  },
+  {
+    "group": "dock-list",
+    "label": "Список · 960 × 780",
+    "scenario": "Список",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-list.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/117.png"
+  },
+  {
+    "group": "dock-packs",
+    "label": "Наборы · 180 × 200",
+    "scenario": "Наборы",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      180,
+      200
+    ],
+    "index": 1,
+    "sheet": "sheets/dock-packs.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/118.png"
+  },
+  {
+    "group": "dock-packs",
+    "label": "Наборы · 240 × 600",
+    "scenario": "Наборы",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      240,
+      600
+    ],
+    "index": 2,
+    "sheet": "sheets/dock-packs.webp",
+    "origin": [
+      344,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/119.png"
+  },
+  {
+    "group": "dock-packs",
+    "label": "Наборы · 310 × 780",
+    "scenario": "Наборы",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/dock-packs.webp",
+    "origin": [
+      668,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/120.png"
+  },
+  {
+    "group": "dock-packs",
+    "label": "Наборы · 400 × 500",
+    "scenario": "Наборы",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      400,
+      500
+    ],
+    "index": 4,
+    "sheet": "sheets/dock-packs.webp",
+    "origin": [
+      994,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/121.png"
+  },
+  {
+    "group": "dock-packs",
+    "label": "Наборы · 525 × 240",
+    "scenario": "Наборы",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      525,
+      240
+    ],
+    "index": 5,
+    "sheet": "sheets/dock-packs.webp",
+    "origin": [
+      1410,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/122.png"
+  },
+  {
+    "group": "dock-packs",
+    "label": "Наборы · 960 × 780",
+    "scenario": "Наборы",
+    "viewport": [
+      1366,
+      920
+    ],
+    "size": [
+      960,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/dock-packs.webp",
+    "origin": [
+      1951,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "matrix/123.png"
+  },
+  {
+    "group": "card",
+    "label": "Интерактивная карточка",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/card.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/001.png"
+  },
+  {
+    "group": "card",
+    "label": "Чтение без редактирования",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/card.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/002.png"
+  },
+  {
+    "group": "card",
+    "label": "Локальный масштаб",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/card.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/003.png"
+  },
+  {
+    "group": "card",
+    "label": "Изменён ресурс",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 4,
+    "sheet": "sheets/card.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/013.png"
+  },
+  {
+    "group": "pick",
+    "label": "Источники",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/pick.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/004.png"
+  },
+  {
+    "group": "pick",
+    "label": "Нет совпадений",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/pick.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/005.png"
+  },
+  {
+    "group": "pick",
+    "label": "Рекомендованные виды",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/pick.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/006.png"
+  },
+  {
+    "group": "pick",
+    "label": "Поиск по всем видам",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 4,
+    "sheet": "sheets/pick.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/007.png"
+  },
+  {
+    "group": "inline",
+    "label": "Встроенное изменение имени",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/inline.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/008.png"
+  },
+  {
+    "group": "inline",
+    "label": "Запись события в коллекции",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/inline.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/009.png"
+  },
+  {
+    "group": "inline",
+    "label": "Локальный черновик события",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/inline.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/010.png"
+  },
+  {
+    "group": "inline",
+    "label": "Точное значение счётчика",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 4,
+    "sheet": "sheets/inline.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/012.png"
+  },
+  {
+    "group": "journal",
+    "label": "Пустой журнал",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/journal.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/011.png"
+  },
+  {
+    "group": "journal",
+    "label": "Изменение здоровья",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/journal.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/014.png"
+  },
+  {
+    "group": "journal",
+    "label": "Фильтр без совпадений",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/journal.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/015.png"
+  },
+  {
+    "group": "extend",
+    "label": "Что ещё есть у объекта",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/extend.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/016.png"
+  },
+  {
+    "group": "extend",
+    "label": "Меню блока",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/extend.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/017.png"
+  },
+  {
+    "group": "extend",
+    "label": "Определение и тип поля",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/extend.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/018.png"
+  },
+  {
+    "group": "extend",
+    "label": "Отдельное подтверждение добавления",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 4,
+    "sheet": "sheets/extend.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/019.png"
+  },
+  {
+    "group": "extend",
+    "label": "Черновик объекта",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 5,
+    "sheet": "sheets/extend.webp",
+    "origin": [
+      1324,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/020.png"
+  },
+  {
+    "group": "extend",
+    "label": "Сохранённый блок вне вида",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 6,
+    "sheet": "sheets/extend.webp",
+    "origin": [
+      1650,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/024.png"
+  },
+  {
+    "group": "extend",
+    "label": "Рассудок в карточке",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 7,
+    "sheet": "sheets/extend.webp",
+    "origin": [
+      1976,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/029.png"
+  },
+  {
+    "group": "definitions",
+    "label": "Поиск определения по имени",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/definitions.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/021.png"
+  },
+  {
+    "group": "definitions",
+    "label": "Потребители и независимая копия",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/definitions.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/022.png"
+  },
+  {
+    "group": "definitions",
+    "label": "До сохранения объекта",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/definitions.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/023.png"
+  },
+  {
+    "group": "design",
+    "label": "Структура изменённого вида",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/design.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/025.png"
+  },
+  {
+    "group": "design",
+    "label": "Общий вид и отделение",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/design.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/026.png"
+  },
+  {
+    "group": "design",
+    "label": "Контекст элемента",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/design.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/027.png"
+  },
+  {
+    "group": "design",
+    "label": "Просмотр на другом объекте",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 4,
+    "sheet": "sheets/design.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/028.png"
+  },
+  {
+    "group": "templates",
+    "label": "Шаблон из объекта",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/templates.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/030.png"
+  },
+  {
+    "group": "templates",
+    "label": "Состав нового объекта",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/templates.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/031.png"
+  },
+  {
+    "group": "templates",
+    "label": "Создание по шаблону",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/templates.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/032.png"
+  },
+  {
+    "group": "templates",
+    "label": "Независимое значение",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 4,
+    "sheet": "sheets/templates.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/033.png"
+  },
+  {
+    "group": "views",
+    "label": "Выбор общего вида",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/views.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/034.png"
+  },
+  {
+    "group": "views",
+    "label": "Копия вида",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/views.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/035.png"
+  },
+  {
+    "group": "views",
+    "label": "Проверка зависимостей",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/views.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/036.png"
+  },
+  {
+    "group": "data-tools",
+    "label": "Контекст именованного блока",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/data-tools.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/037.png"
+  },
+  {
+    "group": "data-tools",
+    "label": "Выбор назначаемого тега",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/data-tools.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/038.png"
+  },
+  {
+    "group": "data-tools",
+    "label": "Выбор определения",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/data-tools.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/039.png"
+  },
+  {
+    "group": "pictures",
+    "label": "Выбор ресурса хоста",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/pictures.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/040.png"
+  },
+  {
+    "group": "pictures",
+    "label": "Фокус и масштаб",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/pictures.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/041.png"
+  },
+  {
+    "group": "pictures",
+    "label": "Новый кадр в коллекции",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/pictures.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/042.png"
+  },
+  {
+    "group": "export",
+    "label": "Исходное полотно",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/export.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/043.png"
+  },
+  {
+    "group": "export",
+    "label": "Автоматическая высота",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/export.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/044.png"
+  },
+  {
+    "group": "export",
+    "label": "Размер в миллиметрах",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/export.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/045.png"
+  },
+  {
+    "group": "export",
+    "label": "Ошибка размера и блокировка вывода",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 4,
+    "sheet": "sheets/export.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/052.png"
+  },
+  {
+    "group": "mask",
+    "label": "Центр исходной маски",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/mask.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/046.png"
+  },
+  {
+    "group": "mask",
+    "label": "Маска смещена и уменьшена",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/mask.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/047.png"
+  },
+  {
+    "group": "mask",
+    "label": "Панорамирование и масштаб",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/mask.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/048.png"
+  },
+  {
+    "group": "mask",
+    "label": "Маска того же вида на другом объекте",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 4,
+    "sheet": "sheets/mask.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/053.png"
+  },
+  {
+    "group": "presets",
+    "label": "Формат или все настройки",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/presets.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/049.png"
+  },
+  {
+    "group": "presets",
+    "label": "Сохранённая конфигурация",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/presets.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/050.png"
+  },
+  {
+    "group": "presets",
+    "label": "Команды пресета",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/presets.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/051.png"
+  },
+  {
+    "group": "graph",
+    "label": "Множественное наследование",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/graph.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/054.png"
+  },
+  {
+    "group": "graph",
+    "label": "Клик на родителе",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/graph.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/055.png"
+  },
+  {
+    "group": "graph",
+    "label": "Выбор отношения",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/graph.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/056.png"
+  },
+  {
+    "group": "graph",
+    "label": "Защита от цикла",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 4,
+    "sheet": "sheets/graph.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/057.png"
+  },
+  {
+    "group": "graph",
+    "label": "Длинное название без связей",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 5,
+    "sheet": "sheets/graph.webp",
+    "origin": [
+      2394,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/063.png"
+  },
+  {
+    "group": "relations",
+    "label": "Пунктир ассоциации",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/relations.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/058.png"
+  },
+  {
+    "group": "relations",
+    "label": "Команды связи",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/relations.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/059.png"
+  },
+  {
+    "group": "relations",
+    "label": "То же выделение в дереве",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/relations.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/060.png"
+  },
+  {
+    "group": "relations",
+    "label": "Поиск в списке",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 4,
+    "sheet": "sheets/relations.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/061.png"
+  },
+  {
+    "group": "relations",
+    "label": "Создание тега",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 5,
+    "sheet": "sheets/relations.webp",
+    "origin": [
+      1324,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/062.png"
+  },
+  {
+    "group": "packs",
+    "label": "Состав и зависимости",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/packs.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/064.png"
+  },
+  {
+    "group": "packs",
+    "label": "Предварительная проверка конфликта",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/packs.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/065.png"
+  },
+  {
+    "group": "packs",
+    "label": "Отключение набора",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/packs.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/066.png"
+  },
+  {
+    "group": "packs",
+    "label": "Редактор состава и групп",
+    "scenario": "Один встроенный док ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      841
+    ],
+    "index": 4,
+    "sheet": "sheets/packs.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/067.png"
+  },
+  {
+    "group": "host-actions",
+    "label": "Передача контекста между доками",
+    "scenario": "Контракты интеграции ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 1,
+    "sheet": "sheets/host-actions.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/068.png"
+  },
+  {
+    "group": "host-actions",
+    "label": "Вертикальная раскладка",
+    "scenario": "Контракты интеграции ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 2,
+    "sheet": "sheets/host-actions.webp",
+    "origin": [
+      1416,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/069.png"
+  },
+  {
+    "group": "host-actions",
+    "label": "Новый экземпляр",
+    "scenario": "Контракты интеграции ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 3,
+    "sheet": "sheets/host-actions.webp",
+    "origin": [
+      20,
+      1050
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/070.png"
+  },
+  {
+    "group": "host-actions",
+    "label": "Закреплённый журнал и другой источник",
+    "scenario": "Контракты интеграции ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 4,
+    "sheet": "sheets/host-actions.webp",
+    "origin": [
+      1416,
+      1050
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/071.png"
+  },
+  {
+    "group": "host-actions",
+    "label": "Конфликт правок сохраняет локальный черновик",
+    "scenario": "Контракты интеграции ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 5,
+    "sheet": "sheets/host-actions.webp",
+    "origin": [
+      20,
+      2022
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/072.png"
+  },
+  {
+    "group": "host-actions",
+    "label": "Светлая тема после закрытия экземпляра",
+    "scenario": "Контракты интеграции ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 6,
+    "sheet": "sheets/host-actions.webp",
+    "origin": [
+      1416,
+      2022
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "actions/073.png"
+  },
+  {
+    "group": "draft",
+    "label": "Несохранённая правка и новый запас здоровья во втором доке",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 1,
+    "sheet": "sheets/draft.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/001.png"
+  },
+  {
+    "group": "source",
+    "label": "Категории источника",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/source.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/002.png"
+  },
+  {
+    "group": "source",
+    "label": "Плоский список с фильтром",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/source.webp",
+    "origin": [
+      713,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/003.png"
+  },
+  {
+    "group": "drag",
+    "label": "Зона сброса до отмены",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/drag.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/004.png"
+  },
+  {
+    "group": "drag",
+    "label": "После перетаскивания",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/drag.webp",
+    "origin": [
+      713,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/005.png"
+  },
+  {
+    "group": "drag",
+    "label": "Временная настройка группы",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/drag.webp",
+    "origin": [
+      1406,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/006.png"
+  },
+  {
+    "group": "drag",
+    "label": "Сетка в черновике",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 4,
+    "sheet": "sheets/drag.webp",
+    "origin": [
+      2099,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/007.png"
+  },
+  {
+    "group": "drag",
+    "label": "Зона сброса до отмены",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 5,
+    "sheet": "sheets/drag.webp",
+    "origin": [
+      20,
+      991
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/008.png"
+  },
+  {
+    "group": "definition-edit",
+    "label": "Общее определение перед применением",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/definition-edit.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/009.png"
+  },
+  {
+    "group": "definition-edit",
+    "label": "Добавленное поле в составе блока",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/definition-edit.webp",
+    "origin": [
+      713,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/010.png"
+  },
+  {
+    "group": "rich",
+    "label": "Команды ссылки",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/rich.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/011.png"
+  },
+  {
+    "group": "rich",
+    "label": "Выделенный текст и контекстное меню",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 2,
+    "sheet": "sheets/rich.webp",
+    "origin": [
+      713,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/012.png"
+  },
+  {
+    "group": "rich",
+    "label": "Созданная ссылка",
+    "scenario": "Подготовка объектов ▾",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 3,
+    "sheet": "sheets/rich.webp",
+    "origin": [
+      1406,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "tools/013.png"
+  },
+  {
+    "group": "external",
+    "label": "Хост не выбрал вид",
+    "scenario": "Боковая область",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 1,
+    "sheet": "sheets/external.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "embedded/001.png"
+  },
+  {
+    "group": "external",
+    "label": "Журнал после 203 операций",
+    "scenario": "Боковая область",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 2,
+    "sheet": "sheets/external.webp",
+    "origin": [
+      346,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "embedded/002.png"
+  },
+  {
+    "group": "external",
+    "label": "Библиотека без дока-получателя",
+    "scenario": "Внешнее монтирование",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 3,
+    "sheet": "sheets/external.webp",
+    "origin": [
+      672,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "embedded/003.png"
+  },
+  {
+    "group": "external",
+    "label": "Граф из 1000 дополнительных тегов",
+    "scenario": "Внешнее монтирование",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 4,
+    "sheet": "sheets/external.webp",
+    "origin": [
+      998,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "embedded/004.png"
+  },
+  {
+    "group": "external",
+    "label": "Большое дерево",
+    "scenario": "Внешнее монтирование",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 5,
+    "sheet": "sheets/external.webp",
+    "origin": [
+      1324,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "embedded/005.png"
+  },
+  {
+    "group": "external",
+    "label": "Конструктор без узлов",
+    "scenario": "Автономная библиотека",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      310,
+      780
+    ],
+    "index": 6,
+    "sheet": "sheets/external.webp",
+    "origin": [
+      1650,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "embedded/006.png"
+  },
+  {
+    "group": "sdk",
+    "label": "Два дока Мирона",
+    "scenario": "SpatialDock",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 1,
+    "sheet": "sheets/sdk.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "spatial/001.png"
+  },
+  {
+    "group": "sdk",
+    "label": "Урон мачте",
+    "scenario": "Судно",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 2,
+    "sheet": "sheets/sdk.webp",
+    "origin": [
+      1416,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "spatial/002.png"
+  },
+  {
+    "group": "sdk",
+    "label": "Образцы видов и классификация",
+    "scenario": "Библиотека и теги",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 3,
+    "sheet": "sheets/sdk.webp",
+    "origin": [
+      20,
+      1050
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "spatial/003.png"
+  },
+  {
+    "group": "text",
+    "label": "Обычный текст в описании и цели",
+    "scenario": "Текст",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      677,
+      841
+    ],
+    "index": 1,
+    "sheet": "sheets/text.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "refinement/001.png"
+  },
+  {
+    "group": "text",
+    "label": "Новый блок «Заметка» после перезагрузки",
+    "scenario": "Библиотека и теги",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 2,
+    "sheet": "sheets/text.webp",
+    "origin": [
+      713,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "refinement/009.png"
+  },
+  {
+    "group": "organize",
+    "label": "Виды и весь граф проекта",
+    "scenario": "Каталоги рядом",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 1,
+    "sheet": "sheets/organize.webp",
+    "origin": [
+      20,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "refinement/002.png"
+  },
+  {
+    "group": "organize",
+    "label": "Пример на выбранном объекте",
+    "scenario": "Каталоги рядом",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      1380,
+      900
+    ],
+    "index": 2,
+    "sheet": "sheets/organize.webp",
+    "origin": [
+      1416,
+      78
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "refinement/003.png"
+  },
+  {
+    "group": "organize",
+    "label": "Шаблоны блоков",
+    "scenario": "Каталоги рядом",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      665,
+      804
+    ],
+    "index": 3,
+    "sheet": "sheets/organize.webp",
+    "origin": [
+      20,
+      1050
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "refinement/004.png"
+  },
+  {
+    "group": "organize",
+    "label": "Группы и состав набора",
+    "scenario": "Каталоги рядом",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      687,
+      804
+    ],
+    "index": 4,
+    "sheet": "sheets/organize.webp",
+    "origin": [
+      701,
+      1050
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "refinement/005.png"
+  },
+  {
+    "group": "organize",
+    "label": "Сложенная ветвь и выбранный тег",
+    "scenario": "Каталоги рядом",
+    "viewport": [
+      1380,
+      900
+    ],
+    "size": [
+      687,
+      804
+    ],
+    "index": 5,
+    "sheet": "sheets/organize.webp",
+    "origin": [
+      1404,
+      1050
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "refinement/006.png"
+  },
+  {
+    "group": "organize",
+    "label": "Узкие доки и сведения о теге",
+    "scenario": "Каталоги рядом",
+    "viewport": [
+      721,
+      711
+    ],
+    "size": [
+      721,
+      711
+    ],
+    "index": 6,
+    "sheet": "sheets/organize.webp",
+    "origin": [
+      2107,
+      1050
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "refinement/007.png"
+  },
+  {
+    "group": "organize",
+    "label": "Входящая ассоциация и окружение",
+    "scenario": "Каталоги рядом",
+    "viewport": [
+      721,
+      711
+    ],
+    "size": [
+      352,
+      624
+    ],
+    "index": 7,
+    "sheet": "sheets/organize.webp",
+    "origin": [
+      20,
+      1926
+    ],
+    "revision": "0912b5ff8da9477eb84924998ef5ade0fa9150e9",
+    "build": "7f4dd44dcb34",
+    "original": "refinement/008.png"
+  }
+]

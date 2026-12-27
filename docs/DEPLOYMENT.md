@@ -1,8 +1,8 @@
-# Object Cards 26.7.0 · Публикация и проверка
+# Object Cards 26.8.0 · Публикация и проверка
 
 **[Запустить демо с примерами](https://oleksgubanov.github.io/game-master-screen/nexus/?lab&dock)** · [Свой проект](https://oleksgubanov.github.io/game-master-screen/nexus/) · [Ветка публикации](https://github.com/OleksGubanov/game-master-screen/tree/gh-pages/nexus)
 
-Веб-комплект 26.7.0 создаётся через `npm run build` и проверяется `npm run test:pages`. Идентификатор сборки `75d99e60e448`. Проверку публичного адреса выполняет задание `check-live` в [Object Cards Pages](https://github.com/OleksGubanov/game-master-screen/actions/workflows/nexus-pages.yml). Для дополнительного автономного комплекта используйте `npm run portable` и `npm run test:portable`.
+Веб-комплект 26.8.0 создаётся через `npm run build` и проверяется `npm run test:pages`. Идентификатор сборки `7f4dd44dcb34`. Проверку публичного адреса выполняет задание `check-live` в [Object Cards Pages](https://github.com/OleksGubanov/game-master-screen/actions/workflows/nexus-pages.yml). Для дополнительного автономного комплекта используйте `npm run portable` и `npm run test:portable`.
 
 ## Сборка
 
