@@ -1,7 +1,7 @@
 name: Unified acceptance
 on:
   push:
-    branches: [experiment/unified-mvp]
+    branches: [experiment/unified-mvp, feature/heather-honey-mvp]
     paths-ignore: ['docs/ACCEPTANCE.md', 'docs/KNOWN_ISSUES.md', 'README.md', 'evidence/**']
 permissions:
   contents: read
