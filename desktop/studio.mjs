@@ -56,11 +56,12 @@ import {
   dialog,
   statuses,
 } from '../modules/presentation/src/index.mjs'
-import { openProject, blank, writer, cardId } from './project.mjs'
+import { openProject, blank, writer, cardId, activities, layout as preset } from './project.mjs'
 import { providers as makeProviders, resources } from './providers.mjs'
 import { SoundDesk } from './audio.mjs'
 import { QuickShow, sourceId } from './quick-show.mjs'
-import { table, usedFiles } from './table-state.mjs'
+import { table, usedFiles, tableId } from './table-state.mjs'
+import { GameTable } from './table.mjs'
 import { accept, formatOf, importBatch } from './media.mjs'
 
 const bar = document.querySelector('#bar'),
@@ -227,8 +228,10 @@ async function boot() {
   const library = resources(opened)
   const findMap = (id) => [...maps.values()].find((m) => m.v.map === id && !m.disposed)
   function openMap(id) {
+    ensure(state(store).maps[id], 'Карта недоступна')
     const d = maps.get(find(typeId, findMap(id)?.id))
     if (d.v.map !== id) d.switch(id)
+    else play?.follow(id)
   }
   function navigate({ kind, id }) {
     if (kind === 'node') return card(id)
@@ -574,6 +577,7 @@ async function boot() {
   })
   providers.importBatch = (files) => addFiles(files)
   const mapHost = {
+    onMap: (id) => play?.follow(id),
     materials,
     store,
     media,
@@ -682,7 +686,10 @@ async function boot() {
     save: changed,
     notice,
     status,
-    editLayers: () => attempt(() => find(prepId)),
+    editLayers: () =>
+      attempt(() =>
+        core.layout.areas.some((a) => a.content === prepId) ? find(prepId) : switchSpace('show'),
+      ),
   })
   quick = new QuickShow({
     providers,
@@ -697,6 +704,77 @@ async function boot() {
   status(module.director)
 
   const contents = [scenarioEntry, mapEntry, ...native, ...module.contents]
+  function openStory(target) {
+    const slot = scenes.has('story') ? 'story' : scenes.keys().next().value
+    if (!slot) return
+    const context = data.scenario[slot]
+    const mode =
+      data.activity === 'game' ? 'read' : data.activity === 'prepare' ? 'write' : context.mode
+    if (context.target !== target || context.mode !== mode)
+      scenario.open(scenes.get(slot), target, mode)
+  }
+  play = new GameTable({
+    ...opened,
+    library,
+    world,
+    notice,
+    changed,
+    quick,
+    sound,
+    card,
+    host,
+    hasDraft,
+    openMap,
+    openStory,
+    place,
+    prepare,
+    materials,
+    importFile,
+    silence,
+    switchSpace,
+    mapNow: () => maps.get('atlas') || maps.values().next().value,
+  })
+  contents.push(play.entry)
+  const tasks = el('nav', 'tasks')
+  tasks.setAttribute('aria-label', 'Рабочее пространство')
+  for (const [mode, label] of Object.entries(activities)) {
+    const b = button('Режим · ' + label, null, () => attempt(() => switchSpace(mode)), label)
+    b.dataset.activity = mode
+    tasks.append(b)
+  }
+  function activityUI() {
+    document.body.dataset.activity = data.activity
+    for (const b of tasks.children)
+      b.setAttribute('aria-pressed', String(b.dataset.activity === data.activity))
+  }
+  activityUI()
+  function switchSpace(mode, reset = false) {
+    if (core.mode) run({ type: 'exit' })
+    if (mode === data.activity && !reset) return
+    const before = data.activity
+    const previous = JSON.parse(core.serialize())
+    const next = (!reset && data.spaces[mode]) || JSON.parse(preset(null, mode).serialize())
+    const result = core.load(JSON.stringify(next))
+    ensure(result.ok, result.reason || 'Раскладку не удалось сменить')
+    if (before !== mode) data.spaces[before] = previous
+    delete data.spaces[mode]
+    data.activity = mode
+    active = undefined
+    activityUI()
+    const tab =
+      mode === 'combat'
+        ? 'combat'
+        : before === 'combat' || mode === 'prepare'
+          ? 'place'
+          : data.tableView.tab
+    play.updateView({ tab })
+    const atlas = play.mapNow()
+    if (atlas && ['game', 'prepare'].includes(mode)) {
+      play.follow(atlas.map.id)
+      if (data.scenario.story?.target) openStory(data.scenario.story.target)
+    }
+    changed()
+  }
   const off = store.subscribe(null, (event) => {
     changed()
     if (!store.get('nodes', data.first)) {
@@ -784,6 +862,11 @@ async function boot() {
   }
   function docksMenu() {
     const d = dialog('Доки')
+    if (data.activity !== 'original' && data.spaces.original)
+      command(d, 'Моя исходная раскладка', 'panel', () => switchSpace('original'))
+    command(d, 'Вернуть стандартные размеры этого режима', 'refresh', () =>
+      switchSpace(data.activity, true),
+    )
     for (const [id, ctx] of Object.entries(workspace.cards)) {
       if (core.layout.areas.some((a) => a.id === id) || !selectable(store.get('nodes', ctx.target)))
         continue
@@ -822,16 +905,23 @@ async function boot() {
         .get(active)
         ?.querySelector('[title*="Ctrl+' + (redo ? 'Y' : 'Z') + '"]')
         ?.click()
-    const origin = type === typeId ? 'map' : 'nexus'
+    const origin = type === typeId || type === tableId ? 'map' : 'nexus'
     ensure(store.can('data', redo, origin), 'В этом редакторе история пуста')
     store[op]('data', origin)
   }
   bar.append(
     brand,
-    button('Проект', 'layers', projectMenu, 'Проект'),
-    button('Библиотека', 'card', () => attempt(() => find('gms.cards.library')), 'Библиотека'),
+    button('Проект', 'layers', projectMenu, 'Проект', 'compact'),
+    tasks,
+    button(
+      'Библиотека',
+      'card',
+      () => attempt(() => find('gms.cards.library')),
+      'Библиотека',
+      'compact',
+    ),
     button('Создать материал', 'plus', materials.menu),
-    button('Доки', 'panel', docksMenu, 'Доки'),
+    button('Доки', 'panel', docksMenu, 'Доки', 'compact'),
     button('Отменить · Ctrl+Z', 'undo', () => attempt(() => travel())),
     button('Вернуть · Ctrl+Y', 'redo', () => attempt(() => travel(true))),
     el('div', 'grow'),
@@ -919,6 +1009,7 @@ async function boot() {
     })
   })
   addEventListener('pagehide', () => {
+    play.dispose()
     sound.stop()
     quick.dispose()
     off()
@@ -947,6 +1038,8 @@ async function boot() {
       sound,
       quick,
       addFiles,
+      play,
+      switchSpace,
       library,
       materials,
       module,

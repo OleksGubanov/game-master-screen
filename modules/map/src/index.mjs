@@ -240,6 +240,7 @@ export class MapDock {
     this.v.tool = 'select'
     this.selectedLamp = null
     this.refresh()
+    this.host.onMap?.(id)
     if (this.host.source.mode === 'follow') this.host.source.update(this)
     return true
   }
