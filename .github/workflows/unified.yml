@@ -49,3 +49,39 @@ jobs:
         run: |
           Expand-Archive -Path artifacts/*.zip -DestinationPath dist/portable
           node tests/portable.mjs
+  attach_verified_draft:
+    if: github.repository == 'OleksGubanov/game-master-screen' && github.ref == 'refs/heads/feature/heather-honey-mvp' && github.event.before == 'a7a2850cde3ce5166f9e72904f154b2261ccd552'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    env:
+      TZ: UTC
+      PREVIEW: unified-26.3.0-heather.1
+      PIN: 03bf5657940d7cb1b4f9733358c188cf7dc8b68a
+      EXPECTED: 353ea43cfbfbb622cfa9195d63d37e8282452f4e5ccbd606f0726051ab3b5b62
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 03bf5657940d7cb1b4f9733358c188cf7dc8b68a
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.22.0
+      - name: Rebuild the exact tested Portable revision
+        run: |
+          test "$(git rev-parse HEAD)" = "$PIN"
+          npm ci --no-fund --no-audit --ignore-scripts
+          npm run build
+          npm run portable
+          cd artifacts
+          echo "$EXPECTED  GMS-Unified-26.3.0-Windows-x64.zip" | sha256sum -c -
+          echo "151bf32c10e33343f6a9ba784f36f4c05d08344d35540f398ffca634bfed8e2f  build.json" | sha256sum -c -
+          sha256sum --check SHA256SUMS
+      - name: Attach only the matching ZIP and checksums to this empty draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/501357435" | jq -e --arg tag "$PREVIEW" --arg pin "$PIN" '.draft and .prerelease and .tag_name == $tag and .target_commitish == $pin and (.assets | length == 0)'
+          cd artifacts
+          gh release upload "$PREVIEW" GMS-Unified-26.3.0-Windows-x64.zip SHA256SUMS build.json --repo "$GITHUB_REPOSITORY"
