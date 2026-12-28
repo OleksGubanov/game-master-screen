@@ -163,3 +163,28 @@ test('01/02/12 State, draft, counters, journal, pending events and referenced fi
   s.undo()
   assert.deepEqual(table(s).locations[a].files, ['sheet'])
 })
+test('16 Four SpatialDock workspaces validate, fit and preserve a custom layout', async () => {
+  const { layout, activities } = await import('../desktop/project.mjs')
+  const d = blank()
+  const c = layout(d.layout)
+  c.viewport(1340, 720)
+  const before = c.serialize()
+  d.spaces = { original: JSON.parse(before) }
+  for (const mode of Object.keys(activities)) {
+    const raw = layout(null, mode).serialize()
+    assert.ok(c.load(raw).ok)
+    assert.equal(c.layout.width, 1340)
+    assert.ok(c.layout.areas.some((a) => a.content === 'gms.table'))
+    if (mode !== 'prepare') assert.ok(c.layout.areas.some((a) => a.id === 'monitor'))
+    d.spaces[mode] = JSON.parse(c.serialize())
+  }
+  assert.ok(c.load(before).ok)
+  assert.deepEqual(
+    JSON.parse(c.serialize()).areas.map((a) => a.id),
+    d.layout.areas.map((a) => a.id),
+  )
+  const opened = await openProject(d)
+  assert.deepEqual(opened.data.spaces, d.spaces)
+  d.spaces.game.areas[0].content = 'alien'
+  await assert.rejects(openProject(d))
+})

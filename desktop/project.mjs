@@ -28,7 +28,45 @@ const known = [
   prepId,
   controlId,
 ]
-export function layout(saved) {
+export const activities = { prepare: 'Подготовка', game: 'Игра', combat: 'Бой', show: 'Показ' }
+// Only initial split commands. SpatialDock owns sizing, guards, dragging and
+// serialization. Stable area IDs keep the same editor when changing tasks.
+const plans = {
+  original: [
+    ['story', scenarioType],
+    ['story', 'atlas', 'right', 404, typeId],
+    ['atlas', 'cards', 'right', 1050, cardId],
+    ['atlas', 'prepare', 'bottom', 522, prepId],
+    ['cards', 'monitor', 'bottom', 522, controlId],
+  ],
+  prepare: [
+    ['story', scenarioType],
+    ['story', 'atlas', 'right', 439, typeId],
+    ['atlas', 'cards', 'right', 1046, cardId],
+    ['atlas', 'table', 'bottom', 507, tableId],
+    ['cards', 'shelf', 'bottom', 466, 'gms.cards.library'],
+  ],
+  game: [
+    ['story', scenarioType],
+    ['story', 'atlas', 'right', 348, typeId],
+    ['atlas', 'cards', 'right', 1064, cardId],
+    ['atlas', 'table', 'bottom', 546, tableId],
+    ['cards', 'monitor', 'bottom', 463, controlId],
+  ],
+  combat: [
+    ['table', tableId],
+    ['table', 'atlas', 'right', 365, typeId],
+    ['atlas', 'cards', 'right', 1092, cardId],
+    ['cards', 'monitor', 'bottom', 465, controlId],
+  ],
+  show: [
+    ['prepare', prepId],
+    ['prepare', 'monitor', 'right', 858, controlId],
+    ['monitor', 'table', 'bottom', 540, tableId],
+  ],
+}
+const activity = z.enum(Object.keys(plans))
+export function layout(saved, mode = 'original') {
   if (saved) {
     const d = new DockCore(saved)
     ensure(
@@ -37,15 +75,11 @@ export function layout(saved) {
     )
     return d
   }
-  const model = single(1460, 880, 'story')
-  model.areas[0].content = scenarioType
+  const [[root, first], ...commands] = plans[activity.parse(mode)]
+  const model = single(1460, 880, root)
+  model.areas[0].content = first
   const core = new DockCore(model)
-  for (const [id, newId, side, at, content] of [
-    ['story', 'atlas', 'right', 404, typeId],
-    ['atlas', 'cards', 'right', 1050, cardId],
-    ['atlas', 'prepare', 'bottom', 522, prepId],
-    ['cards', 'monitor', 'bottom', 522, controlId],
-  ]) {
+  for (const [id, newId, side, at, content] of commands) {
     const r = core.execute({ type: 'split', id, newId, side, at, content })
     ensure(r.ok, r.reason)
   }
@@ -123,6 +157,14 @@ export async function openProject(raw) {
   validateTable(t)
   data.tableView = viewSchema.parse(data.tableView)
   const core = layout(data.layout)
+  data.activity = activity.parse(data.activity ?? 'original')
+  data.spaces ??= {}
+  ensure(typeof data.spaces === 'object' && !Array.isArray(data.spaces), 'Компоновки повреждены')
+  for (const [mode, value] of Object.entries(data.spaces)) {
+    activity.parse(mode)
+    ensure(value && typeof value === 'object', 'Компоновка недоступна')
+    layout(value)
+  }
   validateCanvases(store)
   validateContexts(data.scenario)
   scenarioWorld(store).read(data.first)
