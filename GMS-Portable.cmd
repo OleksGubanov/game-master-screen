@@ -35,13 +35,14 @@ cd source || goto :stop
 echo [3/4] Installing locked dependencies and building the desktop app...
 call npm.cmd ci --no-audit --no-fund --ignore-scripts || goto :stop
 call npm.cmd run build || goto :stop
-echo [4/4] Verifying and packaging Windows x64 Electron...
+echo [4/4] Verifying and preparing Windows x64 Electron...
 call npm.cmd run portable || goto :stop
-powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop';$b=Get-Content artifacts/build.json -Raw | ConvertFrom-Json;$zip=Join-Path 'artifacts' $b.filename; if((Get-FileHash -LiteralPath $zip).Hash -ne $b.zipSHA256){throw 'Portable checksum mismatch'};$out=Join-Path $env:GMS_ROOT ('Portable-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'));New-Item -ItemType Directory -Path $out | Out-Null;Copy-Item -LiteralPath $zip,'artifacts/build.json','artifacts/SHA256SUMS' -Destination $out;Write-Host $out;Write-Host $b.zipSHA256" || goto :stop
+set "GMS_BUILD_MODE=%~1"
+powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop';$b=Get-Content artifacts/build.json -Raw | ConvertFrom-Json;$zip=Join-Path 'artifacts' $b.filename; if((Get-FileHash -LiteralPath $zip).Hash -ne $b.zipSHA256){throw 'Portable checksum mismatch'};$out=Join-Path $env:GMS_ROOT ('Portable-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'));New-Item -ItemType Directory -Path $out | Out-Null;if($env:GMS_BUILD_MODE -eq '--ci'){Copy-Item -LiteralPath $zip,'artifacts/build.json','artifacts/SHA256SUMS' -Destination $out}else{Expand-Archive -LiteralPath $zip -DestinationPath $out; if(!(Test-Path -LiteralPath (Join-Path $out 'GMS-Unified.exe') -PathType Leaf)){throw 'Portable executable missing'}; Copy-Item -LiteralPath 'artifacts/build.json' -Destination $out};Write-Host $out;Write-Host $b.zipSHA256" || goto :stop
 popd
 call :cleanup
-echo Done. Open the new Portable-... folder. Extract the ZIP and open GMS-Unified.exe.
 if /i "%~1"=="--ci" exit /b 0
+echo Done. Open the new Portable-... folder and run GMS-Unified.exe. No extraction needed.
 start "" explorer.exe "%GMS_ROOT%."
 pause
 exit /b 0
