@@ -1,0 +1,2 @@
+GMS-Portable.cmd text eol=crlf
+scripts/source-revision.txt export-subst
