@@ -423,3 +423,220 @@ body {
   color: var(--gold);
   border-color: var(--gold);
 }
+
+/* Task selector and the quick actions inside an ordinary SpatialDock slot. */
+#bar {
+  gap: 8px;
+  padding: 0 14px;
+}
+#bar .brand {
+  gap: 8px;
+  margin-right: 4px;
+}
+#bar .brand strong {
+  display: none;
+}
+#bar .tasks {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  background: #1c1e20;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+#bar .tasks button {
+  height: 28px;
+  border-color: transparent;
+  background: transparent;
+  padding: 0 10px;
+  color: #bfc1c6;
+  font-size: 13px;
+}
+#bar .tasks button:hover {
+  background: #323439;
+  color: #fff;
+}
+#bar .tasks button[aria-pressed='true'] {
+  color: #ffdb99;
+  background: #503d25;
+}
+#bar .connection {
+  min-width: 0;
+}
+#bar .connection span {
+  max-width: 180px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#bar .quick-back {
+  padding: 0 9px;
+}
+@media (max-width: 1380px) {
+  #bar kbd,
+  #bar .connection svg {
+    display: none;
+  }
+  #bar .tasks button {
+    padding: 0 7px;
+  }
+  #bar button:not(.icon-btn) {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 1160px) {
+  #bar .compact,
+  #bar .connection {
+    font-size: 0 !important;
+    gap: 0;
+  }
+  #bar .connection span {
+    font-size: 12px;
+  }
+  #bar {
+    gap: 5px;
+  }
+  #bar .brand {
+    display: none;
+  }
+}
+@media (max-width: 940px) {
+  #bar {
+    height: auto;
+    min-height: 55px;
+    flex-wrap: wrap;
+    padding-block: 6px;
+  }
+}
+.gm-table {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  font:
+    13px/1.4 'Golos Text Variable',
+    sans-serif;
+  container: table / inline-size;
+  background: var(--panel);
+  color: #eceeea;
+}
+.gm-table :is(button, select) {
+  font-size: 13px;
+  height: 31px;
+  gap: 6px;
+  padding-inline: 9px;
+}
+.gm-table button:hover {
+  color: #fde6bc;
+}
+.tt-head,
+.tt-row,
+.tt-clock,
+.tt-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.tt-head {
+  padding: 6px 11px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  flex-wrap: wrap;
+}
+.tt-tabs {
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.gm-table .tt-tabs button {
+  background: transparent;
+  border: 0;
+  color: #b5b9bf;
+  height: 29px;
+  padding: 0 9px;
+}
+.gm-table .tt-tabs [aria-pressed='true'] {
+  background: #493c2a;
+  color: var(--gold);
+}
+.tt-clock {
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+  color: #f3d198;
+}
+.tt-clock strong {
+  text-align: center;
+  min-width: 46px;
+}
+.tt-scroll {
+  padding: 10px 12px 14px;
+  min-height: 0;
+  flex: auto;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.tt-row {
+  flex-wrap: wrap;
+}
+.tt-scroll > .tt-row + .tt-row {
+  margin-top: 8px;
+}
+.tt-row select {
+  min-width: 70px;
+  max-width: 100%;
+}
+.tt-place select {
+  flex: 1;
+  font-weight: 600;
+}
+.gm-table .tt-main {
+  color: #191917;
+  background: #ffc26c;
+  border-color: #ffca80;
+}
+.gm-table .tt-main:hover {
+  color: #17140d;
+  background: #ffcf8a;
+}
+.gm-table .tt-audio {
+  color: #9fdfc7;
+  background: #203731;
+  border-color: #344f45;
+}
+.tt-muted {
+  font-size: 12px;
+  color: #adb2ba;
+}
+.tt-note {
+  line-height: 1.5;
+  color: #d1d2d1;
+  white-space: pre-wrap;
+  margin: 9px 0;
+  overflow-wrap: anywhere;
+}
+.gm-table .grow {
+  flex: 1;
+}
+@container table (max-width:500px) {
+  .gm-table .tt-tabs {
+    width: 100%;
+    justify-content: space-between;
+    order: 2;
+  }
+  .gm-table .tt-tabs button {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .tt-head {
+    padding: 5px 7px;
+    gap: 3px;
+  }
+  .tt-scroll {
+    padding: 8px;
+  }
+}
