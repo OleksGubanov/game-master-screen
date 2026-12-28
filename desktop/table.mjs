@@ -1,6 +1,6 @@
 // One host view over the existing cards, map, scenario and presentation.
 // SpatialDock owns every slot. These controls only invoke the existing editors.
-import { el, button, select, icon } from '../modules/presentation/src/index.mjs'
+import { el, button, select, icon, dialog } from '../modules/presentation/src/index.mjs'
 import { attempt } from '../modules/map/src/ui.mjs'
 import {
   state,
@@ -13,6 +13,7 @@ import {
 } from '../modules/map/src/world.mjs'
 import {
   tableId,
+  tableEdit,
   table,
   tabs,
   timeLabel,
@@ -30,6 +31,32 @@ const choice = (name, list, value, fn) => select(name, list, value, (x) => attem
 const row = (...children) => el('div', 'tt-row', ...children)
 const muted = (text) => el('span', 'tt-muted', text)
 const space = () => el('span', 'grow')
+function field(parent, title, value = '', long = false) {
+  const input = el(long ? 'textarea' : 'input')
+  input.value = value || ''
+  input.maxLength = long ? 12000 : 500
+  input.setAttribute('aria-label', title)
+  parent.append(el('label', 'tt-field', title, input))
+  return input
+}
+function pick(parent, title, items, value) {
+  const select = choice(title, [['', 'Не задано'], ...items], value || '', () => {})
+  parent.append(el('label', 'tt-field', title, select))
+  return select
+}
+function checks(parent, title, items, selected = []) {
+  const wrap = el('details', 'tt-checks', el('summary', '', title + ' · ' + selected.length))
+  const fields = items.map(([id, name]) => {
+    const x = el('input')
+    x.type = 'checkbox'
+    x.value = id
+    x.checked = selected.includes(id)
+    wrap.append(el('label', 'tt-check', x, name))
+    return x
+  })
+  parent.append(wrap)
+  return () => fields.filter((f) => f.checked).map((f) => f.value)
+}
 function numeric(label, value, fn, min = -10000, max = 10000) {
   const input = el('input', 'tt-number')
   input.type = 'number'
@@ -138,6 +165,62 @@ export class GameTable {
     const name = label || this.name(id)
     return action('Показать · ' + name, 'monitor', () => this.quick.show('file-' + id), name)
   }
+  items(...types) {
+    return this.library
+      .list()
+      .filter((i) => types.includes(i.type || i.kind))
+      .map((i) => [i.id, i.name])
+  }
+  editLocation() {
+    const m = this.map,
+      l = this.location
+    const d = dialog('Материалы локации')
+    d.classList.add('tt-dialog')
+    const grid = el('div', 'tt-grid')
+    const name = field(grid, 'Название локации', m.title)
+    const scene = pick(
+      grid,
+      'Полотно сценария',
+      this.world
+        .list()
+        .filter((i) => i.kind === 'scene')
+        .map((i) => [i.id, i.name]),
+      l.scene,
+    )
+    const images = this.items('image')
+    const day = pick(grid, 'Дневной вид', images, l.day)
+    const evening = pick(grid, 'Вечерний вид', images, l.evening)
+    const background = pick(grid, 'Фон локации', this.items('audio'), l.background)
+    d.append(grid)
+    const note = field(d, 'Подсказка мастеру', l.note, true)
+    const files = checks(d, 'Раздатка и видения', this.items('image', 'text', 'video'), l.files)
+    const effects = checks(d, 'Эффекты', this.items('audio'), l.effects)
+    d.append(
+      action(
+        'Сохранить локацию',
+        'check',
+        () => {
+          ensure(name.value.trim() && this.w.maps[m.id], 'Укажите название')
+          tableEdit(this.s, 'location', (t, w) => {
+            w.maps[m.id].title = name.value.trim()
+            t.locations[m.id] = {
+              scene: scene.value,
+              day: day.value,
+              evening: evening.value,
+              background: background.value,
+              note: note.value,
+              files: files(),
+              effects: effects(),
+            }
+          })
+          d.close()
+          if (scene.value) this.openStory(scene.value)
+        },
+        'Сохранить локацию',
+        'accent',
+      ),
+    )
+  }
   locationView(body) {
     const m = this.map,
       link = this.location
@@ -156,9 +239,23 @@ export class GameTable {
         'tt-main',
       ),
       action('Проверить карту · ' + m.title, 'eye', () => this.quick.show('map-' + m.id, true)),
+      action('Настроить локацию', 'settings', () => this.editLocation()),
     )
     tools.classList.add('tt-place')
     body.append(tools)
+    if (this.data.activity === 'prepare' || !Object.keys(link).length)
+      body.append(
+        row(
+          action('Импорт в библиотеку', 'upload', () => this.importFile(), 'Файлы'),
+          action(
+            'Настроить материалы места',
+            'pencil',
+            () => this.editLocation(),
+            'Связать материалы',
+          ),
+          action('Создать локацию', 'plus', () => this.materials.create('map'), 'Локация'),
+        ),
+      )
     const actions = row()
     if (link.day) actions.append(this.file(link.day, 'День'))
     if (link.evening) actions.append(this.file(link.evening, 'Вечер'))

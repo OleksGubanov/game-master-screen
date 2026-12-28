@@ -714,3 +714,60 @@ body {
   min-width: 24px;
   padding-inline: 3px;
 }
+
+dialog.pw-modal.tt-dialog {
+  width: min(630px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+}
+.tt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  color: #bfc4ca;
+  min-width: 0;
+  flex: none;
+}
+.tt-field :is(input, textarea, select) {
+  width: 100%;
+  color: #fff;
+  display: block;
+}
+.tt-dialog .tt-field textarea {
+  min-height: 74px;
+}
+.tt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.tt-checks {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px;
+  max-height: 226px;
+  overflow: auto;
+  flex: none;
+}
+.tt-checks summary {
+  cursor: pointer;
+  font-weight: 550;
+  color: #ffc26c;
+}
+.tt-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.tt-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--gold);
+  flex: none;
+}
+.tt-dialog > * {
+  flex-shrink: 0;
+}
