@@ -49,6 +49,9 @@ jobs:
         run: |
           Expand-Archive -Path artifacts/*.zip -DestinationPath dist/portable
           node tests/portable.mjs
+      - name: Compare one-click local build to the tested Windows ZIP
+        if: contains(github.event.head_commit.message, '[portable]')
+        run: ./tests/source-portable.ps1
   attach_verified_draft:
     if: github.repository == 'OleksGubanov/game-master-screen' && github.ref == 'refs/heads/feature/heather-honey-mvp' && github.event.before == 'a7a2850cde3ce5166f9e72904f154b2261ccd552'
     runs-on: ubuntu-24.04
