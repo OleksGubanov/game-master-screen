@@ -129,7 +129,11 @@ export function openStore(data, options = {}) {
               (m) =>
                 Object.keys(m.tokens).every(exists) &&
                 m.marks.every((a) => !a.link || exists(a.link)),
-            ) && Object.values(w.parties).every((p) => p.ids.every(exists)),
+            ) &&
+              Object.values(w.parties).every((p) => p.ids.every(exists)) &&
+              (!w.table ||
+                (Object.keys(w.table.details).every(exists) &&
+                  w.table.combat.order.every((r) => exists(r.id)))),
             'Отмена нарушит связи объектов карты. Сначала отмените связанные изменения.',
           )
         }
@@ -155,6 +159,8 @@ export function canRemoveNode(store, id) {
   const w = state(store)
   return (
     selectable(store.get('nodes', id)) &&
+    !w.table?.details[id] &&
+    !w.table?.combat.order.some((r) => r.id === id) &&
     !Object.values(w.zones).some((z) => z.light.lamps.some((l) => l.owner === id)) &&
     !Object.values(w.maps).some((m) => m.tokens[id] || m.marks.some((a) => a.link === id)) &&
     !Object.values(w.parties).some((p) => p.ids.includes(id)) &&
@@ -171,6 +177,12 @@ export function deleteObject(s, id) {
     (tx) => {
       if (!canRemoveNode(s, id)) {
         const w = tx.edit('nodes', rootId).workspace
+        if (w.table) {
+          delete w.table.details[id]
+          const c = w.table.combat
+          c.order = c.order.filter((r) => r.id !== id)
+          if (c.active === id) c.active = c.order.find((r) => !r.out)?.id || ''
+        }
         for (const zone of Object.values(w.zones))
           zone.light.lamps = zone.light.lamps.filter((l) => l.owner !== id)
         for (const map of Object.values(w.maps)) {

@@ -245,7 +245,7 @@ export function pack(s, files = {}, workspace = {}) {
     workspace: structuredClone(workspace),
   }
 }
-export function unpack(input) {
+export function unpack(input, checkBindings) {
   const data = structuredClone(input)
   // Draft format 1 had no workspace or event log. Never patch the input.
   if (data.format === 1) {
@@ -263,6 +263,7 @@ export function unpack(input) {
     permit(type, c, meta) {
       if (c.id === rootId && (meta.undoOf || meta.redoOf)) {
         const w = c.after.workspace
+        if (w.table && checkBindings) checkBindings(w.table, saved.files)
         const exists = (id) => !id || Object.hasOwn(saved.files, id)
         ensure(
           Object.values(w.maps).every(

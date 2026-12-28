@@ -59,6 +59,7 @@ import {
 import { openProject, blank, writer, cardId } from './project.mjs'
 import { providers as makeProviders, resources } from './providers.mjs'
 import { SoundDesk } from './audio.mjs'
+import { table, usedFiles } from './table-state.mjs'
 import { accept, formatOf, importBatch } from './media.mjs'
 
 const bar = document.querySelector('#bar'),
@@ -567,7 +568,7 @@ async function boot() {
     findMap,
     notice,
     sound,
-    related: (key) => play?.uses(key),
+    related: (key) => usedFiles(table(store)).has(key),
   })
   providers.importBatch = (files) => addFiles(files)
   const mapHost = {

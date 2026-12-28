@@ -34,6 +34,7 @@ export function duplicateMap(s, id) {
   for (const t of Object.values(map.tokens)) t.public = false
   change(s, 'map.duplicate', (w) => {
     w.maps[map.id] = map
+    if (w.table?.locations[id]) w.table.locations[map.id] = structuredClone(w.table.locations[id])
   })
   return map.id
 }
@@ -41,6 +42,7 @@ export function deleteMap(s, id) {
   change(s, 'map.delete', (w) => {
     ensure(w.maps[id] && Object.keys(w.maps).length > 1, 'В проекте должна остаться одна карта')
     delete w.maps[id]
+    if (w.table) delete w.table.locations[id]
     for (const m of Object.values(w.maps)) m.gates = m.gates.filter((g) => g.to !== id)
   })
 }

@@ -15,10 +15,12 @@ import {
 } from '../modules/presentation/src/index.mjs'
 import { z } from 'zod'
 import { checkAudio } from './media.mjs'
+import { tableId, validateTable, usedFiles, viewSchema } from './table-state.mjs'
 
 export const cardId = 'gms.cards.workspace'
 const known = [
   cardId,
+  tableId,
   'gms.cards.library',
   'gms.cards.classification',
   typeId,
@@ -110,7 +112,16 @@ export async function openProject(raw) {
   // Upgrade on a staging copy. Nothing in the active project changes until commit.
   const data = [1, 2].includes(raw?.format) ? start(unpack(raw)) : structuredClone(raw)
   ensure(data?.format === 'gms.unified' && data.version === 1, 'Неизвестная версия проекта')
-  const { store, files, workspace } = unpack(data.map)
+  const { store, files, workspace } = unpack(data.map, (t, images) => {
+    for (const id of usedFiles(t))
+      ensure(
+        images[id] || data.assets.audio[id] || data.assets.texts[id] || data.assets.videos[id],
+        'Отмена ссылается на удалённый файл',
+      )
+  })
+  const t = state(store).table
+  validateTable(t)
+  data.tableView = viewSchema.parse(data.tableView)
   const core = layout(data.layout)
   validateCanvases(store)
   validateContexts(data.scenario)
@@ -128,6 +139,16 @@ export async function openProject(raw) {
     workspace.cards,
   )
   data.assets = permissions.parse(data.assets)
+  if (t) {
+    const present = new Set(ids)
+    for (const key of usedFiles(t))
+      ensure(present.has(key), 'Нет материала · ' + (data.assets.names[key] || key))
+    ensure(
+      Object.keys(t.details).every((id) => store.get('nodes', id)) &&
+        t.combat.order.every((row) => store.get('nodes', row.id)),
+      'Нет карточки за столом',
+    )
+  }
   for (const [id, url] of Object.entries(data.assets.audio)) {
     try {
       await checkAudio(url)
