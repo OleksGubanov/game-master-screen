@@ -2,6 +2,7 @@ const { ipcRenderer: ipc, contextBridge } = require('electron')
 contextBridge.exposeInMainWorld('presentationHost', {
   reloadProject: () => ipc.send('reload-project'),
   list: () => ipc.invoke('displays'),
+  copyNote: (text) => ipc.invoke('copy-note', text),
   connect: (id) => ipc.send('connect', id),
   fullscreen: () => ipc.send('fullscreen'),
   restore: () => ipc.send('restore-player'),

@@ -2,6 +2,7 @@ import {
   app,
   BrowserWindow,
   ipcMain,
+  clipboard,
   session,
   screen,
   protocol,
@@ -140,7 +141,10 @@ function boot() {
       const { width, height } = image.getSize()
       // The preview is a capture of the player, never a speculative draft.
       const factor = Math.min(1, 800 / width, 600 / height)
-      const preview = factor < 1 ? image.resize({ width: Math.max(1,Math.round(width * factor)), quality:'good' }) : image
+      const preview =
+        factor < 1
+          ? image.resize({ width: Math.max(1, Math.round(width * factor)), quality: 'good' })
+          : image
       return 'data:image/jpeg;base64,' + preview.toJPEG(90).toString('base64')
     },
   })
@@ -211,6 +215,12 @@ function boot() {
     })
   keys(master)
   ipcMain.handle('displays', (e) => (gm(e) ? { displays: options(), shortcut } : null))
+  // One-way, explicit GM action. The isolated player preload has no clipboard bridge.
+  ipcMain.handle('copy-note', (e, text) => {
+    if (!gm(e) || typeof text !== 'string' || !text.trim() || text.length > 60000) return false
+    clipboard.writeText(text)
+    return true
+  })
   ipcMain.on('fullscreen', (e) => {
     if (!gm(e) || !player) return
     if (player.isMinimized()) player.restore()
