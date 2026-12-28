@@ -604,6 +604,7 @@ export function controlView(node, api, areaId) {
   })
   const layers = button('Открыть редактор слоёв', 'layers', api.editLayers)
   const prep = el('div', 'row devices', choose, settings, layers)
+  prep.classList.add('source-select')
   let ticket = 0,
     disposed = false,
     previewing = false
@@ -687,6 +688,8 @@ export function controlView(node, api, areaId) {
   let last
   function control() {
     const active = !!d.active
+    node.classList.toggle('has-signal', !!d.session)
+    node.classList.toggle('on-air', active)
     const video = p.sources.videoActive()
     const waiting = d.busy || (d.pending !== null && d.pending !== undefined)
     const live = d.confirmed
@@ -804,6 +807,7 @@ export function controlView(node, api, areaId) {
     render,
     control,
     preview,
+    monitorLive: () => showPreview(false),
     dispose() {
       disposed = true
       ticket++

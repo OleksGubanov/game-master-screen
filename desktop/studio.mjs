@@ -59,6 +59,7 @@ import {
 import { openProject, blank, writer, cardId } from './project.mjs'
 import { providers as makeProviders, resources } from './providers.mjs'
 import { SoundDesk } from './audio.mjs'
+import { QuickShow, sourceId } from './quick-show.mjs'
 import { table, usedFiles } from './table-state.mjs'
 import { accept, formatOf, importBatch } from './media.mjs'
 
@@ -121,7 +122,7 @@ async function boot() {
     timer
   const io = writer({ db, revision: record?.revision ?? 0, capture, status: saveStatus })
   const changed = io.changed
-  let play
+  let play, quick
   const sound = new SoundDesk(data.assets, changed, (message) => {
     if (message) notice(message)
     mute.classList.toggle('on', sound.playing)
@@ -286,14 +287,14 @@ async function boot() {
         'К показу',
       ),
     )
-    if (play)
+    if (quick)
       d.append(
         button(
           'Показать сейчас',
           'monitor',
           () => {
             d.close()
-            attempt(() => play.show('file-' + id))
+            attempt(() => quick.show('file-' + id))
           },
           'Показать сейчас',
           'accent',
@@ -427,6 +428,7 @@ async function boot() {
     d.append(button('Отмена', 'x', () => d.close(), 'Отмена'))
   }
   const materials = {
+    quick: true,
     list: () => world.list(),
     subscribe: (fn) => world.subscribe(fn),
     create: createMaterial,
@@ -451,7 +453,7 @@ async function boot() {
       }
       if (action === 'play') return sound.play(id)
       if (action === 'effect') return sound.play(id, true)
-      if (action === 'show') return play.showItem(item)
+      if (action === 'show') return quick.show(sourceId(item))
       if (action === 'prepare') return prepare(item)
       if (action === 'place') return place(id)
       if (action === 'map') return mapFromImage(id, name)
@@ -658,10 +660,11 @@ async function boot() {
       }),
   }
   const status = (d) => {
+    quick?.sync()
     if (['hiding', 'offline', 'removed', 'error'].includes(d.status))
       document.querySelectorAll('.private-trial').forEach((v) => {
         v.muted = true
-        v.pause()
+        v.pause?.()
       })
     signal.textContent = d.window?.minimized
       ? 'Свёрнуто'
@@ -680,6 +683,16 @@ async function boot() {
     notice,
     status,
     editLayers: () => attempt(() => find(prepId)),
+  })
+  quick = new QuickShow({
+    providers,
+    director: module.director,
+    store,
+    media,
+    notice,
+    refresh,
+    monitor: () => find(controlId),
+    monitorLive: module.monitorLive,
   })
   status(module.director)
 
@@ -822,6 +835,7 @@ async function boot() {
     button('Отменить · Ctrl+Z', 'undo', () => attempt(() => travel())),
     button('Вернуть · Ctrl+Y', 'redo', () => attempt(() => travel(true))),
     el('div', 'grow'),
+    quick.back,
     mute,
     output,
     blackout,
@@ -906,6 +920,7 @@ async function boot() {
   })
   addEventListener('pagehide', () => {
     sound.stop()
+    quick.dispose()
     off()
     module.dispose()
     providers.dispose()
@@ -930,6 +945,7 @@ async function boot() {
       world,
       providers,
       sound,
+      quick,
       addFiles,
       library,
       materials,

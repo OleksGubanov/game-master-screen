@@ -92,6 +92,20 @@ body {
   max-height: 52vh;
   overflow: auto;
 }
+.pw-modal.gms-check {
+  width: min(720px, 92vw);
+}
+.gms-check :is(img, canvas) {
+  max-width: 100%;
+  object-fit: contain;
+  max-height: 50vh;
+  border-radius: 8px;
+}
+#bar .quick-back {
+  background: #2d4944;
+  border-color: #408c77;
+  color: #adf3d8;
+}
 kbd {
   font-family: inherit;
   font-size: 11px;

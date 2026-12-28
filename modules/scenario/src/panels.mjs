@@ -205,6 +205,25 @@ export class Panels {
         button('Открыть цель', 'ArrowUpRight', () => this.open(ref), item.name, 'sc-target'),
       )
       if (item.summary) body.append(el('div', 'sc-help', item.summary))
+      if (this.materials?.quick) {
+        const run = (label, action, symbol = 'Eye') =>
+          body.append(
+            button(
+              label,
+              symbol,
+              () => {
+                this.close(false)
+                this.materials.run(item, action).catch((e) => this.notify(e.message, true))
+              },
+              label,
+            ),
+          )
+        if (item.type === 'audio') {
+          run('Включить фон', 'play', 'RefreshCw')
+          run('Воспроизвести эффект', 'effect', 'Plus')
+        } else run('Показать игрокам', 'show')
+        if (item.kind === 'node') run('Разместить на карте', 'place', 'Map')
+      }
       if (item.kind === 'node') {
         const edges = button(
           'Открыть отношения',

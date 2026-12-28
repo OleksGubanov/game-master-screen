@@ -180,6 +180,15 @@ export class Workspace extends Panels {
       'Полотно ' + String(number).padStart(2, '0'),
     )
     const heading = el('div', 'sc-heading', this.title)
+    if (!this.writable && this.materials?.quick && this.world.project(id).text.trim()) {
+      heading.append(
+        button('Показать открытый текст', 'Eye', () =>
+          this.materials
+            .run({ id, kind: 'scene' }, 'show')
+            .catch((e) => this.notify(e.message, true)),
+        ),
+      )
+    }
     if (this.writable)
       heading.append(
         button('Переименовать полотно', 'Pencil', (e) => this.namePanel(e.currentTarget, false)),

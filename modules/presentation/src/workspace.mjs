@@ -126,6 +126,9 @@ export function mountPresentation({
     director,
     controls,
     history,
+    monitorLive() {
+      for (const v of views.values()) v.monitorLive?.()
+    },
     prepare(id) {
       if (draft().layers.length === 1 && draft().layers[0].id === id && draft().layers[0].visible)
         return
