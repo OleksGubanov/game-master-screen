@@ -324,7 +324,8 @@ export function prepView(node, api, areaId) {
     }
     if (!view.childElementCount) view.append(el('span', 'muted', 'Загрузка…'))
     try {
-      const frame = await api.preview(data, { width: 1280, height: 720 })
+      const width = Math.min(1280, Math.max(400, view.clientWidth * (window.devicePixelRatio || 1)))
+      const frame = await api.preview(data, { width, height: Math.round(width * 9 / 16) })
       if (ticket !== key || disposed) return
       view.replaceChildren(frame)
     } catch {
@@ -698,10 +699,10 @@ export function controlView(node, api, areaId) {
       showPreview(false)
     if (live) {
       if (last !== live) {
-        const image = el('img')
+        const image = monitor.querySelector('img') || el('img')
         image.alt = 'Подтверждённый кадр'
         image.src = live.image
-        monitor.replaceChildren(image)
+        if (!image.isConnected) monitor.replaceChildren(image)
       }
       monitor.firstChild.style.width = context.zoom + '%'
       monitor.firstChild.style.height = context.zoom + '%'

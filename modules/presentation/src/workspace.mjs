@@ -1,5 +1,6 @@
 import { Director, compose } from './director.mjs'
 import { renderScene } from './render.mjs'
+import { paintFrame } from './pixels.mjs'
 import { validateState, layerOf } from './model.mjs'
 import { prepView, controlView, icon } from './views.mjs'
 
@@ -82,8 +83,21 @@ export function mountPresentation({
     history,
     past,
     future,
-    preview: (data, size) =>
-      compose(data, sources, size, true).then((scene) => renderScene(scene, size)),
+    async preview(data, size) {
+      const l = data.layers[0]
+      if (
+        data.layers.length === 1 &&
+        l.visible &&
+        !l.x &&
+        !l.y &&
+        l.scale === 100 &&
+        sources.items.get(l.id)?.type === 'map'
+      ) {
+        const { value } = await sources.resolve(l, size, true, true)
+        return paintFrame(value)
+      }
+      return renderScene(await compose(data, sources, size, true), size)
+    },
     revoke() {
       const ids = director.active?.layers.map((l) => l.id) || []
       director.curtain('revoked')

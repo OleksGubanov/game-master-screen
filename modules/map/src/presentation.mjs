@@ -50,11 +50,13 @@ export function accessReduced(before, after) {
 export class MapSource {
   #current
   #number = 0
-  constructor(store, media, sink) {
+  constructor(store, media, sink, cache) {
     this.store = store
     this.media = media
     this.sink = sink
-    this.stop = store.subscribe(null, () => this.update(true))
+    this.cache = cache
+    // A one-shot projection is driven by the host and needs no subscription.
+    this.stop = cache ? () => {} : store.subscribe(null, () => this.update(true))
   }
   get active() {
     return !!this.#current
@@ -103,6 +105,7 @@ export class MapSource {
       if (changed || !q.layer) {
         const light = w.zones[m.zone].light
         const signature = JSON.stringify([
+          m.id,
           m.x,
           m.y,
           m.width,
@@ -112,18 +115,41 @@ export class MapSource {
           light,
           light.clock ? w.hour : light.hour,
         ])
-        if (signature !== q.surfaceSignature) {
+        const shared = this.cache
+        const heightSource = this.media.get(m.terrain.source)
+        if (shared && signature === shared.signature && shared.heightSource === heightSource) {
+          q.layer = shared.layer
+        } else if (signature !== q.surfaceSignature) {
           q.layer = surface(m, light, w.hour, this.media)
           q.surfaceSignature = signature
+          if (shared) Object.assign(shared, { signature, heightSource, layer: q.layer })
         }
       }
       const { width, height } = q
       const cameraValue = q.mode === 'fit' ? camera(m) : q.mode === 'follow' ? q.readCamera() : q.c
       if (!cameraValue) return this.clear()
-      const g = canvas(width, height).getContext('2d')
-      draw(g, width, height, this.store, m, cameraValue, this.media, q.layer, null, 0, q.motion)
+      const cache = this.cache || q
+      if (cache.canvas?.width !== width || cache.canvas.height !== height) {
+        cache.canvas = canvas(width, height)
+        cache.background = { canvas: canvas(width, height) }
+      }
+      const g = cache.canvas.getContext('2d', { willReadFrequently: true, alpha: false })
+      draw(
+        g,
+        width,
+        height,
+        this.store,
+        m,
+        cameraValue,
+        this.media,
+        q.layer,
+        null,
+        0,
+        q.motion,
+        cache.background,
+      )
       const pixels = g.getImageData(0, 0, width, height)
-      seal(pixels, m, cameraValue, q.layer)
+      seal(pixels, m, cameraValue, q.layer, cache)
       q.ready = true
       this.sink({ seq: ++this.#number, pixels })
     } catch (error) {
@@ -157,31 +183,51 @@ export function consumer(target) {
 
 // Canvas antialiasing at fractional viewport edges must never leave a
 // transparent seam. Cover every output pixel overlapping any hidden cell.
-export function seal({ width, height, data }, m, c, { r, covered }) {
+export function seal({ width, height, data }, m, c, { r, covered }, cache = {}) {
   const t = transform(m, c, width, height),
     o = t.screen(m)
   const sx = r.width / (m.width * t.k),
     sy = r.height / (m.width * m.ratio * t.k)
+  const keys = [covered, width, height, o.x, o.y, sx, sy]
+  // Cache only opaque spans computed from exactly this mask and camera.
+  // New content (tokens, labels and markers) is always sealed after drawing.
+  if (!cache.sealKeys || keys.some((k, i) => k !== cache.sealKeys[i])) {
+    cache.spans = sealedSpans(width, height, r, covered, o, sx, sy)
+    cache.sealKeys = keys
+  }
+  const pixels = new Uint32Array(data.buffer, data.byteOffset, width * height)
+  const color = new Uint32Array(new Uint8Array([12, 16, 26, 255]).buffer)[0]
+  for (let i = 0; i < cache.spans.length; i += 2)
+    pixels.fill(color, cache.spans[i], cache.spans[i + 1])
+}
+
+function sealedSpans(width, height, r, covered, o, sx, sy) {
+  const spans = []
+  let lastTop, lastBottom, row
   for (let y = 0; y < height; y++) {
     const top = Math.floor((y - o.y) * sy),
       bottom = Math.ceil((y + 1 - o.y) * sy) - 1
-    for (let x = 0; x < width; x++) {
-      const left = Math.floor((x - o.x) * sx),
-        right = Math.ceil((x + 1 - o.x) * sx) - 1
-      let hide = left < 0 || right >= r.width || top < 0 || bottom >= r.height
-      for (let v = top; !hide && v <= bottom; v++)
-        for (let u = left; u <= right; u++)
-          if (covered[v * r.width + u]) {
-            hide = true
-            break
-          }
-      if (hide) {
-        const i = (y * width + x) * 4
-        data[i] = 12
-        data[i + 1] = 16
-        data[i + 2] = 26
-        data[i + 3] = 255
+    if (top !== lastTop || bottom !== lastBottom) {
+      lastTop = top
+      lastBottom = bottom
+      row = []
+      let masked = false
+      for (let x = 0; x < width; x++) {
+        const left = Math.floor((x - o.x) * sx),
+          right = Math.ceil((x + 1 - o.x) * sx) - 1
+        let hide = left < 0 || right >= r.width || top < 0 || bottom >= r.height
+        for (let v = top; !hide && v <= bottom; v++)
+          for (let u = left; u <= right; u++)
+            if (covered[v * r.width + u]) {
+              hide = true
+              break
+            }
+        if (hide !== masked) row.push(x)
+        masked = hide
       }
+      if (masked) row.push(width)
     }
+    for (const boundary of row) spans.push(y * width + boundary)
   }
+  return new Uint32Array(spans)
 }

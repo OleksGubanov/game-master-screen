@@ -138,8 +138,10 @@ function boot() {
           if (data[i] || data[i + 1] || data[i + 2]) return null
       }
       const { width, height } = image.getSize()
-      const factor = Math.min(1, 1280 / width, 960 / height)
-      return (factor < 1 ? image.resize({ width: Math.round(width * factor) }) : image).toDataURL()
+      // The preview is a capture of the player, never a speculative draft.
+      const factor = Math.min(1, 800 / width, 600 / height)
+      const preview = factor < 1 ? image.resize({ width: Math.max(1,Math.round(width * factor)), quality:'good' }) : image
+      return 'data:image/jpeg;base64,' + preview.toJPEG(90).toString('base64')
     },
   })
   const active = (e) => trusted(e, player, playerURL)

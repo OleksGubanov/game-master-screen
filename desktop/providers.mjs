@@ -72,6 +72,8 @@ export async function providers({
     fingerprints = new Map(),
     followers = new Map()
   let motion
+  // Bounded to the current public map. Kept in the trusted master process.
+  const projection = {}, privatePreview = {}
   const epoch = (id) => a.epochs[id] || 0
   const current = (id) => state(store).maps[id.slice(4)]
   const masterCamera = (id) => {
@@ -139,15 +141,19 @@ export async function providers({
   }
   function indexWorld(event) {
     const alive = new Set()
+    let listChanged = false
     function register(id, type, name, adapter, stamp, affected) {
       alive.add(id)
       const prev = sources.items.get(id)
+      if (!prev || prev.name !== name || (type === 'map' && prev.granted !== current(id).public))
+        listChanged = true
       if (!prev) add(id, type, name, adapter)
       const src = sources.items.get(id)
       src.name = name
       if (type === 'map') src.granted = current(id).public
       const before = fingerprints.get(id)
       const restricted = prev && (type === 'map' ? accessReduced(before, stamp) : before !== stamp)
+      if (restricted) listChanged = true
       if (restricted) invalidate(id, sources.allowed({ id }))
       else if (prev && affected) sources.notify(id, !sources.allowed({ id }))
       fingerprints.set(id, stamp)
@@ -161,7 +167,7 @@ export async function providers({
         m.title,
         {
           check,
-          read: (l, size, preview) =>
+          read: (l, size, preview, pixels) =>
             mapProjection(
               {
                 MapSource,
@@ -174,6 +180,7 @@ export async function providers({
               },
               l,
               size,
+              pixels ? (preview ? privatePreview : projection) : undefined,
             ),
           tools: (d) =>
             d.append(
@@ -239,12 +246,13 @@ export async function providers({
     }
     for (const key of fingerprints.keys())
       if (!alive.has(key)) {
+        listChanged = true
         invalidate(key)
         sources.items.delete(key)
         fingerprints.delete(key)
         delete a.grants[key]
       }
-    if (event) refresh()
+    if (event && listChanged) refresh()
   }
   function imageSource(key, img) {
     const name = a.names[key] || 'Изображение'

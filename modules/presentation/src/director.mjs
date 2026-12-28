@@ -1,9 +1,15 @@
 import { sceneValid } from './protocol.mjs'
+import { changedRegion, rasterOf } from './pixels.mjs'
+
+function singleMap(draft) {
+  const l = draft.layers[0]
+  return draft.layers.length === 1 && l.visible && l.x === 0 && l.y === 0 && l.scale === 100
+}
 
 export async function compose(draft, sources, size, preview = false) {
   const layers = []
   for (const l of draft.layers.filter((item) => item.visible)) {
-    const { type, value } = await sources.resolve(l, size, preview)
+    const { type, value } = await sources.resolve(l, size, preview, !preview && singleMap(draft))
     layers.push({ type, value, x: l.x, y: l.y, scale: l.scale })
   }
   const scene = { background: draft.background, layers }
@@ -35,6 +41,7 @@ export class Director {
     this.paused = false
     this.frozen = false
     this.confirmed = null
+    this.previousPixels = this.inFlightPixels = null
     this.delayed = false
     this.status = status
   }
@@ -81,6 +88,8 @@ export class Director {
           return
         }
         this.displayed = this.active
+        this.previousPixels = this.inFlightPixels
+        this.inFlightPixels = null
         this.status = this.frozen ? 'frozen' : this.paused ? 'paused' : 'live'
         this.confirmed = { rev: e.rev, image: e.image }
         this.sources.audible?.()
@@ -104,8 +113,30 @@ export class Director {
       // any in-flight decode. Only an emergency curtain rotates the session.
       this.ticket++
       this.busy = false
-      this.redacting = true
+      this.previousPixels = this.inFlightPixels = null
       this.displayed = this.confirmed = null
+      // A live single map can immediately replace a restricted frame with
+      // the full, sealed current map. Never wait for an older in-flight ACK.
+      // Frozen views, mixed layers and failed projections close first.
+      if (redact && current && !this.frozen && singleMap(this.active)) {
+        try {
+          const value = this.sources.sealed?.(this.active.layers[0], this.size)
+          if (value) {
+            const scene = {
+              background: this.active.background,
+              layers: [{ type: 'pixels', value, x: 0, y: 0, scale: 100 }],
+            }
+            if (sceneValid(scene) && this.allowed()) {
+              this.dirty = false
+              this.send(scene)
+              return
+            }
+          }
+        } catch {
+          // A failed synchronous replacement must collapse to black.
+        }
+      }
+      this.redacting = true
       this.status = 'redacting'
       this.pending = ++this.rev
       this.host.send({ session: this.session, rev: this.rev, scene: null })
@@ -120,6 +151,7 @@ export class Director {
     this.sources.stop()
     this.ticket++
     this.active = next
+    this.previousPixels = null
     this.frozen = this.paused = this.dirty = false
     this.status = 'loading'
     try {
@@ -147,17 +179,24 @@ export class Director {
       this.busy = false
       if (this.dirty) return this.refresh()
       if (!this.allowed()) return this.curtain('revoked')
-      const packet = { session: this.session, rev: ++this.rev, scene }
-      this.pending = this.rev
-      if (!this.confirmed) this.status = 'sending'
-      this.changed()
-      this.host.send(packet)
+      this.send(scene)
     } catch {
       if (job !== this.ticket) return
       this.busy = false
       if (this.dirty) return this.refresh()
       this.curtain('failed')
     }
+  }
+  send(scene) {
+    const pixels = rasterOf(scene)
+    this.inFlightPixels = pixels
+    if (pixels)
+      scene.layers[0].value = changedRegion(pixels, this.previousPixels, this.confirmed?.rev)
+    const packet = { session: this.session, rev: ++this.rev, scene }
+    this.pending = this.rev
+    if (!this.confirmed) this.status = 'sending'
+    this.changed()
+    this.host.send(packet)
   }
   toggleFreeze() {
     if (!this.active || (!this.confirmed && !this.frozen)) return

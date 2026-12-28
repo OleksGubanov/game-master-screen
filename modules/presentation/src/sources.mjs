@@ -1,3 +1,4 @@
+import { fullFrame } from './pixels.mjs'
 // Source adapters live entirely in the trusted process.
 export function raster(input, limit = 1920, format = 'image/png') {
   const width = input.videoWidth || input.naturalWidth || input.width
@@ -19,15 +20,21 @@ export function mapProjection(
   { MapSource, store, media, map, master, current, motion },
   layer,
   size,
+  cache,
 ) {
   if (!permittedMap(store, current(), media)) throw Error('Доступ к карте закрыт')
   let result
   const k = Math.min(1, 3840 / size.width, 2160 / size.height)
   const w = Math.max(1, Math.round(size.width * k)),
     h = Math.max(1, Math.round(size.height * k))
-  const renderer = new MapSource(store, media, (frame) => {
-    if (frame.pixels) result = frame.pixels
-  })
+  const renderer = new MapSource(
+    store,
+    media,
+    (frame) => {
+      if (frame.pixels) result = frame.pixels
+    },
+    cache,
+  )
   try {
     renderer.start(
       map,
@@ -38,6 +45,7 @@ export function mapProjection(
       motion,
     )
     if (!result) throw Error('Показ карты закрыт')
+    if (cache) return fullFrame(result)
     const c = document.createElement('canvas')
     c.width = w
     c.height = h
@@ -97,7 +105,12 @@ export class Sources {
     entry.granted = granted
     this.notify(id, !granted)
   }
-  async resolve(layer, size, preview) {
+  sealed(layer, size) {
+    const item = this.items.get(layer.id)
+    if (item?.type !== 'map' || !this.allowed(layer)) return null
+    return item.read(layer, size, false, true)
+  }
+  async resolve(layer, size, preview, pixels = false) {
     const { id } = layer,
       item = this.items.get(id)
     if (!this.allowed(layer)) throw Error('Доступ отозван')
@@ -105,8 +118,10 @@ export class Sources {
       const video = preview ? item.poster : this.playing.get(id)
       return { type: 'image', value: raster(video, 960, 'image/jpeg') }
     }
-    const value = await item.read(layer, size, preview)
+    const direct = pixels && item.type === 'map'
+    const value = await item.read(layer, size, preview, direct)
     if (!this.allowed(layer)) throw Error('Доступ отозван')
+    if (direct) return { type: 'pixels', value }
     return { type: item.type === 'text' || item.type === 'card' ? 'text' : 'image', value }
   }
   videoActive() {

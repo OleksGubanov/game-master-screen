@@ -1,4 +1,5 @@
-// Wire v1. Only renderer-safe values. Private IDs never enter the envelope.
+import { rasterOf } from './pixels.mjs'
+// Only renderer-safe values. Private IDs never enter the envelope.
 export const exact = (o, fields) =>
   !!o &&
   typeof o === 'object' &&
@@ -17,6 +18,27 @@ export const viewport = (o) =>
 export const color = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)
 export const placement = (o) =>
   between(o.x, -100, 100) && between(o.y, -100, 100) && between(o.scale, 5, 300)
+function validPixels(v) {
+  if (!exact(v, ['width', 'height', 'x', 'y', 'w', 'h', 'base', 'bytes'])) return false
+  const { width, height, x, y, w, h, base, bytes } = v
+  return (
+    positive(width) &&
+    positive(height) &&
+    width <= 3840 &&
+    height <= 2160 &&
+    positive(w) &&
+    positive(h) &&
+    Number.isSafeInteger(x) &&
+    Number.isSafeInteger(y) &&
+    x >= 0 &&
+    y >= 0 &&
+    x + w <= width &&
+    y + h <= height &&
+    (positive(base) || (base === 0 && w === width && h === height)) &&
+    bytes instanceof ArrayBuffer &&
+    bytes.byteLength === w * h * 4
+  )
+}
 export function sceneValid(o) {
   if (
     !exact(o, ['background', 'layers']) ||
@@ -28,12 +50,12 @@ export function sceneValid(o) {
     return false
   let bytes = 0
   for (const l of o.layers) {
-    if (
-      !exact(l, ['x', 'y', 'scale', 'type', 'value']) ||
-      !placement(l) ||
-      typeof l.value !== 'string'
-    )
-      return false
+    if (!exact(l, ['x', 'y', 'scale', 'type', 'value']) || !placement(l)) return false
+    if (l.type === 'pixels')
+      return (
+        o.layers.length === 1 && l.x === 0 && l.y === 0 && l.scale === 100 && validPixels(l.value)
+      )
+    if (typeof l.value !== 'string') return false
     bytes += l.value.length
     if (bytes > 32 * 1024 * 1024) return false
     if (l.type === 'text') {
@@ -100,7 +122,8 @@ export class OutputLink {
       !validPacket(p) ||
       p.session !== this.session ||
       p.rev <= this.rev ||
-      (this.pending && p.scene !== null)
+      (this.pending && p.scene !== null && !(this.rev && rasterOf(p.scene)?.base === 0)) ||
+      (rasterOf(p.scene)?.base && rasterOf(p.scene).base !== this.rev)
     )
       return false
     this.issue(p)

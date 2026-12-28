@@ -1,4 +1,5 @@
 import { newer, sceneValid } from './protocol.mjs'
+import { paintFrame, rasterOf } from './pixels.mjs'
 export async function decode(value) {
   const img = new Image()
   img.src = value
@@ -80,9 +81,13 @@ export function dimensions() {
 }
 export function receiveFrames(ack, draw = renderScene) {
   let last = { session: 0, rev: 0 },
+    liveCanvas,
+    painted = 0,
     ticket = 0
   const clear = () => {
     ticket++
+    liveCanvas = null
+    painted = 0
     document.body.replaceChildren()
   }
   const receive = async (p) => {
@@ -91,9 +96,14 @@ export function receiveFrames(ack, draw = renderScene) {
     if (!p.scene) clear()
     const current = ++ticket
     try {
-      const canvas = await draw(p.scene, dimensions())
+      const frame = rasterOf(p.scene)
+      const canvas = frame
+        ? paintFrame(frame, liveCanvas, painted)
+        : await draw(p.scene, dimensions())
       if (current !== ticket) return
-      document.body.replaceChildren(canvas)
+      if (canvas !== liveCanvas) document.body.replaceChildren(canvas)
+      liveCanvas = frame ? canvas : null
+      painted = p.rev
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           if (current === ticket) ack({ ...last, state: p.scene ? 'drawn' : 'black' }, canvas)

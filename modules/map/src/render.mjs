@@ -252,7 +252,7 @@ function drawToken(g, v, t, selected, time) {
   if (v.fields.length) tag(g, v.fields.join(' · '), 0, -r - 12, v.color)
   g.restore()
 }
-export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0, motion) {
+export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0, motion, projection) {
   const viewer = !ui,
     t = transform(m, c, w, h)
   g.save()
@@ -293,10 +293,11 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0, motion
     }
     g.restore()
   }
-  const cache = ui?.background
+  const cache = ui?.background || projection
   if (cache) {
     const keys = [
-      m,
+      projection ? JSON.stringify([m.id, m.grid, m.layers, m.marks]) : m,
+      media.get(m.image),
       layer,
       w,
       h,
@@ -305,8 +306,8 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0, motion
       t.k,
       g.canvas.width,
       g.canvas.height,
-      ui.mark,
-      ui.stroke?.id,
+      ui?.mark,
+      ui?.stroke?.id,
     ]
     if (!cache.keys || keys.some((value, i) => value !== cache.keys[i])) {
       const bitmap = cache.canvas
