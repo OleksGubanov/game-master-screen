@@ -96,13 +96,35 @@ export function resourceLibrary(d, kind = 'views') {
     const api = d.app.materials
     const search = input(tools, local.query, 'Поиск материалов')
     search.type = 'search'
+    const category = select(tools, [], '', () => render(), 'Категория материалов')
     btn(tools, 'Создать', api.menu, 'primary', 'Создать в библиотеке')
     const labels = { node: 'Карточка', scene: 'Полотно', map: 'Карта', media: 'Медиа' }
     const list = div(panel, 'material-list')
     const render = () => {
-      const items = api
-        .list()
-        .filter((item) => normalize(item.name).includes(normalize(search.value)))
+      const all = api.list()
+      const value = category.value
+      category.replaceChildren(new Option('Все категории', ''))
+      for (const [key, title] of Object.entries({
+        ...labels,
+        image: 'Изображения',
+        video: 'Видео',
+        audio: 'Звуки',
+        text: 'Документы',
+      }))
+        category.add(new Option(title, key))
+      for (const k of new Set(all.map((i) => i.category).filter(Boolean)))
+        category.add(new Option(k, 'tag-' + k))
+      category.value = value
+      if (category.selectedIndex < 0) category.selectedIndex = 0
+      const items = all
+        .filter(
+          (item) =>
+            !category.value ||
+            [item.kind, item.type, 'tag-' + item.category].includes(category.value),
+        )
+        .filter((item) =>
+          normalize(item.name + ' ' + (item.category || '')).includes(normalize(search.value)),
+        )
       list.replaceChildren()
       for (const item of items) {
         const row = div(list, 'material-row')
@@ -124,7 +146,17 @@ export function resourceLibrary(d, kind = 'views') {
         add('Копия', 'copy')
         if (item.kind === 'node') add('На карту', 'place')
         if (item.kind === 'media' && item.thumbnail) add('Создать карту', 'map')
-        add('К показу', 'prepare')
+        if (item.kind === 'media') {
+          add('Категория', 'category')
+          add('Заменить файл', 'replace')
+        }
+        if (item.type === 'audio') {
+          add('Фон', 'play')
+          add('Эффект', 'effect')
+        } else {
+          add('К показу', 'prepare')
+          if (api.quick) add('Показать сейчас', 'show')
+        }
         add('Удалить', 'delete')
       }
       count.textContent = 'Материалов · ' + items.length

@@ -285,6 +285,7 @@ export function prepView(node, api, areaId) {
   const picker = el('input')
   picker.type = 'file'
   picker.accept = 'image/png,image/jpeg,image/webp,video/webm,video/mp4'
+  picker.multiple = !!p.importBatch
   picker.hidden = true
   picker.setAttribute('aria-label', 'Файл источника')
   const side = el('aside', 'library'),
@@ -325,7 +326,7 @@ export function prepView(node, api, areaId) {
     if (!view.childElementCount) view.append(el('span', 'muted', 'Загрузка…'))
     try {
       const width = Math.min(1280, Math.max(400, view.clientWidth * (window.devicePixelRatio || 1)))
-      const frame = await api.preview(data, { width, height: Math.round(width * 9 / 16) })
+      const frame = await api.preview(data, { width, height: Math.round((width * 9) / 16) })
       if (ticket !== key || disposed) return
       view.replaceChildren(frame)
     } catch {
@@ -352,9 +353,10 @@ export function prepView(node, api, areaId) {
   picker.onchange = async () => {
     try {
       if (!picker.files.length) return
-      await p.import(picker.files[0])
+      if (p.importBatch) await p.importBatch(picker.files)
+      else await p.import(picker.files[0])
       api.refresh()
-      notice('Файл в источниках. Выберите его для подготовки.')
+      if (!p.importBatch) notice('Файл в источниках. Выберите его для подготовки.')
     } catch (e) {
       notice(e.message)
     } finally {

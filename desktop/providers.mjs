@@ -11,6 +11,8 @@ import {
   button,
 } from '../modules/presentation/src/index.mjs'
 import { mapProjection } from '../modules/presentation/src/sources.mjs'
+import { labels, formatOf, readAsset } from './media.mjs'
+import { change, styleOf } from '../modules/map/src/world.mjs'
 
 function videoOf(url) {
   return new Promise((resolve, reject) => {
@@ -32,11 +34,20 @@ export function resources({ store, files, media, data }) {
       summary: 'Карта',
       thumbnail: files[m.image],
     })),
-    ...[...media.keys(), ...Object.keys(data.assets.videos)].map((id) => ({
+    ...[
+      ...media.keys(),
+      ...Object.keys(data.assets.videos),
+      ...Object.keys(data.assets.texts),
+      ...Object.keys(data.assets.audio),
+    ].map((id) => ({
       id,
       kind: 'media',
       name: data.assets.names[id] || 'Материал',
-      summary: files[id] ? 'Изображение' : 'Видео',
+      type: formatOf(files, data.assets, id),
+      category: data.assets.categories[id] || '',
+      summary: [labels[formatOf(files, data.assets, id)], data.assets.categories[id]]
+        .filter(Boolean)
+        .join(' · '),
       thumbnail: files[id],
     })),
   ]
@@ -66,6 +77,8 @@ export async function providers({
   openMap,
   findMap,
   notice,
+  sound,
+  related = () => false,
 }) {
   const sources = new Sources(),
     a = data.assets,
@@ -288,6 +301,13 @@ export async function providers({
         ),
     })
   }
+  function textSource(key) {
+    add('file-' + key, 'text', a.names[key] || 'Документ', {
+      read: () => a.texts[key],
+      check: () => !!a.texts[key]?.trim(),
+      tools: (d) => d.append(el('pre', 'gms-document', a.texts[key])),
+    })
+  }
   function registerImage(name, url, img) {
     const key = uid()
     a.names[key] = name
@@ -299,10 +319,13 @@ export async function providers({
     refresh()
     return { key, img }
   }
-  async function videoSource(key, url, name) {
+  async function prepareVideo(url) {
     const poster = await videoOf(url),
       output = await videoOf(url)
-    add('file-' + key, 'video', name, { poster, output, thumb: raster(poster, 200, 'image/jpeg') })
+    return { poster, output, thumb: raster(poster, 200, 'image/jpeg') }
+  }
+  async function videoSource(key, url, name) {
+    add('file-' + key, 'video', name, await prepareVideo(url))
   }
   function shotSource(id, shot, img) {
     add(id, 'snapshot', shot.name, {
@@ -314,6 +337,7 @@ export async function providers({
   }
   indexWorld()
   for (const [key, img] of media) imageSource(key, img)
+  for (const key of Object.keys(a.texts)) textSource(key)
   for (const [key, url] of Object.entries(a.videos)) {
     try {
       await videoSource(key, url, a.names[key])
@@ -362,21 +386,37 @@ export async function providers({
     },
     rename(key, name) {
       const item = sources.items.get('file-' + key)
-      ensure(item, 'Файл недоступен')
-      item.name = a.names[key] = name
+      ensure(item || a.audio[key], 'Файл недоступен')
+      if (item) item.name = name
+      a.names[key] = name
       changed()
       library.update()
       refresh()
     },
+    categorize(key, label) {
+      ensure(formatOf(files, a, key) && label.length <= 120, 'Укажите категорию до 120 символов')
+      if (label.trim()) a.categories[key] = label.trim()
+      else delete a.categories[key]
+      changed()
+      library.update()
+    },
     async duplicate(key) {
-      const name = a.names[key] + ' · копия'
+      const name = (a.names[key] || 'Материал').slice(0, 490) + ' · копия'
       if (media.has(key)) return registerImage(name, files[key], media.get(key)).key
       const id = uid(),
         url = a.videos[key]
-      ensure(url, 'Файл недоступен')
-      await videoSource(id, url, name)
-      a.videos[id] = url
+      ensure(url || a.audio[key] || a.texts[key], 'Файл недоступен')
+      if (url) {
+        await videoSource(id, url, name)
+        a.videos[id] = url
+      }
       a.names[id] = name
+      if (a.categories[key]) a.categories[id] = a.categories[key]
+      if (a.texts[key]) {
+        a.texts[id] = a.texts[key]
+        textSource(id)
+      }
+      if (a.audio[key]) a.audio[id] = a.audio[key]
       changed()
       library.update()
       refresh()
@@ -385,6 +425,7 @@ export async function providers({
     remove(key) {
       const id = 'file-' + key
       const w = state(store)
+      ensure(!related(key), 'Материал используется в игре. Сначала снимите привязку.')
       const uses = (m) =>
         m.image === key ||
         m.terrain.source === key ||
@@ -396,35 +437,68 @@ export async function providers({
         'Файл используется картой или токеном. Сначала замените его в редакторе.',
       )
       invalidate(id)
+      if (a.audio[key]) sound?.stop(key)
       sources.items.delete(id)
       media.delete(key)
       delete files[key]
       delete a.videos[key]
+      delete a.audio[key]
+      delete a.categories[key]
+      delete a.texts[key]
       delete a.names[key]
       delete a.grants[id]
       changed()
       library.update()
       refresh()
     },
-    async import(file) {
-      if (file.type.startsWith('image/')) {
-        const { img, url } = await ui.readMedia(file)
-        return registerImage(file.name, url, img).key
+    async import(file, replaceKey) {
+      const asset = await readAsset(file)
+      const key = replaceKey || uid(),
+        id = 'file-' + key
+      const video = asset.type === 'video' ? await prepareVideo(asset.url) : null
+      if (replaceKey) {
+        ensure(formatOf(files, a, key) === asset.type, 'Выберите файл того же типа')
+        // Even an image previously granted for display needs new consent.
+        // Close all affected views and their snapshots BEFORE switching bytes.
+        if (asset.type === 'image') {
+          const w = state(store)
+          const uses = (m) =>
+            m.image === key ||
+            m.terrain.source === key ||
+            Object.values(m.tokens).some((t) => styleOf(w, t).image === key)
+          const maps = Object.values(w.maps).filter(uses)
+          for (const m of maps) invalidate('map-' + m.id)
+          if (maps.length)
+            change(store, 'map.replaceAsset', (next) => {
+              for (const prev of maps) {
+                const m = next.maps[prev.id]
+                m.public = false
+                for (const t of Object.values(m.tokens))
+                  if (styleOf(next, t).image === key) t.portrait = false
+              }
+            })
+        }
+        if (asset.type === 'audio') sound?.stop(key)
+        invalidate(id)
+        delete a.grants[id]
+        sources.items.delete(id)
       }
-      ensure(
-        ['video/webm', 'video/mp4'].includes(file.type) && file.size <= 75000000,
-        'WebM или MP4 до 75 МБ',
-      )
-      const key = uid()
-      const url = await new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(reader.result)
-        reader.onerror = () => reject(reader.error)
-        reader.readAsDataURL(file)
-      })
-      await videoSource(key, url, file.name)
-      a.videos[key] = url
-      a.names[key] = file.name
+      a.names[key] = (replaceKey && a.names[key]) || file.name
+      if (asset.type === 'audio') a.audio[key] = asset.url
+      if (asset.type === 'text') {
+        a.texts[key] = asset.text
+        textSource(key)
+      }
+      if (asset.type === 'video') {
+        a.videos[key] = asset.url
+        add(id, 'video', a.names[key], video)
+      }
+      if (asset.type === 'image') {
+        files[key] = asset.url
+        media.set(key, asset.img)
+        imageSource(key, asset.img)
+        if (replaceKey) indexWorld()
+      }
       changed()
       library.update()
       refresh()

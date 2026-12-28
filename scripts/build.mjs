@@ -22,7 +22,7 @@ const node = {
   platform: 'node',
   format: 'cjs',
   external: ['electron'],
-  define:{__TEST__:JSON.stringify(testing)},
+  define: { __TEST__: JSON.stringify(testing) },
   minifySyntax: !testing,
   target: 'node24',
 }
@@ -72,7 +72,7 @@ const bundle = await build({
   ...web,
   entryPoints: ['desktop/studio.mjs'],
   outfile: out + '/master.js',
-  loader: { '.woff2': 'dataurl', '.jpg': 'dataurl', '.webm': 'dataurl' },
+  loader: { '.woff2': 'dataurl', '.jpg': 'dataurl', '.webm': 'dataurl', '.ogg': 'dataurl' },
   define: {
     MAP_LIGHT_WORKER: JSON.stringify(worker.outputFiles[0].text),
     __TEST__: JSON.stringify(testing),

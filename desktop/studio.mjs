@@ -58,6 +58,8 @@ import {
 } from '../modules/presentation/src/index.mjs'
 import { openProject, blank, writer, cardId } from './project.mjs'
 import { providers as makeProviders, resources } from './providers.mjs'
+import { SoundDesk } from './audio.mjs'
+import { accept, formatOf, importBatch } from './media.mjs'
 
 const bar = document.querySelector('#bar'),
   info = document.querySelector('#info'),
@@ -118,6 +120,23 @@ async function boot() {
     timer
   const io = writer({ db, revision: record?.revision ?? 0, capture, status: saveStatus })
   const changed = io.changed
+  let play
+  const sound = new SoundDesk(data.assets, changed, (message) => {
+    if (message) notice(message)
+    mute.classList.toggle('on', sound.playing)
+    play?.updateSound()
+  })
+  function silence() {
+    sound.stop()
+    providers.sources.sound = false
+    providers.sources.audible()
+    document.querySelectorAll('audio,video').forEach((v) => {
+      v.muted = true
+      v.pause()
+    })
+    notice('Все звуки остановлены')
+  }
+  const mute = button('Отключить все звуки · Ctrl+Shift+M', 'mute', silence, '', 'silence')
   const cache = workbench(store.projectId, data.preferences, changed)
   function capture() {
     for (const [id, api] of cards) workspace.cards[id] = api.captureState()
@@ -237,15 +256,48 @@ async function boot() {
     }
     const item = library.resolve(kind, id)
     ensure(item, 'Нет материала')
-    const d = dialog(item.name),
-      image = el(files[id] ? 'img' : 'video')
-    image.src = files[id] || data.assets.videos[id]
-    image.controls = true
-    d.onclose = () => {
-      image.pause?.()
-      d.remove()
+    const d = dialog(item.name)
+    if (item.type === 'text') d.append(el('pre', 'gms-document', data.assets.texts[id]))
+    else if (item.type === 'audio') {
+      d.append(
+        el('p', 'muted', 'Звук пойдёт на выбранное в Windows устройство.'),
+        button('Включить фоном', 'sound', () => attempt(() => sound.play(id)), 'Фон'),
+        button('Воспроизвести эффект', 'play', () => attempt(() => sound.play(id, true)), 'Эффект'),
+        button('Остановить этот звук', 'power', () => sound.stop(id), 'Стоп'),
+      )
+      return
+    } else {
+      const image = el(files[id] ? 'img' : 'video')
+      image.src = files[id] || data.assets.videos[id]
+      image.controls = true
+      image.classList.add('private-trial')
+      d.onclose = () => image.pause?.()
+      d.append(image)
     }
-    d.append(image)
+    d.append(
+      button(
+        'Передать в подготовку',
+        'layers',
+        () => {
+          d.close()
+          attempt(() => prepare(item))
+        },
+        'К показу',
+      ),
+    )
+    if (play)
+      d.append(
+        button(
+          'Показать сейчас',
+          'monitor',
+          () => {
+            d.close()
+            attempt(() => play.show('file-' + id))
+          },
+          'Показать сейчас',
+          'accent',
+        ),
+      )
   }
   function hasDraft(id) {
     return (
@@ -267,18 +319,40 @@ async function boot() {
     canRemove: (id) => canRemoveNode(store, id) && !hasDraft(id),
     navigate,
   })
-  function importFile(asMap = false) {
+  async function addFiles(files, asMap = false, replaceKey) {
+    const { added, errors } = await importBatch(
+      files,
+      (f) => providers.import(f, replaceKey),
+      (i, n) => {
+        if (n > 1) notice('Загрузка · ' + i + ' / ' + n)
+      },
+    )
+    if (errors.length) {
+      const d = dialog('Добавлено · ' + added.length + ' из ' + files.length)
+      d.append(
+        el('p', 'muted', 'Не удалось добавить следующие файлы'),
+        el('pre', 'gms-document', errors.join('\n')),
+      )
+    } else if (added.length) {
+      notice(
+        replaceKey
+          ? 'Файл заменён. Проверьте доступ перед показом.'
+          : 'Добавлено в библиотеку · ' + added.length,
+      )
+    }
+    if (asMap && added.length) mapFromImage(added[0], files[0].name)
+    return added
+  }
+  function importFile(asMap = false, replaceKey) {
     const input = el('input')
     input.type = 'file'
-    input.accept = 'image/png,image/jpeg,image/webp' + (asMap ? '' : ',video/mp4,video/webm')
-    input.onchange = () =>
-      attempt(async () => {
-        const file = input.files[0]
-        if (!file) return
-        const id = await providers.import(file)
-        if (asMap) return mapFromImage(id, file.name)
-        prepare({ kind: 'media', id })
-      })
+    input.multiple = !asMap && !replaceKey
+    input.accept = asMap
+      ? accept.image
+      : replaceKey
+        ? accept[formatOf(files, data.assets, replaceKey)]
+        : Object.values(accept).join(',')
+    input.onchange = () => attempt(() => addFiles(input.files, asMap, replaceKey))
     input.click()
   }
   function mapFromImage(id, name) {
@@ -362,12 +436,21 @@ async function boot() {
         ['scene', 'Полотно сценария', 'text'],
         ['map', 'Пустая карта', 'map'],
         ['background', 'Карта из файла', 'image'],
-        ['media', 'Изображение или видео', 'upload'],
+        ['media', 'Файлы · изображения, видео, звук, TXT и MD', 'upload'],
       ])
         command(d, name, glyph, () => createMaterial(kind))
     },
     async run(item, action) {
       const { id, kind, name } = item
+      if (action === 'replace') return importFile(false, id)
+      if (action === 'category') {
+        const label = await ui.ask('Категория файла', data.assets.categories[id] || '')
+        if (label !== null) providers.categorize(id, label)
+        return
+      }
+      if (action === 'play') return sound.play(id)
+      if (action === 'effect') return sound.play(id, true)
+      if (action === 'show') return play.showItem(item)
       if (action === 'prepare') return prepare(item)
       if (action === 'place') return place(id)
       if (action === 'map') return mapFromImage(id, name)
@@ -391,7 +474,9 @@ async function boot() {
           return card(duplicateObject(store, id), 'editor')
         }
         if (kind === 'scene') return navigate({ kind, id: world.duplicate(id) })
-        return prepare({ kind, id: await providers.duplicate(id) })
+        const copy = await providers.duplicate(id)
+        if (data.assets.audio[copy]) return notice('Звук скопирован')
+        return prepare({ kind, id: copy })
       }
       return navigate(item)
     },
@@ -481,7 +566,10 @@ async function boot() {
     openMap,
     findMap,
     notice,
+    sound,
+    related: (key) => play?.uses(key),
   })
+  providers.importBatch = (files) => addFiles(files)
   const mapHost = {
     materials,
     store,
@@ -645,6 +733,7 @@ async function boot() {
     if (!agreed) return
     document.body.inert = true
     try {
+      silence()
       module.director.curtain()
       host.disconnect()
       await io.replace(incoming.data)
@@ -677,6 +766,7 @@ async function boot() {
     })
     command(d, 'Создать объект', 'card', () => createMaterial('node'))
     command(d, 'Создать материал', 'plus', materials.menu)
+    command(d, 'Импорт файлов', 'upload', () => importFile())
   }
   function docksMenu() {
     const d = dialog('Доки')
@@ -731,6 +821,7 @@ async function boot() {
     button('Отменить · Ctrl+Z', 'undo', () => attempt(() => travel())),
     button('Вернуть · Ctrl+Y', 'redo', () => attempt(() => travel(true))),
     el('div', 'grow'),
+    mute,
     output,
     blackout,
   )
@@ -778,6 +869,11 @@ async function boot() {
   })
   addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey)) return
+    if (e.shiftKey && e.code === 'KeyM') {
+      e.preventDefault()
+      if (!e.repeat) silence()
+      return
+    }
     if (e.shiftKey && e.code === 'KeyB') {
       e.preventDefault()
       if (!e.repeat) module.director.curtain()
@@ -808,6 +904,7 @@ async function boot() {
     })
   })
   addEventListener('pagehide', () => {
+    sound.stop()
     off()
     module.dispose()
     providers.dispose()
@@ -831,6 +928,8 @@ async function boot() {
       capture,
       world,
       providers,
+      sound,
+      addFiles,
       library,
       materials,
       module,

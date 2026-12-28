@@ -14,6 +14,7 @@ import {
   controlId,
 } from '../modules/presentation/src/index.mjs'
 import { z } from 'zod'
+import { checkAudio } from './media.mjs'
 
 export const cardId = 'gms.cards.workspace'
 const known = [
@@ -49,11 +50,25 @@ export function layout(saved) {
   return new DockCore(JSON.parse(core.serialize()))
 }
 const key = z.string().refine(validId)
+const volume = z.number().min(0).max(1)
+export const defaultMix = () => ({ background: 0.52, effect: 0.68, loop: true })
 const permissions = z.object({
   grants: z.record(key, z.boolean()),
   epochs: z.record(key, z.number().int().nonnegative()),
   fields: z.record(key, z.array(z.object({ block: key, key }))),
   names: z.record(key, z.string().max(500)),
+  categories: z.record(key, z.string().max(120)).default({}),
+  texts: z.record(key, z.string().trim().min(1).max(4000)).default({}),
+  audio: z
+    .record(
+      key,
+      z
+        .string()
+        .max(66666800)
+        .regex(/^data:audio\/(mpeg|ogg|wav|flac|mp4);base64,[A-Za-z0-9+/]+=*$/),
+    )
+    .default({}),
+  mix: z.object({ background: volume, effect: volume, loop: z.boolean() }).default(defaultMix),
   videos: z.record(key, z.string().regex(/^data:video\/(mp4|webm);base64,[A-Za-z0-9+/]+=*$/)),
   shots: z.record(
     key,
@@ -76,7 +91,18 @@ function start({ store, files = {}, workspace = {} }) {
     scenario: {},
     first: scene,
     show: { version: 1, scenes: [a], selected: a.key, contexts: {} },
-    assets: { grants: {}, epochs: {}, fields: {}, names: {}, videos: {}, shots: {} },
+    assets: {
+      grants: {},
+      epochs: {},
+      fields: {},
+      names: {},
+      videos: {},
+      shots: {},
+      audio: {},
+      texts: {},
+      categories: {},
+      mix: defaultMix(),
+    },
   }
 }
 export const blank = () => start({ store: project('Новая карта') })
@@ -90,14 +116,25 @@ export async function openProject(raw) {
   validateContexts(data.scenario)
   scenarioWorld(store).read(data.first)
   validateState(data.show)
-  for(const id of Object.keys(data.assets?.shots??{}))ensure(id.startsWith('shot-'),'Неверный ключ снимка')
-  for(const id of Object.keys(data.assets?.videos??{}))ensure(!Object.hasOwn(files,id),'Повторный ID материала')
+  for (const id of Object.keys(data.assets?.shots ?? {}))
+    ensure(id.startsWith('shot-'), 'Неверный ключ снимка')
+  const ids = [files, data.assets?.videos, data.assets?.audio, data.assets?.texts].flatMap((v) =>
+    Object.keys(v || {}),
+  )
+  ensure(ids.length === new Set(ids).size, 'Повторный ID материала')
   z.record(key, z.object({}).passthrough()).parse(data.show.contexts)
   z.record(key, z.unknown()).parse(workspace.contexts)
   z.record(key, z.object({ projectId: z.literal(store.projectId) }).passthrough()).parse(
     workspace.cards,
   )
   data.assets = permissions.parse(data.assets)
+  for (const [id, url] of Object.entries(data.assets.audio)) {
+    try {
+      await checkAudio(url)
+    } catch {
+      throw Error('Повреждён звук · ' + (data.assets.names[id] || id))
+    }
+  }
   for (const [id, shot] of Object.entries(data.assets.shots)) {
     ensure(/^(map|card|scene|file)-/.test(shot.parent) && id !== shot.parent, 'Недопустимый снимок')
     await decode(shot.url)
