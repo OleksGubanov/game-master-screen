@@ -44,7 +44,17 @@ export function newMap(title, zone, image, ratio = 0.625) {
     y: 0,
     width: 40,
     ratio,
-    grid: { type: 'square', size: 2, x: 0, y: 0, snap: false, show: false, public: false },
+    grid: {
+      type: 'square',
+      size: 2,
+      x: 0,
+      y: 0,
+      snap: false,
+      show: false,
+      public: false,
+      color: '#eef4ff',
+      alpha: 0.32,
+    },
     tokens: {},
     layers: [{ id: layer, title: 'Заметки', show: true, public: false }],
     marks: [],
@@ -145,6 +155,7 @@ export function canRemoveNode(store, id) {
   const w = state(store)
   return (
     selectable(store.get('nodes', id)) &&
+    !Object.values(w.zones).some((z) => z.light.lamps.some((l) => l.owner === id)) &&
     !Object.values(w.maps).some((m) => m.tokens[id] || m.marks.some((a) => a.link === id)) &&
     !Object.values(w.parties).some((p) => p.ids.includes(id)) &&
     !nodes(store).some((n) => address(n)?.owner === id)
@@ -160,6 +171,8 @@ export function deleteObject(s, id) {
     (tx) => {
       if (!canRemoveNode(s, id)) {
         const w = tx.edit('nodes', rootId).workspace
+        for (const zone of Object.values(w.zones))
+          zone.light.lamps = zone.light.lamps.filter((l) => l.owner !== id)
         for (const map of Object.values(w.maps)) {
           delete map.tokens[id]
           for (const a of map.marks) if (a.link === id) delete a.link
@@ -306,7 +319,10 @@ export function tokens(
   const w = state(s),
     out = []
   if (viewer && m.public !== true) return out
-  for (const t of Object.values(m.tokens)) {
+  const ordered = Object.values(m.tokens).sort(
+    (a, b) => (styleOf(w, a).order ?? 0) - (styleOf(w, b).order ?? 0),
+  )
+  for (const t of ordered) {
     const n = object(s, t.id),
       p = address(n)
     if (p?.zone !== m.zone || (viewer && (n.secret || t.public !== true || !visible(p)))) continue
@@ -334,6 +350,8 @@ export function tokens(
       y: at.y,
       color: style.color,
       frame: style.frame,
+      scale: style.scale ?? 1,
+      rotation: style.rotation ?? 0,
       pulse: style.pulse ?? w.pulse,
       name,
       fields,

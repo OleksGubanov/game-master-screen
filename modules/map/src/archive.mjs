@@ -19,7 +19,21 @@ export const lighting = z.object({
   cloud: z.number().min(0).max(1),
   sun: lightBody,
   moon: lightBody,
-  lamps: z.array(point.extend({ id, height: positive, range: positive, color })).max(64),
+  lamps: z
+    .array(
+      point.extend({
+        id,
+        height: positive,
+        range: positive,
+        color,
+        enabled: bool.optional(),
+        marker: bool.optional(),
+        owner: id.optional(),
+        strength: z.number().min(0).max(8).optional(),
+        softness: z.number().min(0).max(1).optional(),
+      }),
+    )
+    .max(64),
 })
 const origin = z.object({ mark: id, map: id })
 const shape = z.object({
@@ -37,6 +51,9 @@ const style = z.object({
   pulse: z.number().min(0).max(5).nullable(),
   nonzero: bool.optional(),
   image: id.nullable().optional(),
+  scale: z.number().min(0.25).max(6).optional(),
+  rotation: z.number().min(-360).max(360).optional(),
+  order: num.optional(),
 })
 const mark = z.object({
   id,
@@ -68,6 +85,8 @@ const map = point.extend({
   grid: point.extend({
     type: z.enum(gridShapes.map(([key]) => key)),
     size: positive,
+    color: color.optional(),
+    alpha: z.number().min(0).max(1).optional(),
     snap: bool,
     show: bool,
     public: bool,

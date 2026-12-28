@@ -4,6 +4,22 @@ import { surface, draw, canvas, terrainGrid } from './render.mjs'
 
 import { fogCells, index } from './terrain.mjs'
 
+// A moving light must never disclose a hidden character by its glow.
+export function publicLight(s, m) {
+  const light = state(s).zones[m.zone].light
+  return {
+    ...light,
+    viewer: true,
+    lamps: light.lamps.filter((l) => {
+      if (!l.owner) return true
+      if (!m.tokens[l.owner]?.public) return false
+      const n = object(s, l.owner),
+        p = address(n)
+      return !n.secret && p?.zone === m.zone && p.x === l.x && p.y === l.y
+    }),
+  }
+}
+
 // GM-only list of what the previous frame could reveal. Compare actual fog
 // cells, so revealing an area or moving a visible token needs no blackout.
 export function mapAccess(s, m, media, previous) {
@@ -19,6 +35,10 @@ export function mapAccess(s, m, media, previous) {
   const grant = (...key) => grants.add(JSON.stringify(key))
   if (m.public) grant('map', m.image)
   if (m.grid.public) grant('grid')
+  const light = publicLight(s, m)
+  if (light.enabled)
+    for (const lamp of light.lamps)
+      if (lamp.enabled !== false && visible(lamp)) grant('lamp', lamp.id, !!lamp.marker)
   for (const a of m.marks) {
     const layer = m.layers.find((l) => l.id === a.layer)
     if (a.public && layer?.public && layer.show) grant('mark', a.id)
@@ -103,7 +123,7 @@ export class MapSource {
         return this.clear()
       if (q.mode === 'snapshot' && q.ready) return
       if (changed || !q.layer) {
-        const light = w.zones[m.zone].light
+        const light = publicLight(this.store, m)
         const signature = JSON.stringify([
           m.id,
           m.x,

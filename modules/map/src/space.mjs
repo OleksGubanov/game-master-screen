@@ -74,8 +74,11 @@ export function contain(s, id, owner, kind = 'container') {
   object(s, owner)
   for (let at = owner; at; at = address(object(s, at))?.owner)
     ensure(at !== id, 'Нельзя создать цикл вложения')
-  change(s, 'space.contain', (_, tx) => {
+  change(s, 'space.contain', (w, tx) => {
     identity(tx.edit('nodes', id)).location = { owner, kind }
+    for (const z of Object.values(w.zones)) {
+      for (const lamp of z.light.lamps) if (lamp.owner === id) lamp.enabled = false
+    }
   })
 }
 export function move(
@@ -110,6 +113,13 @@ export function move(
         y = point.y + (place ? 0 : p.y - first.y)
       ensure([x, y].every(Number.isFinite))
       identity(tx.edit('nodes', id)).location = { zone: out.zone, x, y }
+      for (const zone of Object.values(w.zones)) {
+        for (const lamp of zone.light.lamps) {
+          if (lamp.owner !== id) continue
+          if (zone.id === out.zone) Object.assign(lamp, { x, y })
+          else lamp.enabled = false
+        }
+      }
       out.tokens[id] ??= { ...token(id), style: m.tokens[id]?.style || 'basic' }
       // A new visit must not reactivate stale permissions on another view.
       if (p?.zone !== out.zone)

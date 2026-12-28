@@ -72,8 +72,10 @@ export async function providers({
     fingerprints = new Map(),
     followers = new Map()
   let motion
+  let pointer, pointTimer
   // Bounded to the current public map. Kept in the trusted master process.
-  const projection = {}, privatePreview = {}
+  const projection = {},
+    privatePreview = {}
   const epoch = (id) => a.epochs[id] || 0
   const current = (id) => state(store).maps[id.slice(4)]
   const masterCamera = (id) => {
@@ -174,7 +176,13 @@ export async function providers({
                 store,
                 media,
                 map: m.id,
-                motion: !preview && motion?.map === current(id) ? motion.drag : null,
+                motion:
+                  !preview && pixels
+                    ? {
+                        ...(motion?.map === current(id) ? motion.drag : { ids: [] }),
+                        pointer: pointer?.id === id ? pointer.p : null,
+                      }
+                    : null,
                 current: () => current(id),
                 master: () => masterCamera(id),
               },
@@ -335,6 +343,19 @@ export async function providers({
       motion = drag ? { map, drag } : null
       if (state(store).maps[map.id] === map) sources.notify('map-' + map.id)
     },
+    point(map, p) {
+      const id = 'map-' + map.id
+      ensure(map.public && sources.allowed({ id }), 'Карта не открыта игрокам')
+      clearTimeout(pointTimer)
+      const before = pointer?.id
+      pointer = { id, p }
+      if (before && before !== id) sources.notify(before)
+      sources.notify(id)
+      pointTimer = setTimeout(() => {
+        pointer = null
+        sources.notify(id)
+      }, 3000)
+    },
     follow(dock) {
       followers.set(dock.map.id, dock)
       sources.notify('map-' + dock.map.id)
@@ -432,6 +453,7 @@ export async function providers({
     dispose() {
       off()
       sources.stop()
+      clearTimeout(pointTimer)
       followers.clear()
     },
   }

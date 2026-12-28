@@ -79,6 +79,7 @@ export function bind(d) {
         }
       }
       if (tool === 'hand') return begin('pan')
+      if (tool === 'point') return d.point(p)
       if (tool === 'select') {
         const selected = m.marks.find(
           (a) => a.id === d.mark && ['line', 'rect', 'ellipse'].includes(a.kind),
@@ -293,12 +294,11 @@ export function bind(d) {
         if (['lamp', 'range'].includes(type) && d.movingLamp && d.map.id === m.id) {
           const { id, x, y, range } = d.movingLamp
           d.dragLight = null
-          d.preview((q) =>
-            Object.assign(
-              q.light.lamps.find((l) => l.id === id),
-              { x, y, range },
-            ),
-          )
+          d.editLamp((q) => {
+            const l = q.light.lamps.find((l) => l.id === id)
+            Object.assign(l, { x, y, range })
+            if (type === 'lamp') delete l.owner
+          })
         }
         if (type === 'token' && d.drag) move(d.s, m.id, ids, d.drag.q, { expected })
         if (type === 'annotation' && stroke)

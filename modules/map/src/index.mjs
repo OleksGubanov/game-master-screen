@@ -1,6 +1,7 @@
 import { ensure, uid, state, address, object, nameOf, duplicateObject } from './world.mjs'
 import { edit, transform, zoom, camera } from './space.mjs'
 import { draw, surface } from './render.mjs'
+import { index } from './terrain.mjs'
 import { bind } from './gestures.mjs'
 import { tooltips } from './popups.mjs'
 import { tools, workspaceTools, options, activate } from './toolbar.mjs'
@@ -260,10 +261,29 @@ export class MapDock {
   }
   addLamp(p) {
     this.selectedLamp = uid()
-    this.preview((q) => {
+    this.editLamp((q) => {
       q.light.enabled = true
       q.light.lamps.push({ ...p, id: this.selectedLamp, color: '#ffae50', height: 2, range: 9 })
     })
+  }
+  editLamp(fn) {
+    if (this.v.draft || this.lampDraft) return this.preview(fn)
+    this.edit('lamp', (m, w) => {
+      const zone = w.zones[m.zone]
+      fn(zone)
+      ensure(zone.light.lamps.length <= 64, 'Достигнут предел источников')
+    })
+  }
+  point(p) {
+    ensure(this.layer?.canSee(p), 'Укажите точку за пределами тумана')
+    this.host.source.point?.(this.map, p)
+    this.pointer = { map: this.map.id, p }
+    clearTimeout(this.pointerTimer)
+    this.pointerTimer = setTimeout(() => {
+      this.pointer = null
+      this.requestDraw()
+    }, 3000)
+    this.requestDraw()
   }
   adjustLight(patch, finished) {
     const first = !this.v.draft
@@ -386,7 +406,11 @@ export class MapDock {
           this.layer.shade.close()
           this.layer.mask.close()
         }
-        this.layer = { ...layer, worker: true }
+        this.layer = {
+          ...layer,
+          worker: true,
+          canSee: (p) => layer.covered[index(layer.r, p)] === 0,
+        }
         this.draw()
       }
       if (!this.disposed && this.nextLight) this.requestLight(this.nextLight)
@@ -480,6 +504,7 @@ export class MapDock {
         background: this.background,
         fogCanvas: this.fogCanvas,
         selection: v.selection,
+        pointer: this.pointer?.map === m.id ? this.pointer.p : null,
         mark: this.mark,
         drag: this.drag,
         stroke: this.stroke,
@@ -514,6 +539,7 @@ export class MapDock {
   }
   dispose() {
     this.disposed = true
+    clearTimeout(this.pointerTimer)
     clearTimeout(this.animationTimer)
     cancelAnimationFrame(this.pendingDraw)
     this.stopTips()

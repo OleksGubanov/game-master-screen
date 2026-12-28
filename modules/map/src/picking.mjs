@@ -45,7 +45,8 @@ function hitIndex(d, t) {
     add('mark', m, m.points, (m.kind === 'text' ? 35 : 10) / t.k + (m.diameter || 0))
   }
   for (const g of map.gates) add('gate', g, [g.point], 36 / t.k)
-  for (const token of tokens(d.s, map)) add('token', token, [token], (radius(t) + 4) / t.k)
+  for (const token of tokens(d.s, map))
+    add('token', token, [token], (radius(t, token) * 1.42 + 4) / t.k)
   const tree = new RBush().load(items)
   d.pickCache = { map, k: t.k, tree }
   return tree
@@ -55,7 +56,19 @@ export function pick(d, p, t) {
   return hits
     .sort((a, b) => b.order - a.order)
     .find(({ type, item }) => {
-      if (type === 'token') return distance(item, p) * t.k <= radius(t) + 4
+      if (type === 'token') {
+        const rad = (item.rotation * Math.PI) / 180
+        const dx = (p.x - item.x) * t.k,
+          dy = (p.y - item.y) * t.k
+        const x = Math.abs(dx * Math.cos(rad) + dy * Math.sin(rad))
+        const y = Math.abs(dy * Math.cos(rad) - dx * Math.sin(rad))
+        const r = radius(t, item)
+        return item.frame === 'square'
+          ? Math.max(x, y) <= r + 4
+          : item.frame === 'diamond'
+            ? x + y <= 1.15 * r + 4
+            : Math.hypot(x, y) <= r + 4
+      }
       if (type === 'gate') return distance(item.point, p) * t.k < 36
       if (item.kind === 'text') return true
       if (['ellipse', 'rect'].includes(item.kind)) return inside(item, p)

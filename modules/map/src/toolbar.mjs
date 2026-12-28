@@ -1,10 +1,26 @@
 import { el, icon, button, select, row } from './ui.mjs'
-import { object, nameOf } from './world.mjs'
+import { object, nameOf, isResource, byKey, adjustResource } from './world.mjs'
 import { panels } from './panels.mjs'
 
 export const tools = {
-  select: ['Выбор', 'MousePointer2', 'V', 'Выберите объект или потяните его. Shift добавляет к группе.'],
-  hand: ['Двигать', 'Hand', 'H', 'Перетащите полотно. Средняя кнопка двигает карту из любого режима.'],
+  select: [
+    'Выбор',
+    'MousePointer2',
+    'V',
+    'Выберите объект или потяните его. Shift добавляет к группе.',
+  ],
+  hand: [
+    'Двигать',
+    'Hand',
+    'H',
+    'Перетащите полотно. Средняя кнопка двигает карту из любого режима.',
+  ],
+  point: [
+    'Указать игрокам',
+    'Crosshair',
+    'P',
+    'Щёлкните по открытой части карты. Метка исчезнет через 3 секунды.',
+  ],
   measure: [
     'Измерить',
     'Ruler',
@@ -36,7 +52,7 @@ export const tools = {
   place: ['Разместить', 'MapPin', '', 'Щёлкните в месте размещения выбранного объекта.'],
 }
 const groups = {
-  objects: ['select', 'hand', 'measure', 'new', 'place'],
+  objects: ['select', 'hand', 'measure', 'point', 'new', 'place'],
   draw: ['brush', 'line', 'rect', 'ellipse', 'text'],
   fog: ['reveal', 'cover', 'los'],
   terrain: ['height'],
@@ -122,6 +138,7 @@ export function workspaceTools(d) {
     ['select', 'Выбор'],
     ['hand', 'Рука'],
     ['measure', 'Мера'],
+    ['point', 'Метка'],
   ])
     toolButton(d, rail, key, label)
   el(rail, 'i', 'mw-rule')
@@ -195,7 +212,8 @@ export function options(d) {
     )
     if (key === 'brush') diameter(d, p, 'inkDiameter', 'Диаметр пера', 0.05, 8, 1)
   }
-  if (['reveal', 'cover', 'height'].includes(key)) diameter(d, p, 'brush', 'Диаметр кисти', 0.1, 20, 2)
+  if (['reveal', 'cover', 'height'].includes(key))
+    diameter(d, p, 'brush', 'Диаметр кисти', 0.1, 20, 2)
   if (key === 'height') {
     const val = el(p, 'label', 'mw-height-field')
     el(val, 'span', '', 'Высота, м')
@@ -220,14 +238,59 @@ export function options(d) {
       'mw-picked',
       v.selection.length === 1 ? nameOf(object(d.s, id)) : 'Выбрано · ' + v.selection.length,
     )
-    control(p, 'Карточка выбора', 'BookOpen', 'Карточка', 'Откройте карточку выбранного объекта.', () =>
+    const visible = v.selection.every((i) => d.map.tokens[i].public && !object(d.s, i).secret)
+    control(
+      p,
+      visible ? 'Скрыть выбор' : 'Показать выбор',
+      visible ? 'Eye' : 'EyeOff',
+      '',
+      visible
+        ? 'Закрыть выбранные токены от игроков.'
+        : 'Открыть игрокам выбранные токены вне тумана.',
+      () => d.visibility(v.selection, !visible),
+      visible,
+    )
+    control(p, 'Карточка выбора', 'BookOpen', '', 'Откройте карточку выбранного объекта.', () =>
       d.host.card(id),
     )
-    control(p, 'Оформление выбора', 'Settings2', 'Оформление', panelsHelp.style, () =>
-      d.section('style'),
-    )
-  } else if (group === 'objects' || key === 'lamp' || key === 'gate')
-    el(p, 'span', 'mw-guidance', tools[key][3])
+    const r = v.selection.length === 1 && object(d.s, id).blocks.find(isResource)
+    if (r) {
+      const delta = (k) => adjustResource(d.s, id, r.id, k)
+      control(p, 'Минус один · ' + r.label, 'Minus', '', 'Уменьшить на единицу', () => delta(-1))
+      el(p, 'strong', '', String(byKey(r, 'hp').value)).title = r.label
+      control(p, 'Плюс один · ' + r.label, 'Plus', '', 'Увеличить на единицу', () => delta(1))
+    }
+    control(p, 'Оформление выбора', 'Settings2', '', panelsHelp.style, () => d.section('style'))
+  } else if (key === 'lamp') {
+    const light = v.draft?.light || d.zone.light
+    const lamp = light.lamps.find((l) => l.id === d.selectedLamp)
+    if (lamp) {
+      control(
+        p,
+        lamp.enabled === false ? 'Включить источник' : 'Выключить источник',
+        'Sun',
+        lamp.enabled === false ? 'Включить' : 'Выключить',
+        'Изменить состояние выбранного света',
+        () =>
+          d.editLamp((q) => {
+            q.light.lamps.find((l) => l.id === lamp.id).enabled = lamp.enabled === false
+            if (lamp.enabled === false) q.light.enabled = true
+          }),
+        lamp.enabled !== false,
+      )
+      const tint = el(p, 'input', 'mw-swatch')
+      tint.type = 'color'
+      tint.value = lamp.color
+      tint.setAttribute('aria-label', 'Быстрый цвет света')
+      tint.onchange = () =>
+        d.editLamp((q) => (q.light.lamps.find((l) => l.id === lamp.id).color = tint.value))
+      control(p, 'Удалить выбранный свет', 'Trash2', '', 'Удалить источник', () =>
+        d.editLamp((q) => {
+          q.light.lamps = q.light.lamps.filter((l) => l.id !== lamp.id)
+        }),
+      )
+    } else el(p, 'span', 'mw-guidance', tools[key][3])
+  } else if (group === 'objects' || key === 'gate') el(p, 'span', 'mw-guidance', tools[key][3])
   if (v.draft) {
     el(p, 'span', 'mw-draft-note', 'Черновик')
     control(

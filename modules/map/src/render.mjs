@@ -63,8 +63,8 @@ export function surface(m, light, hour, media, overlay = false) {
     field = bg.createImageData(width, height)
   r.maxHeight = -Infinity
   for (const elevation of r.z) r.maxHeight = Math.max(r.maxHeight, elevation)
-  const src = sources(r, light, hour)
   const covered = fogCells(r, m.fog)
+  const src = sources(r, light, hour, covered)
   for (let i = 0; i < r.z.length; i++) {
     const j = i * 4
     if (covered[i]) {
@@ -80,6 +80,15 @@ export function surface(m, light, hour, media, overlay = false) {
     }
   }
   fg.putImageData(fog, 0, 0)
+  // Grow a soft penumbra into revealed cells. Never make a covered cell
+  // transparent. The public pass still masks every covered pixel in seal().
+  if (covered.includes(1) && covered.includes(0)) {
+    fg.save()
+    fg.globalCompositeOperation = 'destination-over'
+    fg.filter = 'blur(2.4px)'
+    fg.drawImage(mask, 0, 0)
+    fg.restore()
+  }
   if (light.enabled && !overlay) softenLight(field, r, src)
   bg.putImageData(field, 0, 0)
   return {
@@ -87,6 +96,7 @@ export function surface(m, light, hour, media, overlay = false) {
     shade,
     mask,
     covered,
+    beacons: light.enabled ? src.lamps.filter((l) => l.marker) : [],
     overlay,
     lit: light.enabled,
     canSee: (p) => covered[index(r, p)] === 0,
@@ -121,7 +131,11 @@ export function mesh(g, m, t, w, h) {
         }
       }
   }
-  g.strokeStyle = '#eef4ff52'
+  g.strokeStyle =
+    (grid.color || '#eef4ff') +
+    Math.round(255 * (grid.alpha ?? 0.32))
+      .toString(16)
+      .padStart(2, '0')
   g.lineWidth = 1 / t.k
   g.stroke()
 }
@@ -192,12 +206,14 @@ function tag(g, text, x, y, color = '#f2f5f9') {
   g.fillStyle = color
   g.fillText(label, x, y + 0.5)
 }
-export const radius = (t) => Math.min(55, Math.max(13, t.k * 0.79))
+export const radius = (t, v) => Math.min(55, Math.max(13, t.k * 0.79)) * (v?.scale ?? 1)
 function drawToken(g, v, t, selected, time) {
   const { x, y } = t.screen(v),
-    r = radius(t)
+    r = radius(t, v)
   g.save()
   g.translate(x, y)
+  g.save()
+  g.rotate(((v.rotation || 0) * Math.PI) / 180)
   if (v.pulse > 0) {
     const f = (time * v.pulse) % 1
     g.globalAlpha = 0.76 * (1 - f)
@@ -248,6 +264,7 @@ function drawToken(g, v, t, selected, time) {
   g.strokeStyle = v.color
   g.lineWidth = 2.8
   g.stroke()
+  g.restore()
   if (v.name) tag(g, (v.locked ? '◆ ' : '') + v.name, 0, r + 15)
   if (v.fields.length) tag(g, v.fields.join(' · '), 0, -r - 12, v.color)
   g.restore()
@@ -345,11 +362,43 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0, motion
       drawToken(g, v, t, ui?.selection.includes(v.id), time)
     }
   }
-  if (viewer) plot()
+  if (viewer) {
+    for (const l of layer.beacons || []) {
+      if (!layer.canSee(l)) continue
+      const p = t.screen(l)
+      g.save()
+      g.shadowBlur = 16
+      g.shadowColor = g.strokeStyle = l.color
+      g.fillStyle = '#fff3c9'
+      g.lineWidth = 3
+      g.beginPath()
+      g.arc(p.x, p.y, 6, 0, Math.PI * 2)
+      g.fill()
+      g.stroke()
+      g.restore()
+    }
+    plot()
+  }
+  const pointer = ui?.pointer || motion?.pointer
+  if (pointer && layer.canSee(pointer)) {
+    const p = t.screen(pointer)
+    g.save()
+    g.lineWidth = 4
+    g.shadowBlur = 6
+    g.shadowColor = '#111'
+    g.strokeStyle = g.fillStyle = '#ffe084'
+    g.beginPath()
+    g.arc(p.x, p.y, 19, 0, Math.PI * 2)
+    g.stroke()
+    g.beginPath()
+    g.arc(p.x, p.y, 5, 0, Math.PI * 2)
+    g.fill()
+    g.restore()
+  }
   // Composite the opaque mask LAST. The recipient never sees the original
   // bitmap, off-screen annotations, backing pixels, DOM, source or asset IDs.
   g.globalAlpha = viewer ? 1 : 0.68
-  g.imageSmoothingEnabled = false
+  g.imageSmoothingEnabled = true
   let mask = layer.mask
   if (ui?.stroke?.fog) {
     // Compose only the GM's provisional stroke. Committed visibility stays in the store.
@@ -386,6 +435,7 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0, motion
     if (ui.lamps)
       for (const l of ui.lamps) {
         const p = t.screen(l)
+        g.globalAlpha = l.enabled === false ? 0.4 : 1
         g.strokeStyle = l.color
         g.lineWidth = 2
         g.beginPath()
@@ -404,6 +454,7 @@ export function draw(g, w, h, s, m, c, media, layer, ui = null, time = 0, motion
         g.arc(p.x, p.y, 7, 0, Math.PI * 2)
         g.fill()
         g.stroke()
+        g.globalAlpha = 1
       }
     if (ui.brush) {
       const { point, radius, tool } = ui.brush

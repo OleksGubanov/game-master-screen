@@ -492,6 +492,16 @@ async function boot() {
     source: {
       mode: 'follow',
       motion: providers.motion,
+      point: (map, p) => {
+        const d = module.director
+        ensure(
+          d.status === 'live' &&
+            d.active?.layers.length === 1 &&
+            d.active.layers[0].id === 'map-' + map.id,
+          'Сначала покажите эту карту в эфире отдельно',
+        )
+        providers.point(map, p)
+      },
       update: (d) => providers.follow(d),
       clear: () => module.director.curtain(),
     },

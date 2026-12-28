@@ -97,6 +97,15 @@ function maps(d, p) {
     el(b, 'span', '', label)
   }
   input(p, 'Шаг, м', m.grid.size, (x) => grid('size', x), 0.01)
+  tint(p, 'Цвет сетки', m.grid.color || '#eef4ff', (x) => grid('color', x))
+  input(
+    p,
+    'Прозрачность, %',
+    Math.round(100 * (1 - (m.grid.alpha ?? 0.32))),
+    (x) => grid('alpha', (100 - x) / 100),
+    0,
+    100,
+  )
   for (const k of ['x', 'y']) input(p, 'Сдвиг ' + k.toUpperCase(), m.grid[k], (x) => grid(k, x))
   check(p, 'Привязка к центрам', m.grid.snap, (x) => grid('snap', x))
   tool(d, p, 'measure', 'Расстояние по прямой', 'Ruler')
@@ -347,6 +356,14 @@ function style(d, p) {
   if (!d.shared)
     action(p, 'Сбросить свои настройки', 'RotateCcw', () => apply((t) => (t.override = {})))
   tint(p, 'Цвет', value.color, (x) => set('color', x))
+  input(p, 'Размер, %', (value.scale ?? 1) * 100, (x) => set('scale', x / 100), 25, 600)
+  input(p, 'Поворот, °', value.rotation ?? 0, (x) => set('rotation', x), -360, 360)
+  const order = row(p)
+  const stack = Object.values(m.tokens).map((t) => styleOf(d.w, t).order ?? 0)
+  action(order, 'Выше всех', 'ArrowUp', () => set('order', Math.min(1e7, Math.max(...stack) + 1)))
+  action(order, 'Ниже всех', 'ArrowDown', () =>
+    set('order', Math.max(-1e7, Math.min(...stack) - 1)),
+  )
   select(
     p,
     'Рамка',
@@ -835,15 +852,22 @@ function light(d, p) {
     )
     action(p, 'Свет зоны', 'Sun', () => d.section('light'))
   } else {
-    const set = (k, x) => d.preview((q) => (q.light[k] = x))
+    const set = (k, x) => d.editLamp((q) => (q.light[k] = x))
+    check(p, 'Сначала в черновик', !!v.draft || !!d.lampDraft, (x) => {
+      if (!x && v.draft) return d.commit()
+      d.lampDraft = x
+      d.refresh(false)
+    })
     check(p, 'Освещение зоны', l.enabled, (x) => set('enabled', x))
     check(p, 'Следовать часам мира', l.clock, (x) => set('clock', x))
     if (l.clock)
       input(p, 'Часы мира', d.w.hour, (x) => change(d.s, 'world.clock', (w) => (w.hour = x)), 0, 24)
-    skyControls(d, p, l)
     section(p, 'Локальный свет')
     tool(d, p, 'lamp', 'Поставить свет', 'Plus')
-    hint(p, 'Щелчок добавляет источник. Потяните его за центр, чтобы переместить.')
+    hint(
+      p,
+      'Щелчок добавляет свет. Тяните за край для радиуса. Перетаскивание центра снимает привязку.',
+    )
     if (l.lamps.length) {
       const i = Math.max(
         0,
@@ -861,21 +885,49 @@ function light(d, p) {
         },
       )
       const setLamp = (key, x) =>
-        d.preview((q) => {
+        d.editLamp((q) => {
           q.light.lamps.find((l) => l.id === a.id)[key] = x
         })
+      check(p, 'Источник включён', a.enabled !== false, (x) => setLamp('enabled', x))
+      check(p, 'Показывать точку света', a.marker, (x) => setLamp('marker', x))
       tint(p, 'Цвет источника', a.color, (x) => setLamp('color', x))
+      input(p, 'Интенсивность', a.strength ?? 2, (x) => setLamp('strength', x), 0, 8)
+      input(
+        p,
+        'Мягкость, %',
+        (a.softness ?? 0.5) * 100,
+        (x) => setLamp('softness', x / 100),
+        0,
+        100,
+      )
+      select(
+        p,
+        'Следует за',
+        a.owner || '',
+        [['', 'Без привязки'], ...tokens(d.s, d.map).map((t) => [t.id, nameOf(object(d.s, t.id))])],
+        (id) =>
+          d.editLamp((q) => {
+            const l = q.light.lamps.find((x) => x.id === a.id)
+            if (!id) delete l.owner
+            else {
+              const { x, y } = address(object(d.s, id))
+              Object.assign(l, { owner: id, x, y })
+            }
+          }),
+      )
       for (const [k, label] of [
         ['range', 'Радиус, м'],
         ['height', 'Высота источника, м'],
       ])
         input(p, label, a[k], (x) => setLamp(k, x), 0.1)
       action(p, 'Убрать источник', 'Trash2', () =>
-        d.preview((q) => {
+        d.editLamp((q) => {
           q.light.lamps = q.light.lamps.filter((l) => l.id !== a.id)
         }),
       )
     }
+    section(p, 'Небо · предпросмотр')
+    skyControls(d, p, l)
   }
 }
 function output(d, p) {

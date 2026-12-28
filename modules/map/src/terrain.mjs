@@ -24,12 +24,18 @@ export function index(r, p) {
   return i < 0 || j < 0 || i >= r.width || j >= r.height ? -1 : j * r.width + i
 }
 export function cell(r, i) {
-  return { x: r.x + ((i % r.width) + 0.5) * r.step, y: r.y + (Math.floor(i / r.width) + 0.5) * r.step }
+  return {
+    x: r.x + ((i % r.width) + 0.5) * r.step,
+    y: r.y + (Math.floor(i / r.width) + 0.5) * r.step,
+  }
 }
 export function segment(p, a, b) {
   const dx = b.x - a.x,
     dy = b.y - a.y
-  const f = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+  const f = Math.max(
+    0,
+    Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)),
+  )
   return Math.hypot(p.x - a.x - f * dx, p.y - a.y - f * dy)
 }
 export function inside(shape, p) {
@@ -120,7 +126,7 @@ export function visible(r, fog, p) {
 }
 export const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255)
 const rad = Math.PI / 180
-export function sources(r, light, hour) {
+export function sources(r, light, hour, covered) {
   const t = light.clock ? hour : light.hour
   const day = Math.max(0, Math.sin(((t - 6) * Math.PI) / 12))
   const sun = day > 0,
@@ -133,7 +139,11 @@ export function sources(r, light, hour) {
     dy: d * Math.sin(body.angle * rad),
     dz: d * r.step * Math.tan(body.alt * rad),
     tint: sun ? [1, 0.7 + 0.28 * day, 0.47 + 0.42 * day] : [0.48, 0.66, 1],
-    lamps: light.lamps.map((p) => ({ ...p, rgb: rgb(p.color), z: (r.z[index(r, p)] ?? 0) + p.height })),
+    lamps: light.lamps
+      .filter(
+        (p) => p.enabled !== false && !(light.viewer && covered && covered[index(r, p)] !== 0),
+      )
+      .map((p) => ({ ...p, rgb: rgb(p.color), z: (r.z[index(r, p)] ?? 0) + p.height })),
   }
 }
 export function illumination(r, i, src) {
@@ -148,7 +158,8 @@ export function illumination(r, i, src) {
       v = (l.y - r.y) / r.step
     const f = 1 - Math.hypot((u - x) * r.step, (v - y) * r.step, l.z - r.z[i]) / l.range
     if (f <= 0 || !clearRay(r, i, u, v, l.z)) continue
-    for (let k = 0; k < 3; k++) arr[k] += l.rgb[k] * f * f * 2
+    const intensity = (l.strength ?? 2) * Math.pow(f, 0.25 + 3.5 * (l.softness ?? 0.5))
+    for (let k = 0; k < 3; k++) arr[k] += l.rgb[k] * intensity
   }
   return arr
 }
